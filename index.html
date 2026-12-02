@@ -3,47 +3,212 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#07060f">
+  <meta name="theme-color" content="#120c08">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <title>Trapdoor Blitz</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2307060f'/%3E%3Crect x='18' y='18' width='28' height='28' rx='6' fill='%2310f5a0'/%3E%3Crect x='54' y='54' width='28' height='28' rx='6' fill='%23ff2d55'/%3E%3C/svg%3E">
+  <title>Trapdoor Blitz: Castle Edition</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 4 92 18v30c0 24-18 40-42 48C26 88 8 72 8 48V18z' fill='%237a1d1d' stroke='%23e8c25a' stroke-width='6'/%3E%3Cpath d='M30 62h40l-4-26-10 10-6-16-6 16-10-10z' fill='%23e8c25a'/%3E%3C/svg%3E">
+
+  <!-- Error reporter. Runs before anything else so that ANY failure (a file
+       that didn't upload, a blocked script, a database error) is shown on
+       screen with a "Copy details" button instead of failing silently. -->
+  <script>
+  (function () {
+    var BUILD = '2.0.0';
+    window.TB_BUILD = BUILD;
+    var log = [];
+    var shown = {};
+    function stamp() { var d = new Date(); return d.toTimeString().slice(0, 8); }
+    function add(kind, msg) {
+      log.push(stamp() + ' [' + kind + '] ' + String(msg).slice(0, 400));
+      if (log.length > 60) log.shift();
+    }
+    function report() {
+      return 'Trapdoor Blitz ' + BUILD + '\n' + location.href + '\n' + navigator.userAgent +
+        '\n' + (window.TB_EXTRA_REPORT ? window.TB_EXTRA_REPORT() + '\n' : '') + '--- log ---\n' + log.join('\n');
+    }
+    function copy(text, done) {
+      function fb() {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; ta.style.fontSize = '16px';
+        document.body.appendChild(ta); ta.select();
+        var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta); done(ok);
+      }
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done(true); }, fb);
+      else fb();
+    }
+    function alertBox(title, msg) {
+      add('shown', title + ': ' + msg);
+      var key = title + msg;
+      if (shown[key]) return;
+      shown[key] = 1;
+      function draw() {
+        var box = document.getElementById('tb-alert');
+        if (!box) {
+          box = document.createElement('div');
+          box.id = 'tb-alert';
+          box.setAttribute('role', 'alert');
+          box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:99999;' +
+            'background:#2a0d0d;color:#ffe9c7;border:2px solid #e8c25a;border-radius:12px;padding:12px 14px;' +
+            'font:14px/1.4 Georgia,serif;box-shadow:0 10px 40px rgba(0,0,0,.7);max-height:45vh;overflow:auto';
+          box.innerHTML = '<div id="tb-alert-body"></div><div style="display:flex;gap:8px;margin-top:10px">' +
+            '<button id="tb-alert-copy" style="flex:1;padding:10px;border-radius:8px;border:0;background:#e8c25a;color:#2a0d0d;font-weight:700;font-size:15px">Copy details</button>' +
+            '<button id="tb-alert-check" style="flex:1;padding:10px;border-radius:8px;border:1px solid #e8c25a;background:none;color:#ffe9c7;font-size:15px">Check</button>' +
+            '<button id="tb-alert-close" style="padding:10px 14px;border-radius:8px;border:1px solid #e8c25a;background:none;color:#ffe9c7;font-size:15px">Close</button></div>';
+          document.body.appendChild(box);
+          document.getElementById('tb-alert-close').onclick = function () { box.remove(); shown = {}; };
+          document.getElementById('tb-alert-check').onclick = function () {
+            if (window.TB_OPEN_DIAG) { box.remove(); shown = {}; window.TB_OPEN_DIAG(); }
+            else this.textContent = 'Game didn\u2019t start';
+          };
+          document.getElementById('tb-alert-copy').onclick = function () {
+            var b = this;
+            copy(report(), function (ok) { b.textContent = ok ? 'Copied! Paste it to Claude' : 'Copy failed, take a screenshot'; });
+          };
+        }
+        var body = document.getElementById('tb-alert-body');
+        var p = document.createElement('p');
+        p.style.margin = '0 0 6px';
+        var b = document.createElement('b'); b.textContent = '⚠ ' + title + ': ';
+        p.appendChild(b); p.appendChild(document.createTextNode(msg));
+        body.appendChild(p);
+      }
+      if (document.body) draw(); else document.addEventListener('DOMContentLoaded', draw);
+    }
+    window.TB_DIAG = { add: add, report: report, copy: copy, log: log };
+    window.TB_ALERT = alertBox;
+
+    function file(u) { return String(u || '').split('?')[0].split('/').pop() || String(u); }
+
+    window.addEventListener('error', function (e) {
+      var t = e && e.target;
+      if (t && t !== window && (t.src || t.href)) {
+        var u = t.src || t.href;
+        add('load-failed', u);
+        if (u.indexOf(location.origin) === 0) {
+          alertBox('File missing', '"' + file(u) + '" could not be downloaded. Upload it to the same GitHub folder as index.html, with exactly that name.');
+        }
+        return;
+      }
+      var m = (e && e.message) || 'Unknown error';
+      add('error', m + ' @ ' + file(e && e.filename) + ':' + (e && e.lineno));
+      alertBox('Something broke', m + (e && e.filename ? ' (' + file(e.filename) + ' line ' + e.lineno + ')' : ''));
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+      var r = e && e.reason;
+      var m = (r && (r.message || r.code)) || String(r);
+      add('rejection', m);
+      alertBox('Something failed', m);
+    });
+    ['error', 'warn'].forEach(function (k) {
+      var orig = console[k];
+      console[k] = function () {
+        try {
+          var m = Array.prototype.map.call(arguments, function (a) {
+            return a && a.message ? a.message : typeof a === 'object' ? JSON.stringify(a) : String(a);
+          }).join(' ');
+          add('console.' + k, m);
+          if (/FIREBASE (FATAL|WARNING)|permission_denied|different region/i.test(m)) {
+            alertBox('Database problem', m.replace(/^@firebase\/database: /, '').slice(0, 300));
+          }
+        } catch (err) {}
+        return orig.apply(console, arguments);
+      };
+    });
+
+    // Once everything has loaded, check that every piece actually started.
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        var local = /[?&]local=1/.test(location.search);
+        var problems = [];
+        if (!window.TrapdoorLogic) problems.push('game-logic.js did not load.');
+        else if (window.TrapdoorLogic.VERSION !== BUILD) problems.push('game-logic.js is an old version (' + (window.TrapdoorLogic.VERSION || '1.x') + '). Upload the new one.');
+        if (!window.TrapdoorNet) problems.push('net.js did not load.');
+        else if (window.TrapdoorNet.VERSION !== BUILD) problems.push('net.js is an old version. Upload the new one.');
+        if (!window.__tbBooted) problems.push('app.js did not start.');
+        else if (window.__tbBooted !== BUILD) problems.push('app.js is an old version (' + window.__tbBooted + '). Upload the new one.');
+        if (!local && (typeof firebase === 'undefined' || !firebase.database)) {
+          problems.push('The Firebase library was blocked or failed to download. In Brave, tap the lion icon and turn Shields off for this site, then reload.');
+        }
+        add('boot', problems.length ? problems.join(' | ') : 'all files OK');
+        if (problems.length) alertBox('Startup problem', problems.join(' '));
+        if (problems.length) add('hint', 'If files were just uploaded, GitHub Pages can take 1-2 minutes to update. Then reload.');
+      }, 400);
+    });
+  })();
+  </script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=2.0.0">
 </head>
 <body>
-  <div class="bg-glow" aria-hidden="true"></div>
+  <!-- SVG icon sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="g-gold" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff1b8"/><stop offset=".45" stop-color="#e8c25a"/><stop offset="1" stop-color="#9a6a17"/>
+      </linearGradient>
+      <linearGradient id="g-crimson" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#d84a3a"/><stop offset="1" stop-color="#5e1010"/>
+      </linearGradient>
+      <linearGradient id="g-purpure" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#b766cc"/><stop offset="1" stop-color="#3d1150"/>
+      </linearGradient>
+      <linearGradient id="g-azure" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4f86d6"/><stop offset="1" stop-color="#14305e"/>
+      </linearGradient>
+    </defs>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M2 19h20l-1.6-11-5.2 4.6L12 4.5 8.8 12.6 3.6 8z" /><circle cx="2.6" cy="7" r="1.6"/><circle cx="21.4" cy="7" r="1.6"/><circle cx="12" cy="3.4" r="1.6"/><rect x="2" y="19.6" width="20" height="2.2" rx="1"/></symbol>
+    <symbol id="i-sword" viewBox="0 0 24 24"><g transform="rotate(45 12 12)"><path d="M11 15.2V4.2L12 1.2l1 3v11z"/><rect x="7" y="15.2" width="10" height="1.9" rx=".9"/><rect x="11.2" y="17" width="1.6" height="3.8"/><circle cx="12" cy="21.8" r="1.4"/></g></symbol>
+    <symbol id="i-skull" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2C6.9 2 3 5.7 3 10.5c0 2.8 1.3 5 3.4 6.3V20c0 1.1.9 2 2 2h7.2c1.1 0 2-.9 2-2v-3.2c2.1-1.3 3.4-3.5 3.4-6.3C21 5.7 17.1 2 12 2zM8.3 9.2a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zm7.4 0a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM12 14l1.6 2.6h-3.2zM9 18.5h1.4V21H9zm2.3 0h1.4V21h-1.4zm2.3 0H15V21h-1.4z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 1.5 21 4.6v6.6c0 5.6-3.8 9.6-9 11.3C6.8 20.8 3 16.8 3 11.2V4.6z"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12.5 1.5c.6 3.3-1 5.3-2.6 7.2C8.3 10.6 6.6 12.6 6.6 15.6 6.6 19.4 9 22.5 12 22.5s5.4-2.6 5.4-6.3c0-2.6-1.2-4-2.4-5.6.1 1.7-.6 2.9-1.8 3.4.8-3.9-.2-8.6-.7-12.5z"/></symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M5 3h12a3 3 0 0 1 3 3v1h-3v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-1h3V6H5a1.5 1.5 0 0 1 0-3z"/></symbol>
+  </svg>
+
+  <div class="castle-bg" aria-hidden="true">
+    <div class="wall"></div>
+    <div class="light light-l"></div>
+    <div class="light light-r"></div>
+    <div class="vignette"></div>
+  </div>
+  <div class="torch torch-l" aria-hidden="true"><span class="sconce"></span><span class="flame"><i></i><i></i><i></i></span></div>
+  <div class="torch torch-r" aria-hidden="true"><span class="sconce"></span><span class="flame"><i></i><i></i><i></i></span></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
 
   <div id="app">
     <!-- ============================== HOME ============================== -->
     <section id="screen-home" class="screen active">
       <div class="home-wrap">
+        <button class="icon-btn sound-btn" id="btn-sound" aria-label="Sound on or off">🔊</button>
         <button class="icon-btn help-btn" id="btn-help" aria-label="How to play">?</button>
 
         <div class="logo">
-          <div class="logo-grid" aria-hidden="true">
-            <span></span><span class="g"></span><span></span>
-            <span></span><span></span><span class="r"></span>
-            <span class="g"></span><span></span><span></span>
+          <div class="crest" aria-hidden="true">
+            <svg class="crest-shield" viewBox="0 0 24 24"><use href="#i-shield" fill="url(#g-crimson)" stroke="url(#g-gold)" stroke-width="1.2"/></svg>
+            <svg class="crest-sword s1" viewBox="0 0 24 24"><use href="#i-sword" fill="url(#g-gold)"/></svg>
+            <svg class="crest-sword s2" viewBox="0 0 24 24"><use href="#i-sword" fill="url(#g-gold)"/></svg>
+            <svg class="crest-crown" viewBox="0 0 24 24"><use href="#i-crown" fill="url(#g-gold)"/></svg>
           </div>
-          <h1>TRAPDOOR<br><em>BLITZ</em></h1>
-          <p class="tagline">Claim. Trap. Outguess.</p>
+          <h1><span class="t1">Trapdoor</span><span class="t2">Blitz</span></h1>
+          <p class="tagline">Claim the gold. Set the trap. Outwit thy rival.</p>
         </div>
 
-        <div class="glass card">
+        <div class="parchment card">
           <label class="field">
-            <span>Display name</span>
+            <span>Thy name</span>
             <input id="input-name" type="text" maxlength="14" autocomplete="nickname"
-                   autocapitalize="words" spellcheck="false" placeholder="e.g. Nova">
+                   autocapitalize="words" spellcheck="false" placeholder="e.g. Sir Nova">
           </label>
 
           <button class="btn primary" id="btn-create">Create Room</button>
 
-          <div class="divider"><span>or join</span></div>
+          <div class="divider"><span>or join a friend</span></div>
 
           <div class="join-row">
             <input id="input-code" type="text" maxlength="4" autocomplete="off"
@@ -53,9 +218,11 @@
           </div>
 
           <p class="error" id="home-error" role="alert"></p>
+          <p class="busy-note" id="busy-note"></p>
         </div>
 
         <p class="mode-note" id="mode-note"></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v2.0.0</span></p>
       </div>
     </section>
 
@@ -64,28 +231,32 @@
       <div class="lobby-wrap">
         <button class="link-btn back-btn" id="btn-leave-lobby">&larr; Leave</button>
 
-        <div class="glass card center">
+        <div class="parchment card center">
           <p class="eyebrow">Room code</p>
           <div class="room-code" id="lobby-code">----</div>
           <button class="btn ghost" id="btn-copy">Copy Invite Link</button>
           <p class="copy-hint" id="copy-hint">&nbsp;</p>
         </div>
 
-        <div class="glass card">
-          <p class="eyebrow">Players</p>
+        <div class="parchment card">
+          <p class="eyebrow">Knights at the table</p>
           <ul class="player-list" id="player-list"></ul>
           <button class="btn primary" id="btn-ready">I'm Ready</button>
-          <p class="lobby-hint" id="lobby-hint">Waiting for an opponent…</p>
+          <p class="lobby-hint" id="lobby-hint">Waiting for a challenger…</p>
+          <p class="lobby-crowns" id="lobby-crowns"></p>
         </div>
       </div>
     </section>
 
     <!-- ============================== GAME ============================== -->
     <section id="screen-game" class="screen">
-      <header class="hud glass">
+      <header class="hud">
         <div class="hud-player me">
-          <span class="hud-name" id="hud-me-name">You</span>
+          <svg class="hud-shield" viewBox="0 0 24 24"><use href="#i-shield" fill="url(#g-azure)" stroke="url(#g-gold)" stroke-width="1"/></svg>
           <span class="hud-score" id="hud-me-score">0</span>
+          <span class="hud-name" id="hud-me-name">You</span>
+          <span class="streak" id="hud-me-streak" hidden></span>
+          <span class="emote-bubble" id="emote-me" hidden></span>
         </div>
         <div class="hud-mid">
           <span class="hud-round" id="hud-round">Round 1</span>
@@ -93,26 +264,40 @@
           <span class="hud-target">First to 25</span>
         </div>
         <div class="hud-player opp">
-          <span class="hud-name" id="hud-opp-name">Opponent</span>
+          <svg class="hud-shield" viewBox="0 0 24 24"><use href="#i-shield" fill="url(#g-purpure)" stroke="url(#g-gold)" stroke-width="1"/></svg>
           <span class="hud-score" id="hud-opp-score">0</span>
+          <span class="hud-name" id="hud-opp-name">Foe</span>
+          <span class="streak" id="hud-opp-streak" hidden></span>
+          <span class="emote-bubble" id="emote-opp" hidden></span>
         </div>
         <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
       </header>
 
-      <div class="status-line" id="status-line">Pick a tile to CLAIM</div>
+      <div class="status-line" id="status-line">Choose a door to CLAIM</div>
 
       <div class="board-wrap">
-        <div class="board" id="board" role="grid" aria-label="Game board"></div>
+        <div class="board-frame">
+          <div class="board" id="board" role="grid" aria-label="Game board"></div>
+        </div>
         <div class="overlay-countdown" id="overlay-countdown" hidden></div>
+        <div class="hall-banner" id="hall-banner" hidden></div>
       </div>
 
       <div class="controls">
         <button class="mode-btn claim active" id="mode-claim" aria-pressed="true">
-          <span class="dot"></span>CLAIM <small id="mode-claim-val">—</small>
+          <svg viewBox="0 0 24 24"><use href="#i-sword"/></svg>CLAIM <small id="mode-claim-val">—</small>
         </button>
         <button class="mode-btn trap" id="mode-trap" aria-pressed="false">
-          <span class="dot"></span>TRAP <small id="mode-trap-val">—</small>
+          <svg viewBox="0 0 24 24"><use href="#i-skull"/></svg>TRAP <small id="mode-trap-val">—</small>
         </button>
+      </div>
+
+      <div class="emotes" id="emotes">
+        <button data-e="0" aria-label="Huzzah">👑</button>
+        <button data-e="1" aria-label="Ha ha">😂</button>
+        <button data-e="2" aria-label="Mercy">😱</button>
+        <button data-e="3" aria-label="Feel my wrath">🔥</button>
+        <button data-e="4" aria-label="Well fought">🤝</button>
       </div>
 
       <div class="banner" id="banner" hidden></div>
@@ -121,18 +306,22 @@
     <!-- ============================== RESULT ============================ -->
     <section id="screen-result" class="screen">
       <div class="result-wrap">
-        <div class="glass card center result-card">
+        <div class="parchment card center result-card">
+          <svg class="result-crown" id="result-crown" viewBox="0 0 24 24"><use href="#i-crown" fill="url(#g-gold)"/></svg>
           <p class="eyebrow" id="result-eyebrow">Match over</p>
           <h2 class="result-title" id="result-title">VICTORY</h2>
           <div class="final-scores">
             <div><span class="fs-name" id="res-me-name">You</span><span class="fs-score" id="res-me-score">0</span></div>
             <span class="fs-vs">vs</span>
-            <div><span class="fs-name" id="res-opp-name">Opp</span><span class="fs-score" id="res-opp-score">0</span></div>
+            <div><span class="fs-name" id="res-opp-name">Foe</span><span class="fs-score" id="res-opp-score">0</span></div>
           </div>
+          <p class="crowns" id="res-crowns"></p>
           <div class="stats">
-            <div class="stat"><span class="stat-val" id="stat-traps">0</span><span class="stat-label">Traps Triggered</span></div>
+            <div class="stat"><span class="stat-val" id="stat-traps">0</span><span class="stat-label">Traps Sprung</span></div>
             <div class="stat"><span class="stat-val" id="stat-hit">0</span><span class="stat-label">Traps Hit</span></div>
             <div class="stat"><span class="stat-val" id="stat-clash">0</span><span class="stat-label">Clashes</span></div>
+            <div class="stat"><span class="stat-val" id="stat-crowns">0</span><span class="stat-label">Crown Tiles</span></div>
+            <div class="stat"><span class="stat-val" id="stat-streak">0</span><span class="stat-label">Best Streak</span></div>
             <div class="stat"><span class="stat-val" id="stat-rounds">0</span><span class="stat-label">Rounds</span></div>
           </div>
           <button class="btn primary big" id="btn-rematch">Rematch</button>
@@ -145,31 +334,59 @@
   <!-- How to play -->
   <div class="modal" id="modal-help" hidden>
     <div class="modal-backdrop" data-close></div>
-    <div class="modal-card glass" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="help-title">
       <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
-      <h3 id="help-title">How to Play</h3>
+      <h3 id="help-title">The Rules of the Keep</h3>
       <ol class="rules">
-        <li><b>6 seconds</b> per round. You and your rival move at the same time.</li>
-        <li>Tap a tile to <b class="g">CLAIM</b> it, then a different tile to <b class="r">TRAP</b> it. Change your mind until the timer hits 0.</li>
-        <li>Claim a safe tile: earn its <b>+1 to +5</b> points.</li>
-        <li>Claim a tile your rival trapped: <b class="r">BOOM, −3</b>.</li>
-        <li>Both claim the same tile: <b>CLASH!</b> Nobody scores.</li>
-        <li>First to <b>25 points</b> wins.</li>
+        <li><b>6 seconds</b> per round. Thou and thy rival move at the same time.</li>
+        <li>Tap a door to <b class="g">CLAIM</b> it, then another door to <b class="r">TRAP</b> it. Change thy mind until the sand runs out.</li>
+        <li>Claim a safe door: win its <b>1 to 5 gold</b>.</li>
+        <li>Claim a door thy rival trapped: <b class="r">it collapses, −3</b>.</li>
+        <li>Both claim the same door: <b>CLASH!</b> Nobody scores.</li>
+        <li>Every door that was claimed or trapped <b>falls away</b> and can't be picked again. When too few remain, a fresh hall is built.</li>
+        <li>The <b class="gold">golden crown door</b> pays <b>double</b>.</li>
+        <li>Claim safely 3 rounds in a row and every safe claim after that earns <b>+1 bonus</b> 🔥. A trap or clash ends the streak.</li>
+        <li>First to <b>25 gold</b> wins the crown.</li>
       </ol>
       <details class="tips">
         <summary>Pro tips</summary>
-        <p>Big tiles are tempting for both of you. Trap where you think they'll go, and claim where they'd never trap.</p>
+        <p>The crown door is tempting for both of you, so it's a great place for a trap. As the hall empties, there are fewer places to hide, so watch which big doors are still standing.</p>
       </details>
+    </div>
+  </div>
+
+  <!-- Connection check -->
+  <div class="modal" id="modal-diag" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="diag-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="diag-title">Connection check</h3>
+      <ul class="diag-list" id="diag-list"></ul>
+      <button class="btn primary" id="btn-diag-copy">Copy report</button>
+      <p class="diag-hint">If something shows ✗, tap Copy report and paste it to Claude.</p>
     </div>
   </div>
 
   <div class="toast" id="toast" hidden></div>
 
-  <!-- Firebase JS SDK (compat build, no bundler needed) -->
+  <!-- Firebase JS SDK (compat build, no bundler needed). If gstatic.com is
+       blocked, a second copy is tried from jsDelivr. -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="game-logic.js"></script>
-  <script src="net.js"></script>
-  <script src="app.js"></script>
+  <script>
+    if (!/[?&]local=1/.test(location.search)) {
+      if (typeof firebase === 'undefined') {
+        TB_DIAG.add('info', 'gstatic Firebase blocked, trying jsDelivr');
+        document.write('<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"><\/script>' +
+                       '<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"><\/script>');
+      } else if (!firebase.database) {
+        TB_DIAG.add('info', 'gstatic Firebase database blocked, trying jsDelivr');
+        document.write('<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"><\/script>');
+      }
+    }
+  </script>
+  <script src="game-logic.js?v=2.0.0"></script>
+  <script src="net.js?v=2.0.0"></script>
+  <script src="app.js?v=2.0.0"></script>
 </body>
 </html>

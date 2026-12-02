@@ -1,5 +1,5 @@
 /*
- * Trapdoor Blitz — network layer.
+ * Trapdoor Blitz: Castle Edition. Network layer.
  *
  * One small interface with two backends:
  *   FirebaseNet  – Firebase Realtime Database (real online play)
@@ -31,14 +31,18 @@
  
   FirebaseNet.prototype.init = function () {
     var self = this;
-    if (typeof firebase === 'undefined') {
-      return Promise.reject(new Error('Firebase SDK failed to load. Check your connection.'));
+    if (typeof firebase === 'undefined' || !firebase.database) {
+      return Promise.reject(new Error('The Firebase library didn\u2019t load. In Brave, turn Shields off for this site (lion icon), then reload.'));
     }
-    if (!firebase.apps.length) firebase.initializeApp(this.config);
-    this.db = firebase.database();
-    this.db.ref('.info/serverTimeOffset').on('value', function (s) {
-      self.offset = s.val() || 0;
-    });
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(this.config);
+      this.db = firebase.database();
+      this.db.ref('.info/serverTimeOffset').on('value', function (s) {
+        self.offset = s.val() || 0;
+      });
+    } catch (e) {
+      return Promise.reject(new Error('Firebase setup failed: ' + (e && e.message ? e.message : e)));
+    }
     return Promise.resolve();
   };
  
@@ -197,6 +201,7 @@
   LocalNet.prototype.onConnectionChange = function (cb) { setTimeout(function () { cb(true); }, 0); };
  
   root.TrapdoorNet = {
+    VERSION: '2.0.0',
     FirebaseNet: FirebaseNet,
     LocalNet: LocalNet
   };
