@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#07060f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+  <title>Trapdoor Blitz</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2307060f'/%3E%3Crect x='18' y='18' width='28' height='28' rx='6' fill='%2310f5a0'/%3E%3Crect x='54' y='54' width='28' height='28' rx='6' fill='%23ff2d55'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <div id="app">
+    <!-- ============================== HOME ============================== -->
+    <section id="screen-home" class="screen active">
+      <div class="home-wrap">
+        <button class="icon-btn help-btn" id="btn-help" aria-label="How to play">?</button>
+
+        <div class="logo">
+          <div class="logo-grid" aria-hidden="true">
+            <span></span><span class="g"></span><span></span>
+            <span></span><span></span><span class="r"></span>
+            <span class="g"></span><span></span><span></span>
+          </div>
+          <h1>TRAPDOOR<br><em>BLITZ</em></h1>
+          <p class="tagline">Claim. Trap. Outguess.</p>
+        </div>
+
+        <div class="glass card">
+          <label class="field">
+            <span>Display name</span>
+            <input id="input-name" type="text" maxlength="14" autocomplete="nickname"
+                   autocapitalize="words" spellcheck="false" placeholder="e.g. Nova">
+          </label>
+
+          <button class="btn primary" id="btn-create">Create Room</button>
+
+          <div class="divider"><span>or join</span></div>
+
+          <div class="join-row">
+            <input id="input-code" type="text" maxlength="4" autocomplete="off"
+                   autocapitalize="characters" spellcheck="false" placeholder="CODE"
+                   inputmode="text" aria-label="Room code">
+            <button class="btn secondary" id="btn-join">Join Room</button>
+          </div>
+
+          <p class="error" id="home-error" role="alert"></p>
+        </div>
+
+        <p class="mode-note" id="mode-note"></p>
+      </div>
+    </section>
+
+    <!-- ============================== LOBBY ============================= -->
+    <section id="screen-lobby" class="screen">
+      <div class="lobby-wrap">
+        <button class="link-btn back-btn" id="btn-leave-lobby">&larr; Leave</button>
+
+        <div class="glass card center">
+          <p class="eyebrow">Room code</p>
+          <div class="room-code" id="lobby-code">----</div>
+          <button class="btn ghost" id="btn-copy">Copy Invite Link</button>
+          <p class="copy-hint" id="copy-hint">&nbsp;</p>
+        </div>
+
+        <div class="glass card">
+          <p class="eyebrow">Players</p>
+          <ul class="player-list" id="player-list"></ul>
+          <button class="btn primary" id="btn-ready">I'm Ready</button>
+          <p class="lobby-hint" id="lobby-hint">Waiting for an opponent…</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== GAME ============================== -->
+    <section id="screen-game" class="screen">
+      <header class="hud glass">
+        <div class="hud-player me">
+          <span class="hud-name" id="hud-me-name">You</span>
+          <span class="hud-score" id="hud-me-score">0</span>
+        </div>
+        <div class="hud-mid">
+          <span class="hud-round" id="hud-round">Round 1</span>
+          <span class="hud-timer" id="hud-timer">6.0</span>
+          <span class="hud-target">First to 25</span>
+        </div>
+        <div class="hud-player opp">
+          <span class="hud-name" id="hud-opp-name">Opponent</span>
+          <span class="hud-score" id="hud-opp-score">0</span>
+        </div>
+        <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+      </header>
+
+      <div class="status-line" id="status-line">Pick a tile to CLAIM</div>
+
+      <div class="board-wrap">
+        <div class="board" id="board" role="grid" aria-label="Game board"></div>
+        <div class="overlay-countdown" id="overlay-countdown" hidden></div>
+      </div>
+
+      <div class="controls">
+        <button class="mode-btn claim active" id="mode-claim" aria-pressed="true">
+          <span class="dot"></span>CLAIM <small id="mode-claim-val">—</small>
+        </button>
+        <button class="mode-btn trap" id="mode-trap" aria-pressed="false">
+          <span class="dot"></span>TRAP <small id="mode-trap-val">—</small>
+        </button>
+      </div>
+
+      <div class="banner" id="banner" hidden></div>
+    </section>
+
+    <!-- ============================== RESULT ============================ -->
+    <section id="screen-result" class="screen">
+      <div class="result-wrap">
+        <div class="glass card center result-card">
+          <p class="eyebrow" id="result-eyebrow">Match over</p>
+          <h2 class="result-title" id="result-title">VICTORY</h2>
+          <div class="final-scores">
+            <div><span class="fs-name" id="res-me-name">You</span><span class="fs-score" id="res-me-score">0</span></div>
+            <span class="fs-vs">vs</span>
+            <div><span class="fs-name" id="res-opp-name">Opp</span><span class="fs-score" id="res-opp-score">0</span></div>
+          </div>
+          <div class="stats">
+            <div class="stat"><span class="stat-val" id="stat-traps">0</span><span class="stat-label">Traps Triggered</span></div>
+            <div class="stat"><span class="stat-val" id="stat-hit">0</span><span class="stat-label">Traps Hit</span></div>
+            <div class="stat"><span class="stat-val" id="stat-clash">0</span><span class="stat-label">Clashes</span></div>
+            <div class="stat"><span class="stat-val" id="stat-rounds">0</span><span class="stat-label">Rounds</span></div>
+          </div>
+          <button class="btn primary big" id="btn-rematch">Rematch</button>
+          <button class="link-btn" id="btn-leave-result">Leave room</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- How to play -->
+  <div class="modal" id="modal-help" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card glass" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="help-title">How to Play</h3>
+      <ol class="rules">
+        <li><b>6 seconds</b> per round. You and your rival move at the same time.</li>
+        <li>Tap a tile to <b class="g">CLAIM</b> it, then a different tile to <b class="r">TRAP</b> it. Change your mind until the timer hits 0.</li>
+        <li>Claim a safe tile: earn its <b>+1 to +5</b> points.</li>
+        <li>Claim a tile your rival trapped: <b class="r">BOOM, −3</b>.</li>
+        <li>Both claim the same tile: <b>CLASH!</b> Nobody scores.</li>
+        <li>First to <b>25 points</b> wins.</li>
+      </ol>
+      <details class="tips">
+        <summary>Pro tips</summary>
+        <p>Big tiles are tempting for both of you. Trap where you think they'll go, and claim where they'd never trap.</p>
+      </details>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <!-- Firebase JS SDK (compat build, no bundler needed) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="game-logic.js"></script>
+  <script src="net.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
