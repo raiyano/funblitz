@@ -15,7 +15,7 @@
  * You can also force local mode on a configured build with ?local=1.
  * ===================================================================== */
 var FIREBASE_CONFIG = {
- apiKey: "AIzaSyBBA3tORcLMZere37C_jHx6KfLlXuNgk2w",
+  apiKey: "AIzaSyBBA3tORcLMZere37C_jHx6KfLlXuNgk2w",
   authDomain: "fun-blitz.firebaseapp.com",
   databaseURL: "https://fun-blitz-default-rtdb.firebaseio.com",
   projectId: "fun-blitz",
@@ -43,6 +43,41 @@ var FIREBASE_CONFIG = {
     showError(e.message);
     throw e;
   });
+ 
+  // Show any unexpected script error on screen instead of failing silently.
+  window.addEventListener('error', function (e) {
+    var el = document.getElementById('home-error');
+    if (el && e && e.message) el.textContent = 'Error: ' + e.message;
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var el = document.getElementById('home-error');
+    var m = e && e.reason && (e.reason.message || String(e.reason));
+    if (el && m) el.textContent = 'Error: ' + m;
+  });
+ 
+  // Firebase queues writes forever while offline, which looks like "nothing
+  // happens". Tell the player if we can't reach the database.
+  var dbConnected = useLocal;
+  if (!useLocal) {
+    netReady.then(function () {
+      net.onConnectionChange(function (c) { dbConnected = c; });
+      setTimeout(function () {
+        if (!dbConnected && !roomCode) {
+          showError('Can\u2019t reach the Firebase database. Check databaseURL in app.js, and turn off ad/tracker blockers (e.g. Brave Shields) for this site.');
+        }
+      }, 6000);
+    }).catch(function () {});
+  }
+ 
+  function withTimeout(p, ms) {
+    return Promise.race([p, new Promise(function (_, rej) {
+      setTimeout(function () {
+        rej(new Error(dbConnected
+          ? 'The database didn\u2019t answer. Check that the security rules from README.md are published.'
+          : 'Can\u2019t reach the Firebase database. Check databaseURL in app.js, and turn off ad/tracker blockers (e.g. Brave Shields) for this site.'));
+      }, ms);
+    })]);
+  }
  
   // One id per tab (sessionStorage), so a reload keeps your seat and two tabs
   // are two different players.
@@ -267,7 +302,7 @@ var FIREBASE_CONFIG = {
           return tryCode();
         });
       }
-      return tryCode();
+      return withTimeout(tryCode(), 10000);
     }).then(function (code) {
       return net.remove('moves/' + code).then(function () { enterRoom(code); });
     }).catch(function (e) {
@@ -284,7 +319,7 @@ var FIREBASE_CONFIG = {
     busy(true);
     var full = false;
     netReady.then(function () {
-      return net.get('rooms/' + code);
+      return withTimeout(net.get('rooms/' + code), 10000);
     }).then(function (existing) {
       if (!existing || !existing.players) throw new Error('Room ' + code + ' not found.');
       // Keep a listener open so the transaction runs against fresh data.
