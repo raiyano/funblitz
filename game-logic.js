@@ -8,188 +8,332 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '2.0.0';
-  var GRID = 5;
-  var TILE_COUNT = GRID * GRID;
-  var TARGET_SCORE = 25;
-  var TRAP_PENALTY = 3;
-  var ROUND_MS = 6000;
-  var REVEAL_MS = 3200;
+  var VERSION = '3.0.0';
+  var MAX_PLAYERS = 4;
+  var ROUND_MS = 9000;
+  var REVEAL_MS = 3800;
   var MIN_VALUE = 1;
   var MAX_VALUE = 5;
-  var CROWN_MULT = 2;        // the golden crown tile is worth double
+  var CROWN_MULT = 2;        // the golden crown door pays double
+  var CHEST_VALUE = 10;      // treasure chest: only there for one round
+  var CHEST_CHANCE = 0.35;
+  var MYSTERY_MIN = -2;      // mystery door rolls -2..+8 when claimed
+  var MYSTERY_MAX = 8;
   var STREAK_FROM = 3;       // 3rd safe claim in a row and onward earns +1
   var STREAK_BONUS = 1;
-  var MIN_ACTIVE = 7;        // fewer standing tiles than this: a fresh hall is built
+  var CARD_EVERY = 3;        // every 3rd round, everyone draws a power-up card
+  var MAX_CARDS = 3;
  
-  /** 25 random tile values between +1 and +5. rng() must return [0, 1). */
-  function generateBoard(rng) {
-    rng = rng || Math.random;
+  var MODES = {
+    classic: { id: 'classic', name: 'Classic', desc: 'First to 25 gold', target: 25, penalty: 3 },
+    quick:   { id: 'quick', name: 'Quick Skirmish', desc: 'First to 15 gold', target: 15, penalty: 3 },
+    sudden:  { id: 'sudden', name: 'Sudden Death', desc: 'Traps cost 6! First to 25', target: 25, penalty: 6 },
+    bo3:     { id: 'bo3', name: 'Best of 3', desc: 'Win 2 games to 15 gold', target: 15, penalty: 3, bestOf: 3 }
+  };
+  var MODE_IDS = ['classic', 'quick', 'sudden', 'bo3'];
+ 
+  var CARDS = {
+    shield: { id: 'shield', name: 'Shield', desc: 'Traps can’t hurt thy claim this round' },
+    scout:  { id: 'scout', name: 'Scout', desc: 'Reveal a rival’s trap and any cursed doors' },
+    double: { id: 'double', name: 'Double Trap', desc: 'Set a second trap this round' }
+  };
+  var CARD_IDS = ['shield', 'scout', 'double'];
+ 
+  function rngOr(rng) { return rng || Math.random; }
+  function randInt(rng, lo, hi) { return lo + Math.floor(rngOr(rng)() * (hi - lo + 1)); }
+ 
+  function sizeFor(players) { return players > 2 ? 36 : 25; }
+  function gridOf(size) { return Math.round(Math.sqrt(size)); }
+ 
+  /** Board values only (kept for old callers/tests). */
+  function generateBoard(rng, size) {
     var values = [];
-    for (var i = 0; i < TILE_COUNT; i++) {
-      values.push(MIN_VALUE + Math.floor(rng() * (MAX_VALUE - MIN_VALUE + 1)));
-    }
+    for (var i = 0; i < (size || 25); i++) values.push(randInt(rng, MIN_VALUE, MAX_VALUE));
     return values;
   }
  
-  /** "used" is a 25-char string of '0' (standing) and '1' (fallen). */
-  function freshUsed() { return new Array(TILE_COUNT + 1).join('0'); }
+  /**
+   * A hall: values (1..5) and kinds, one char per door:
+   * 'n' normal, 'm' mystery (shows "?"), 'c' cursed (looks normal, pays negative).
+   */
+  function generateHall(players, rng) {
+    var size = sizeFor(players);
+    var values = generateBoard(rng, size);
+    var kinds = [];
+    for (var i = 0; i < size; i++) kinds.push('n');
+    var spots = [];
+    for (i = 0; i < size; i++) spots.push(i);
+    function take() { return spots.splice(Math.floor(rngOr(rng)() * spots.length), 1)[0]; }
+    var mysteries = players > 2 ? 3 : 2;
+    for (i = 0; i < mysteries; i++) kinds[take()] = 'm';
+    kinds[take()] = 'c';
+    return { values: values, kinds: kinds.join('') };
+  }
  
+  /** "used" is a string with '0' (standing) and '1' (fallen) per door. */
+  function freshUsed(size) { return new Array((size || 25) + 1).join('0'); }
   function isUsed(used, i) { return !!used && used.charAt(i) === '1'; }
- 
   function activeTiles(used) {
     var out = [];
-    for (var i = 0; i < TILE_COUNT; i++) if (!isUsed(used, i)) out.push(i);
+    for (var i = 0; i < used.length; i++) if (!isUsed(used, i)) out.push(i);
     return out;
   }
- 
   function markUsed(used, list) {
-    var a = (used || freshUsed()).split('');
-    list.forEach(function (i) { if (isTile(i)) a[i] = '1'; });
+    var a = used.split('');
+    list.forEach(function (i) { if (i >= 0 && i < a.length) a[i] = '1'; });
     return a.join('');
   }
+  /** A fresh hall is needed when too few doors stand for everyone to play. */
+  function minActive(players) { return players * 2 + 4; }
+  function needsNewBoard(used, players) { return activeTiles(used).length < minActive(players || 2); }
  
-  /** Pick the crown tile among standing tiles (or null). */
-  function pickCrown(used, rng) {
-    rng = rng || Math.random;
-    var act = activeTiles(used);
-    return act.length ? act[Math.floor(rng() * act.length)] : null;
+  /** Crown (double) and chest (10 gold, one round only) on standing normal doors. */
+  function pickSpecials(used, kinds, rng) {
+    var normal = activeTiles(used).filter(function (i) { return !kinds || kinds.charAt(i) === 'n'; });
+    var crown = null, chest = null;
+    if (normal.length) crown = normal.splice(Math.floor(rngOr(rng)() * normal.length), 1)[0];
+    if (normal.length && rngOr(rng)() < CHEST_CHANCE) chest = normal[Math.floor(rngOr(rng)() * normal.length)];
+    return { crown: crown, chest: chest };
+  }
+  function pickCrown(used, rng) { return pickSpecials(used, null, rng).crown; }
+ 
+  function isTile(i, size) {
+    return typeof i === 'number' && i >= 0 && i < size && Math.floor(i) === i;
   }
  
-  function needsNewBoard(used) { return activeTiles(used).length < MIN_ACTIVE; }
+  function cardList(s) { return s ? String(s).split(',').filter(function (c) { return CARDS[c]; }) : []; }
+  function cardString(list) { return list.length ? list.join(',') : null; }
  
-  function isTile(i) {
-    return typeof i === 'number' && i >= 0 && i < TILE_COUNT && Math.floor(i) === i;
-  }
- 
-  /** Drop invalid or fallen tiles, and a trap that sits on the player's own claim. */
-  function sanitizeMove(move, used) {
-    var claim = move && isTile(move.claim) && !isUsed(used, move.claim) ? move.claim : null;
-    var trap = move && isTile(move.trap) && !isUsed(used, move.trap) ? move.trap : null;
+  /** Drop invalid or fallen doors, traps on the player's own claim, and cards they don't hold. */
+  function sanitizeMove(move, used, size, owned) {
+    size = size || (used ? used.length : 25);
+    function ok(i) { return isTile(i, size) && !isUsed(used, i); }
+    var card = move && move.card && owned && owned.indexOf(move.card) !== -1 ? move.card : null;
+    var claim = move && ok(move.claim) ? move.claim : null;
+    var trap = move && ok(move.trap) ? move.trap : null;
+    var trap2 = card === 'double' && move && ok(move.trap2) ? move.trap2 : null;
     if (claim !== null && trap === claim) trap = null;
-    return { claim: claim, trap: trap };
+    if (claim !== null && trap2 === claim) trap2 = null;
+    if (trap2 !== null && trap2 === trap) trap2 = null;
+    if (trap === null && trap2 !== null) { trap = trap2; trap2 = null; }
+    return { claim: claim, trap: trap, trap2: trap2, card: card };
   }
  
-  function tileValue(values, i, crown) {
-    return values[i] * (i === crown ? CROWN_MULT : 1);
+  /** Gold a safe claim pays (a mystery door needs its roll). */
+  function doorValue(rd, i, roll) {
+    var kinds = rd.kinds || '';
+    if (i === rd.chest) return CHEST_VALUE;
+    if (kinds.charAt(i) === 'm') return roll;
+    if (kinds.charAt(i) === 'c') return -rd.values[i];
+    return rd.values[i] * (i === rd.crown ? CROWN_MULT : 1);
   }
+  /** What a door shows ("?" = null for mystery; cursed doors look normal). */
+  function shownValue(rd, i) {
+    var kinds = rd.kinds || '';
+    if (i === rd.chest) return CHEST_VALUE;
+    if (kinds.charAt(i) === 'm') return null;
+    return rd.values[i] * (i === rd.crown ? CROWN_MULT : 1);
+  }
+  function tileValue(values, i, crown) { return values[i] * (i === crown ? CROWN_MULT : 1); }
  
   /**
-   * Resolve one round.
-   * values: array of 25 tile values
-   * ids: [idA, idB]
-   * moves: { [id]: { claim, trap } } (a missing player simply did nothing)
-   * opts: { used, crown, streaks: { [id]: n } }  (all optional)
+   * Resolve one round for 2-4 players.
+   * rd: { values, kinds, used, crown, chest }
+   * ids: player ids taking part
+   * moves: { [id]: { claim, trap, trap2, card } }
+   * opts: { streaks: {id:n}, cards: {id:'shield,scout'}, penalty, rng }
    * Returns {
-   *   perPlayer: { [id]: { claim, trap, delta, outcome, trapped, crown, bonus, streak } },
-   *   clash: bool,
-   *   fallen: [tile indexes that collapse after this round]
+   *   perPlayer: { [id]: { claim, trap, trap2, card, delta, outcome, caught, trappedBy, shielded,
+   *                        crown, chest, cursed, roll, bonus, streak } },
+   *   fallen: [doors that collapse], clashes: [doors claimed by 2+ players]
    * }
-   * outcome: 'claim' | 'trapped' | 'clash' | 'none'
-   * trapped: true if THIS player's trap caught the opponent.
-   * streak: the player's safe-claim streak AFTER this round.
+   * outcome: 'claim' | 'cursed' | 'trapped' | 'clash' | 'none'
+   * caught: how many players THIS player's traps caught.
    */
-  function resolveRound(values, ids, moves, opts) {
+  function resolveRound(rd, ids, moves, opts) {
     opts = opts || {};
-    var used = opts.used || null;
-    var crown = isTile(opts.crown) ? opts.crown : null;
+    var size = rd.values.length;
+    var used = rd.used || freshUsed(size);
+    var penalty = opts.penalty || 3;
     var streaks = opts.streaks || {};
-    var a = ids[0], b = ids[1];
-    var ma = sanitizeMove(moves && moves[a], used);
-    var mb = sanitizeMove(moves && moves[b], used);
+    var cards = opts.cards || {};
     var res = {};
-    function blank(id, m) {
-      return { claim: m.claim, trap: m.trap, delta: 0, outcome: 'none', trapped: false,
-               crown: false, bonus: 0, streak: 0, prevStreak: streaks[id] || 0 };
-    }
-    res[a] = blank(a, ma);
-    res[b] = blank(b, mb);
- 
-    var fallen = [];
-    [ma.claim, ma.trap, mb.claim, mb.trap].forEach(function (i) {
-      if (i !== null && fallen.indexOf(i) === -1) fallen.push(i);
+    var m = {};
+    ids.forEach(function (id) {
+      m[id] = sanitizeMove(moves && moves[id], used, size, cardList(cards[id]));
+      res[id] = { claim: m[id].claim, trap: m[id].trap, trap2: m[id].trap2, card: m[id].card,
+                  delta: 0, outcome: 'none', caught: 0, trappedBy: [], shielded: false,
+                  crown: false, chest: false, cursed: false, roll: null, bonus: 0, streak: 0 };
     });
  
-    var clash = ma.claim !== null && ma.claim === mb.claim;
-    if (clash) {
-      res[a].outcome = 'clash';
-      res[b].outcome = 'clash';
-      return { perPlayer: res, clash: true, fallen: fallen };
-    }
+    var fallen = [], claimCount = {};
+    function fall(i) { if (i !== null && fallen.indexOf(i) === -1) fallen.push(i); }
+    ids.forEach(function (id) {
+      fall(m[id].claim); fall(m[id].trap); fall(m[id].trap2);
+      if (m[id].claim !== null) claimCount[m[id].claim] = (claimCount[m[id].claim] || 0) + 1;
+    });
+    var clashes = Object.keys(claimCount).filter(function (k) { return claimCount[k] > 1; }).map(Number);
  
-    function score(me, mine, theirs, them) {
-      if (mine.claim === null) return;
-      if (theirs.trap !== null && mine.claim === theirs.trap) {
-        res[me].delta = -TRAP_PENALTY;
-        res[me].outcome = 'trapped';
-        res[them].trapped = true;
-      } else {
-        var s = (streaks[me] || 0) + 1;
-        var bonus = s >= STREAK_FROM ? STREAK_BONUS : 0;
-        res[me].crown = mine.claim === crown;
-        res[me].bonus = bonus;
-        res[me].delta = tileValue(values, mine.claim, crown) + bonus;
-        res[me].outcome = 'claim';
-        res[me].streak = s;
+    ids.forEach(function (id) {
+      var c = m[id].claim;
+      var r = res[id];
+      if (c === null) return;
+      if (claimCount[c] > 1) { r.outcome = 'clash'; return; }
+      var trappers = ids.filter(function (o) { return o !== id && (m[o].trap === c || m[o].trap2 === c); });
+      if (trappers.length && m[id].card === 'shield') {
+        r.shielded = true;
+      } else if (trappers.length) {
+        r.outcome = 'trapped';
+        r.delta = -penalty;
+        r.trappedBy = trappers;
+        trappers.forEach(function (o) { res[o].caught++; });
+        return;
       }
-    }
-    score(a, ma, mb, b);
-    score(b, mb, ma, a);
-    return { perPlayer: res, clash: false, fallen: fallen };
+      var roll = null;
+      if ((rd.kinds || '').charAt(c) === 'm' && c !== rd.chest) roll = randInt(opts.rng, MYSTERY_MIN, MYSTERY_MAX);
+      var base = doorValue(rd, c, roll);
+      r.roll = roll;
+      r.crown = c === rd.crown;
+      r.chest = c === rd.chest;
+      r.cursed = (rd.kinds || '').charAt(c) === 'c' && c !== rd.chest;
+      if (r.cursed || base <= 0) {
+        r.outcome = r.cursed ? 'cursed' : 'claim';
+        r.delta = base;
+        r.streak = 0;
+        return;
+      }
+      var s = (streaks[id] || 0) + 1;
+      r.bonus = s >= STREAK_FROM ? STREAK_BONUS : 0;
+      r.delta = base + r.bonus;
+      r.outcome = 'claim';
+      r.streak = s;
+    });
+    return { perPlayer: res, fallen: fallen, clashes: clashes };
+  }
+ 
+  /** Remove the cards players used; every CARD_EVERY rounds deal a new one. Returns { id: 'a,b' }. */
+  function nextCards(cards, perPlayer, ids, roundN, rng) {
+    var out = {};
+    ids.forEach(function (id) {
+      var list = cardList(cards && cards[id]);
+      var used = perPlayer && perPlayer[id] && perPlayer[id].card;
+      if (used && list.indexOf(used) !== -1) list.splice(list.indexOf(used), 1);
+      if (roundN % CARD_EVERY === 0 && list.length < MAX_CARDS) list.push(CARD_IDS[Math.floor(rngOr(rng)() * CARD_IDS.length)]);
+      out[id] = cardString(list);
+    });
+    return out;
   }
  
   /**
    * Who won, given { [id]: score }. Returns an id, or null if nobody yet.
-   * Reaching the target first wins; if both cross it in the same round,
-   * the higher score wins; an exact tie keeps playing (sudden death).
+   * Reaching the target wins; if several cross it in the same round the
+   * highest score wins; a tie at the top keeps playing (sudden death).
    */
-  function checkWinner(scores) {
-    var ids = Object.keys(scores);
-    var over = ids.filter(function (id) { return scores[id] >= TARGET_SCORE; });
-    if (over.length === 0) return null;
-    if (over.length === 1) return over[0];
-    over.sort(function (x, y) { return scores[y] - scores[x]; });
-    return scores[over[0]] === scores[over[1]] ? null : over[0];
+  function checkWinner(scores, target) {
+    target = target || 25;
+    var ids = Object.keys(scores).filter(function (id) { return scores[id] >= target; });
+    if (!ids.length) return null;
+    ids.sort(function (x, y) { return scores[y] - scores[x]; });
+    return ids.length > 1 && scores[ids[0]] === scores[ids[1]] ? null : ids[0];
+  }
+ 
+  /** Majority vote; a tie picks randomly among the tied modes. */
+  function tallyVotes(picks, rng) {
+    var count = {};
+    Object.keys(picks || {}).forEach(function (id) {
+      var v = picks[id];
+      if (MODES[v]) count[v] = (count[v] || 0) + 1;
+    });
+    var best = 0;
+    MODE_IDS.forEach(function (k) { best = Math.max(best, count[k] || 0); });
+    var tied = best ? MODE_IDS.filter(function (k) { return (count[k] || 0) === best; }) : MODE_IDS.slice();
+    return { mode: tied[Math.floor(rngOr(rng)() * tied.length)], tied: tied, count: count };
+  }
+ 
+  /** Computer knight: likes big doors, traps where rivals are likely to go. */
+  function botMove(rd, cards, rng) {
+    rng = rngOr(rng);
+    var used = rd.used || freshUsed(rd.values.length);
+    var open = activeTiles(used);
+    if (!open.length) return {};
+    function worth(i) {
+      if (i === rd.chest) return CHEST_VALUE;
+      if ((rd.kinds || '').charAt(i) === 'm') return 3;
+      return rd.values[i] * (i === rd.crown ? CROWN_MULT : 1);
+    }
+    function weighted(list, pow) {
+      var tot = 0, w = list.map(function (i) { var x = Math.pow(worth(i) + 0.5, pow); tot += x; return x; });
+      var r = rng() * tot;
+      for (var k = 0; k < list.length; k++) { r -= w[k]; if (r <= 0) return list[k]; }
+      return list[list.length - 1];
+    }
+    var claim = weighted(open, 1.6);
+    var rest = open.filter(function (i) { return i !== claim; });
+    var mv = { claim: claim };
+    if (rest.length) {
+      var byWorth = rest.slice().sort(function (a, b) { return worth(b) - worth(a); }).slice(0, 5);
+      mv.trap = byWorth[Math.floor(rng() * byWorth.length)];
+      var owned = cardList(cards);
+      if (owned.indexOf('double') !== -1 && rng() < 0.5) {
+        var more = byWorth.filter(function (i) { return i !== mv.trap; });
+        if (more.length) { mv.card = 'double'; mv.trap2 = more[Math.floor(rng() * more.length)]; }
+      } else if (owned.indexOf('shield') !== -1 && rng() < 0.35) {
+        mv.card = 'shield';
+      }
+    }
+    return mv;
+  }
+ 
+  // ---------------------------------------------------------- progression
+  var TITLES = [[0, 'Squire'], [2, 'Knight'], [5, 'Baron'], [10, 'Earl'], [18, 'Duke'], [30, 'King']];
+  var COLORS = [
+    { id: 'azure', name: 'Azure', hex: '#2f5fa8', wins: 0 },
+    { id: 'crimson', name: 'Crimson', hex: '#a3242a', wins: 0 },
+    { id: 'emerald', name: 'Emerald', hex: '#2f7a3a', wins: 1 },
+    { id: 'purpure', name: 'Purpure', hex: '#7b2d8e', wins: 3 },
+    { id: 'sable', name: 'Sable', hex: '#3a3430', wins: 6 },
+    { id: 'gold', name: 'Royal Gold', hex: '#b8862a', wins: 10 }
+  ];
+  var CRESTS = [
+    { id: 'plain', name: 'Plain', wins: 0 },
+    { id: 'cross', name: 'Cross', wins: 0 },
+    { id: 'chevron', name: 'Chevron', wins: 2 },
+    { id: 'star', name: 'Star', wins: 4 },
+    { id: 'tower', name: 'Tower', wins: 7 },
+    { id: 'crown', name: 'Crown', wins: 12 }
+  ];
+  function titleFor(wins) {
+    var t = TITLES[0][1];
+    TITLES.forEach(function (x) { if (wins >= x[0]) t = x[1]; });
+    return t;
   }
  
   var CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
- 
   function generateRoomCode(rng) {
-    rng = rng || Math.random;
     var s = '';
-    for (var i = 0; i < 4; i++) s += CODE_ALPHABET[Math.floor(rng() * CODE_ALPHABET.length)];
+    for (var i = 0; i < 4; i++) s += CODE_ALPHABET[Math.floor(rngOr(rng)() * CODE_ALPHABET.length)];
     return s;
   }
- 
   function normalizeRoomCode(raw) {
     return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
   }
  
   return {
-    VERSION: VERSION,
-    GRID: GRID,
-    TILE_COUNT: TILE_COUNT,
-    TARGET_SCORE: TARGET_SCORE,
-    TRAP_PENALTY: TRAP_PENALTY,
-    ROUND_MS: ROUND_MS,
-    REVEAL_MS: REVEAL_MS,
-    CROWN_MULT: CROWN_MULT,
-    STREAK_FROM: STREAK_FROM,
-    STREAK_BONUS: STREAK_BONUS,
-    MIN_ACTIVE: MIN_ACTIVE,
-    generateBoard: generateBoard,
-    freshUsed: freshUsed,
-    isUsed: isUsed,
-    activeTiles: activeTiles,
-    markUsed: markUsed,
-    pickCrown: pickCrown,
-    needsNewBoard: needsNewBoard,
-    tileValue: tileValue,
-    sanitizeMove: sanitizeMove,
-    resolveRound: resolveRound,
-    checkWinner: checkWinner,
-    generateRoomCode: generateRoomCode,
-    normalizeRoomCode: normalizeRoomCode
+    VERSION: VERSION, MAX_PLAYERS: MAX_PLAYERS, ROUND_MS: ROUND_MS, REVEAL_MS: REVEAL_MS,
+    CROWN_MULT: CROWN_MULT, CHEST_VALUE: CHEST_VALUE, STREAK_FROM: STREAK_FROM, STREAK_BONUS: STREAK_BONUS,
+    CARD_EVERY: CARD_EVERY, MAX_CARDS: MAX_CARDS, MYSTERY_MIN: MYSTERY_MIN, MYSTERY_MAX: MYSTERY_MAX,
+    MODES: MODES, MODE_IDS: MODE_IDS, CARDS: CARDS, CARD_IDS: CARD_IDS,
+    TITLES: TITLES, COLORS: COLORS, CRESTS: CRESTS, titleFor: titleFor,
+    sizeFor: sizeFor, gridOf: gridOf,
+    generateBoard: generateBoard, generateHall: generateHall,
+    freshUsed: freshUsed, isUsed: isUsed, activeTiles: activeTiles, markUsed: markUsed,
+    minActive: minActive, needsNewBoard: needsNewBoard,
+    pickSpecials: pickSpecials, pickCrown: pickCrown,
+    cardList: cardList, cardString: cardString, nextCards: nextCards,
+    doorValue: doorValue, shownValue: shownValue, tileValue: tileValue,
+    sanitizeMove: sanitizeMove, resolveRound: resolveRound,
+    checkWinner: checkWinner, tallyVotes: tallyVotes, botMove: botMove,
+    generateRoomCode: generateRoomCode, normalizeRoomCode: normalizeRoomCode
   };
 });
  

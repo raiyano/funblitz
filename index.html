@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#120c08">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -16,7 +16,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '2.0.0';
+    var BUILD = '3.0.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -144,7 +144,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2.0.0">
+  <link rel="stylesheet" href="style.css?v=3.0.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -159,6 +159,9 @@
       <linearGradient id="g-purpure" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#b766cc"/><stop offset="1" stop-color="#3d1150"/>
       </linearGradient>
+      <linearGradient id="g-sheen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+      </linearGradient>
       <linearGradient id="g-azure" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#4f86d6"/><stop offset="1" stop-color="#14305e"/>
       </linearGradient>
@@ -168,6 +171,15 @@
     <symbol id="i-skull" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2C6.9 2 3 5.7 3 10.5c0 2.8 1.3 5 3.4 6.3V20c0 1.1.9 2 2 2h7.2c1.1 0 2-.9 2-2v-3.2c2.1-1.3 3.4-3.5 3.4-6.3C21 5.7 17.1 2 12 2zM8.3 9.2a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zm7.4 0a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM12 14l1.6 2.6h-3.2zM9 18.5h1.4V21H9zm2.3 0h1.4V21h-1.4zm2.3 0H15V21h-1.4z"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 1.5 21 4.6v6.6c0 5.6-3.8 9.6-9 11.3C6.8 20.8 3 16.8 3 11.2V4.6z"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12.5 1.5c.6 3.3-1 5.3-2.6 7.2C8.3 10.6 6.6 12.6 6.6 15.6 6.6 19.4 9 22.5 12 22.5s5.4-2.6 5.4-6.3c0-2.6-1.2-4-2.4-5.6.1 1.7-.6 2.9-1.8 3.4.8-3.9-.2-8.6-.7-12.5z"/></symbol>
+    <symbol id="c-cross" viewBox="0 0 24 24"><path d="M10.2 3h3.6v7.2H21v3.6h-7.2V21h-3.6v-7.2H3v-3.6h7.2z"/></symbol>
+    <symbol id="c-chevron" viewBox="0 0 24 24"><path d="M12 5 22 15v4.5L12 9.5 2 19.5V15z"/></symbol>
+    <symbol id="c-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.4 6.7L12 17.4l-6 3.4 1.3-6.7-5-4.6 6.8-.8z"/></symbol>
+    <symbol id="c-tower" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4 3h3v2h2.5V3h5v2H17V3h3v6l-2 2v10H6V11L4 9zm6 11v7h4v-7a2 2 0 0 0-4 0z"/></symbol>
+    <symbol id="c-crown" viewBox="0 0 24 24"><use href="#i-crown"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-2.2a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"/></symbol>
+    <symbol id="i-chest" viewBox="0 0 24 24"><path d="M3 10h18v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19z" fill="#7a4a1f"/><path d="M3 10a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5z" fill="#9a6232"/><rect x="2.5" y="9.2" width="19" height="2.2" fill="#e8c25a"/><rect x="10" y="9" width="4" height="5.5" rx=".8" fill="#e8c25a"/><circle cx="12" cy="12.2" r=".9" fill="#3a2205"/><rect x="5.5" y="5.6" width="1.6" height="15" fill="#c8962e"/><rect x="16.9" y="5.6" width="1.6" height="15" fill="#c8962e"/></symbol>
+    <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="5" width="11" height="15" rx="2" transform="rotate(-12 8.5 12.5)"/><rect x="10" y="4" width="11" height="15" rx="2" transform="rotate(10 15.5 11.5)"/></symbol>
+    <symbol id="i-bot" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M11 2h2v3h4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h4zM8.5 10a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM9 15.5h6V17H9zM1 10h2v4H1zm20 0h2v4h-2zM8 20h8v2H8z"/></symbol>
     <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M5 3h12a3 3 0 0 1 3 3v1h-3v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-1h3V6H5a1.5 1.5 0 0 1 0-3z"/></symbol>
   </svg>
 
@@ -196,24 +208,31 @@
             <svg class="crest-crown" viewBox="0 0 24 24"><use href="#i-crown" fill="url(#g-gold)"/></svg>
           </div>
           <h1><span class="t1">Trapdoor</span><span class="t2">Blitz</span></h1>
-          <p class="tagline">Claim the gold. Set the trap. Outwit thy rival.</p>
+          <p class="tagline">Claim the gold. Set the trap. Outwit thy rivals.</p>
         </div>
+
+        <button class="profile-chip" id="btn-armory" aria-label="Open the armory">
+          <span class="pc-shield" id="pc-shield"></span>
+          <span class="pc-text"><b id="pc-title">Squire</b><small id="pc-sub">0 wins · tap to change banner</small></span>
+          <span class="pc-arrow">›</span>
+        </button>
 
         <div class="parchment card">
           <label class="field">
             <span>Thy name</span>
             <input id="input-name" type="text" maxlength="14" autocomplete="nickname"
-                   autocapitalize="words" spellcheck="false" placeholder="e.g. Sir Nova">
+                   autocapitalize="words" spellcheck="false" placeholder="e.g. Sir Nova" enterkeyhint="go">
           </label>
 
           <button class="btn primary" id="btn-create">Create Room</button>
+          <button class="btn bot" id="btn-solo"><svg viewBox="0 0 24 24"><use href="#i-bot"/></svg>Play vs Computer</button>
 
           <div class="divider"><span>or join a friend</span></div>
 
           <div class="join-row">
             <input id="input-code" type="text" maxlength="4" autocomplete="off"
                    autocapitalize="characters" spellcheck="false" placeholder="CODE"
-                   inputmode="text" aria-label="Room code">
+                   inputmode="text" aria-label="Room code" enterkeyhint="go">
             <button class="btn secondary" id="btn-join">Join Room</button>
           </div>
 
@@ -222,7 +241,7 @@
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v2.0.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v3.0.0</span></p>
       </div>
     </section>
 
@@ -231,16 +250,17 @@
       <div class="lobby-wrap">
         <button class="link-btn back-btn" id="btn-leave-lobby">&larr; Leave</button>
 
-        <div class="parchment card center">
-          <p class="eyebrow">Room code</p>
+        <div class="parchment card center" id="code-card">
+          <p class="eyebrow" id="code-label">Room code</p>
           <div class="room-code" id="lobby-code">----</div>
           <button class="btn ghost" id="btn-copy">Copy Invite Link</button>
           <p class="copy-hint" id="copy-hint">&nbsp;</p>
         </div>
 
         <div class="parchment card">
-          <p class="eyebrow">Knights at the table</p>
+          <p class="eyebrow">Knights at the table <span id="seat-count">1/4</span></p>
           <ul class="player-list" id="player-list"></ul>
+          <button class="btn ghost" id="btn-add-bot"><svg viewBox="0 0 24 24"><use href="#i-bot"/></svg>Add Computer Knight</button>
           <button class="btn primary" id="btn-ready">I'm Ready</button>
           <p class="lobby-hint" id="lobby-hint">Waiting for a challenger…</p>
           <p class="lobby-crowns" id="lobby-crowns"></p>
@@ -248,35 +268,33 @@
       </div>
     </section>
 
+    <!-- ============================== VOTE ============================== -->
+    <section id="screen-vote" class="screen">
+      <div class="vote-wrap">
+        <h2 class="vote-title">Choose the Battle</h2>
+        <p class="vote-sub" id="vote-sub">Tap a mode to vote. Majority wins, a tie is settled by fate.</p>
+        <div class="vote-timer"><div class="vote-fill" id="vote-fill"></div></div>
+        <div class="mode-grid" id="mode-grid"></div>
+        <div class="vote-banner" id="vote-banner" hidden></div>
+      </div>
+    </section>
+
     <!-- ============================== GAME ============================== -->
     <section id="screen-game" class="screen">
       <header class="hud">
-        <div class="hud-player me">
-          <svg class="hud-shield" viewBox="0 0 24 24"><use href="#i-shield" fill="url(#g-azure)" stroke="url(#g-gold)" stroke-width="1"/></svg>
-          <span class="hud-score" id="hud-me-score">0</span>
-          <span class="hud-name" id="hud-me-name">You</span>
-          <span class="streak" id="hud-me-streak" hidden></span>
-          <span class="emote-bubble" id="emote-me" hidden></span>
-        </div>
-        <div class="hud-mid">
+        <div class="hud-top">
           <span class="hud-round" id="hud-round">Round 1</span>
-          <span class="hud-timer" id="hud-timer">6.0</span>
-          <span class="hud-target">First to 25</span>
+          <span class="hud-timer" id="hud-timer">9.0</span>
+          <span class="hud-target" id="hud-target">First to 25</span>
         </div>
-        <div class="hud-player opp">
-          <svg class="hud-shield" viewBox="0 0 24 24"><use href="#i-shield" fill="url(#g-purpure)" stroke="url(#g-gold)" stroke-width="1"/></svg>
-          <span class="hud-score" id="hud-opp-score">0</span>
-          <span class="hud-name" id="hud-opp-name">Foe</span>
-          <span class="streak" id="hud-opp-streak" hidden></span>
-          <span class="emote-bubble" id="emote-opp" hidden></span>
-        </div>
+        <div class="hud-players" id="hud-players"></div>
         <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
       </header>
 
       <div class="status-line" id="status-line">Choose a door to CLAIM</div>
 
-      <div class="board-wrap">
-        <div class="board-frame">
+      <div class="board-wrap" id="board-wrap">
+        <div class="board-frame" id="board-frame">
           <div class="board" id="board" role="grid" aria-label="Game board"></div>
         </div>
         <div class="overlay-countdown" id="overlay-countdown" hidden></div>
@@ -292,12 +310,16 @@
         </button>
       </div>
 
-      <div class="emotes" id="emotes">
-        <button data-e="0" aria-label="Huzzah">👑</button>
-        <button data-e="1" aria-label="Ha ha">😂</button>
-        <button data-e="2" aria-label="Mercy">😱</button>
-        <button data-e="3" aria-label="Feel my wrath">🔥</button>
-        <button data-e="4" aria-label="Well fought">🤝</button>
+      <div class="tray">
+        <div class="cards" id="cards" aria-label="Power-up cards"></div>
+        <button class="emote-toggle" id="emote-toggle" aria-label="Send an emote">😀</button>
+        <div class="emotes" id="emotes" hidden>
+          <button data-e="0" aria-label="Huzzah">👑</button>
+          <button data-e="1" aria-label="Ha ha">😂</button>
+          <button data-e="2" aria-label="Mercy">😱</button>
+          <button data-e="3" aria-label="Feel my wrath">🔥</button>
+          <button data-e="4" aria-label="Well fought">🤝</button>
+        </div>
       </div>
 
       <div class="banner" id="banner" hidden></div>
@@ -310,17 +332,15 @@
           <svg class="result-crown" id="result-crown" viewBox="0 0 24 24"><use href="#i-crown" fill="url(#g-gold)"/></svg>
           <p class="eyebrow" id="result-eyebrow">Match over</p>
           <h2 class="result-title" id="result-title">VICTORY</h2>
-          <div class="final-scores">
-            <div><span class="fs-name" id="res-me-name">You</span><span class="fs-score" id="res-me-score">0</span></div>
-            <span class="fs-vs">vs</span>
-            <div><span class="fs-name" id="res-opp-name">Foe</span><span class="fs-score" id="res-opp-score">0</span></div>
-          </div>
+          <p class="series-line" id="series-line"></p>
+          <ol class="rank-list" id="rank-list"></ol>
           <p class="crowns" id="res-crowns"></p>
+          <p class="unlock-note" id="unlock-note" hidden></p>
           <div class="stats">
             <div class="stat"><span class="stat-val" id="stat-traps">0</span><span class="stat-label">Traps Sprung</span></div>
             <div class="stat"><span class="stat-val" id="stat-hit">0</span><span class="stat-label">Traps Hit</span></div>
             <div class="stat"><span class="stat-val" id="stat-clash">0</span><span class="stat-label">Clashes</span></div>
-            <div class="stat"><span class="stat-val" id="stat-crowns">0</span><span class="stat-label">Crown Tiles</span></div>
+            <div class="stat"><span class="stat-val" id="stat-treasure">0</span><span class="stat-label">Crowns &amp; Chests</span></div>
             <div class="stat"><span class="stat-val" id="stat-streak">0</span><span class="stat-label">Best Streak</span></div>
             <div class="stat"><span class="stat-val" id="stat-rounds">0</span><span class="stat-label">Rounds</span></div>
           </div>
@@ -338,20 +358,34 @@
       <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
       <h3 id="help-title">The Rules of the Keep</h3>
       <ol class="rules">
-        <li><b>6 seconds</b> per round. Thou and thy rival move at the same time.</li>
-        <li>Tap a door to <b class="g">CLAIM</b> it, then another door to <b class="r">TRAP</b> it. Change thy mind until the sand runs out.</li>
-        <li>Claim a safe door: win its <b>1 to 5 gold</b>.</li>
-        <li>Claim a door thy rival trapped: <b class="r">it collapses, −3</b>.</li>
-        <li>Both claim the same door: <b>CLASH!</b> Nobody scores.</li>
-        <li>Every door that was claimed or trapped <b>falls away</b> and can't be picked again. When too few remain, a fresh hall is built.</li>
-        <li>The <b class="gold">golden crown door</b> pays <b>double</b>.</li>
-        <li>Claim safely 3 rounds in a row and every safe claim after that earns <b>+1 bonus</b> 🔥. A trap or clash ends the streak.</li>
-        <li>First to <b>25 gold</b> wins the crown.</li>
+        <li><b>9 seconds</b> per round. Everyone moves at the same time (2 to 4 players, or play the computer).</li>
+        <li>Tap a door to <b class="g">CLAIM</b> it, then another door to <b class="r">TRAP</b> it. <b>Press and hold</b> any door to trap it straight away.</li>
+        <li>Claim a safe door: win its <b>gold</b>. Claim a door someone trapped: <b class="r">it collapses</b> and you lose gold.</li>
+        <li>Two or more claim the same door: <b>CLASH!</b> Nobody there scores.</li>
+        <li>Every door that was claimed or trapped <b>falls away</b> for good. When too few remain, a fresh hall is built.</li>
+        <li><b class="gold">Crown door</b>: double gold. <b class="gold">Treasure chest</b>: 10 gold, gone after one round. <b>? Mystery door</b>: anything from −2 to +8. And beware: one door in every hall is secretly <b class="r">cursed</b> and takes gold instead.</li>
+        <li>Claim safely 3 rounds in a row and every safe claim after that earns <b>+1</b> 🔥.</li>
+        <li>Every 3rd round each knight draws a <b>power-up card</b> (hold up to 3, play one per round): <b>Shield</b> blocks traps on thy claim, <b>Scout</b> reveals a rival's trap and the cursed door, <b>Double Trap</b> sets a second trap.</li>
+        <li>When everyone is ready, <b>vote for the mode</b>: Classic (25 gold), Quick Skirmish (15), Sudden Death (traps cost 6) or Best of 3.</li>
+        <li>Win matches to rise from Squire to King and unlock new banner colors and crests in the Armory.</li>
       </ol>
-      <details class="tips">
-        <summary>Pro tips</summary>
-        <p>The crown door is tempting for both of you, so it's a great place for a trap. As the hall empties, there are fewer places to hide, so watch which big doors are still standing.</p>
-      </details>
+    </div>
+  </div>
+
+  <!-- Armory -->
+  <div class="modal" id="modal-armory" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="armory-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="armory-title">The Armory</h3>
+      <div class="armory-head">
+        <span class="armory-shield" id="armory-shield"></span>
+        <div><b id="armory-rank">Squire</b><small id="armory-stats">0 wins of 0 matches</small><small id="armory-next"></small></div>
+      </div>
+      <p class="eyebrow">Banner color</p>
+      <div class="swatches" id="swatches"></div>
+      <p class="eyebrow">Crest</p>
+      <div class="swatches" id="crests"></div>
     </div>
   </div>
 
@@ -385,8 +419,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=2.0.0"></script>
-  <script src="net.js?v=2.0.0"></script>
-  <script src="app.js?v=2.0.0"></script>
+  <script src="game-logic.js?v=3.0.0"></script>
+  <script src="net.js?v=3.0.0"></script>
+  <script src="app.js?v=3.0.0"></script>
 </body>
 </html>

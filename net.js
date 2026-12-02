@@ -201,7 +201,7 @@
   LocalNet.prototype.onConnectionChange = function (cb) { setTimeout(function () { cb(true); }, 0); };
  
   root.TrapdoorNet = {
-    VERSION: '2.0.0',
+    VERSION: '3.0.0',
     FirebaseNet: FirebaseNet,
     LocalNet: LocalNet
   };
