@@ -34,7 +34,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '6.0.0';
+    var BUILD = '6.1.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -165,7 +165,7 @@
   <link rel="preconnect" href="https://fun-blitz-default-rtdb.firebaseio.com" crossorigin>
   <!-- Fonts load without blocking the first paint. -->
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=6.0.0">
+  <link rel="stylesheet" href="style.css?v=6.1.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -269,6 +269,11 @@
           <button class="home-tile" id="btn-shop"><span>🛒</span>Shop <small id="purse-home">0🪙</small></button>
           <button class="home-tile" id="btn-friends"><span>👥</span>Friends <small id="friends-online"></small></button>
         </div>
+        <div class="home-row">
+          <button class="home-tile" id="btn-castle"><span>🏰</span>My Castle <small id="castle-lv"></small></button>
+          <button class="home-tile" id="btn-pass"><span>🎟️</span>Season Pass <small id="pass-tier"></small></button>
+          <button class="home-tile" id="btn-trophies"><span>🏆</span>Trophies <small id="trophy-count"></small></button>
+        </div>
 
         <button class="train-card" id="train-card">
           <span class="tr-ic">📜</span>
@@ -283,7 +288,7 @@
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v6.0.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v6.1.0</span></p>
       </div>
     </section>
 
@@ -488,6 +493,7 @@
         <span class="armory-shield" id="armory-shield"></span>
         <div><b id="armory-rank">Squire</b><small id="armory-stats">0 wins of 0 matches</small><small id="armory-next"></small></div>
       </div>
+      <button class="btn secondary sm card-btn" id="btn-profile-card">🪪 My profile card</button>
       <p class="eyebrow">Banner color</p>
       <div class="swatches" id="swatches"></div>
       <p class="eyebrow">Crest</p>
@@ -561,6 +567,66 @@
     </div>
   </div>
 
+  <div class="modal" id="modal-castle" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="castle-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="castle-title">My Castle</h3>
+      <p class="modal-sub" id="castle-sub"></p>
+      <div class="castle-scene" id="castle-scene"></div>
+      <p class="purse-line">Purse: <b id="purse-castle">0</b> 🪙</p>
+      <ul class="castle-parts" id="castle-parts"></ul>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-pass" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="pass-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="pass-title">Season Pass</h3>
+      <p class="modal-sub" id="pass-sub"></p>
+      <div class="pass-bar"><i id="pass-fill"></i><b id="pass-xp"></b></div>
+      <button class="btn primary sm" id="btn-pass-claim" hidden>Claim rewards</button>
+      <ol class="pass-tiers" id="pass-tiers"></ol>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-trophies" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="trophy-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="trophy-title">Trophy Hall</h3>
+      <p class="modal-sub" id="trophy-sub"></p>
+      <div class="records" id="records"></div>
+      <div class="heroes-lv" id="heroes-lv"></div>
+      <div class="trophy-grid" id="trophy-grid"></div>
+      <button class="btn secondary" id="btn-card-2">🪪 Make my profile card</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-card" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="card-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="card-title">Profile Card</h3>
+      <canvas id="profile-canvas" width="1080" height="1350" class="profile-canvas"></canvas>
+      <div class="fc-actions">
+        <button class="btn primary sm" id="btn-card-share">📤 Share</button>
+        <button class="btn secondary sm" id="btn-card-save">💾 Save picture</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-visit" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="visit-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="visit-title">A friend’s castle</h3>
+      <div class="castle-scene" id="visit-scene"></div>
+      <p class="modal-sub" id="visit-sub"></p>
+    </div>
+  </div>
+
   <!-- Invite popup -->
   <div class="invite-pop" id="invite-pop" hidden>
     <span id="invite-text">A friend invites thee!</span>
@@ -581,6 +647,8 @@
         <label class="set-slider"><span>🔉 Effects</span><input type="range" id="set-svol" min="0" max="100" step="5"></label>
         <label class="set-slider"><span>🎶 Music</span><input type="range" id="set-mvol" min="0" max="100" step="5"></label>
       </div>
+      <h4 class="set-h">Theme</h4>
+      <div class="tracks themes" id="set-themes"></div>
       <h4 class="set-h">Choose thy music</h4>
       <div class="tracks" id="set-tracks"></div>
     </div>
@@ -616,8 +684,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=6.0.0"></script>
-  <script src="net.js?v=6.0.0"></script>
-  <script src="app.js?v=6.0.0"></script>
+  <script src="game-logic.js?v=6.1.0"></script>
+  <script src="net.js?v=6.1.0"></script>
+  <script src="app.js?v=6.1.0"></script>
 </body>
 </html>

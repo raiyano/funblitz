@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v6.0.0)
+ * Trapdoor Blitz: Castle Edition (v6.1.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '6.0.0';
+  var APP_VERSION = '6.1.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -732,7 +732,8 @@ var FIREBASE_CONFIG = {
   }
   function presenceNow() {
     var inRoom = roomCode && net === mainNet && room && room.players && room.players[myId] && !room.solo;
-    return { n: getName() || 'Knight', r: inRoom && room.status === 'lobby' ? roomCode : null, s: inRoom ? room.status : 'home', t: mainNet.serverNow() };
+    return { n: getName() || 'Knight', r: inRoom && room.status === 'lobby' ? roomCode : null, s: inRoom ? room.status : 'home', t: mainNet.serverNow(),
+      c: L.castleCode(profile.castle || {}) };
   }
   var presTimer = null;
   function updatePresence() {
@@ -746,8 +747,9 @@ var FIREBASE_CONFIG = {
     mainNet.set(path, presenceNow()).then(function () {
       friendsOk = true;
       diag('friends', 'presence ok');
-      mainNet.onDisconnectSet(path, null);
-      mainNet.onConnectionChange(function (c) { if (c && friendsOk) { mainNet.onDisconnectSet(path, null); updatePresence(); } });
+      var offline = function () { return { n: getName() || 'Knight', off: 1, c: L.castleCode(profile.castle || {}), t: mainNet.serverNow() }; };
+      mainNet.onDisconnectSet(path, offline());
+      mainNet.onConnectionChange(function (c) { if (c && friendsOk) { mainNet.onDisconnectSet(path, offline()); updatePresence(); } });
       profile.friends.forEach(function (f) { watchFriend(f.fc); });
       mainNet.on('invites/' + profile.fc, onInvites, function () {});
       if (pendingAdd) { sendFriendRequest(pendingAdd); pendingAdd = null; }
@@ -816,23 +818,25 @@ var FIREBASE_CONFIG = {
     $('modal-friends').hidden = true;
     joinRoom();
   }
+  function isOn(v) { return !!v && !v.off; }
   function friendRow(f, v, canInvite) {
-    var online = !!v;
+    var online = isOn(v);
     var where = !friendsOk ? 'Code ' + f.fc : !online ? 'Offline' : v.r ? (v.r === roomCode ? 'In thy room' : 'Waiting in a room') :
       v.s === 'playing' || v.s === 'vote' || v.s === 'over' ? 'In a battle' : 'Online';
     var btn = !online ? '' : canInvite && v.r !== roomCode ? '<button class="btn primary sm" data-invite="' + f.fc + '">Invite</button>'
       : v.r && v.r !== roomCode ? '<button class="btn secondary sm" data-joinroom="' + v.r + '">Join</button>' : '';
     return '<li class="' + (online ? 'is-on' : '') + '"><span class="f-av">' + esc((f.name || '?').charAt(0).toUpperCase()) + '<span class="dot' + (online ? ' on' : '') + '"></span></span>' +
       '<span class="fn"><b>' + esc(f.name || f.fc) + '</b><small>' + esc(where) + '</small></span>' + btn +
+      (v && v.c ? '<button class="btn secondary sm visit" data-visit="' + f.fc + '" aria-label="Visit castle">🏰</button>' : '') +
       '<button class="kick" data-unfriend="' + f.fc + '" aria-label="Remove friend">✕</button></li>';
   }
   function renderFriends() {
     $('my-fc').textContent = profile.fc;
     var on = 0;
     var canInvite = roomCode && net === mainNet && room && !room.solo && room.status === 'lobby';
-    var list = profile.friends.slice().sort(function (a, b) { return (friendState[b.fc] ? 1 : 0) - (friendState[a.fc] ? 1 : 0); });
+    var list = profile.friends.slice().sort(function (a, b) { return (isOn(friendState[b.fc]) ? 1 : 0) - (isOn(friendState[a.fc]) ? 1 : 0); });
     $('friend-list').innerHTML = list.length ? list.map(function (f) {
-      if (friendState[f.fc]) on++;
+      if (isOn(friendState[f.fc])) on++;
       return friendRow(f, friendState[f.fc], canInvite);
     }).join('') : '<li class="empty">No friends yet. Tap <b>Send my link</b> and share it, or add a code above.</li>';
     var recent = profile.recent.filter(function (x) { return !isFriend(x.fc) && x.fc !== profile.fc; });
@@ -909,6 +913,10 @@ var FIREBASE_CONFIG = {
       saveProfile();
       if (friendSubs[gone]) { friendSubs[gone](); delete friendSubs[gone]; }
       renderFriends();
+    } else if (b.dataset.visit) {
+      var fv = friendState[b.dataset.visit] || {};
+      var fr = profile.friends.filter(function (x) { return x.fc === b.dataset.visit; })[0] || {};
+      visitCastle(fr.name || fv.n, fv.c);
     } else if (b.dataset.addrecent) {
       if (addFriend(b.dataset.addrecent, b.dataset.name)) toast('👥 ' + b.dataset.name + ' is now thy friend!');
     } else if (b.dataset.invite) {
@@ -1212,7 +1220,8 @@ var FIREBASE_CONFIG = {
   }
  
   function myPlayerRecord(name, seat, t) {
-    return { name: name, ready: false, online: true, seat: seat, joinedAt: t, hero: profile.hero, fc: profile.fc, dance: profile.equip.dance,
+    var hlv = L.heroLevel((profile.heroXp || {})[profile.hero] || 0);
+    return { name: name, ready: false, online: true, seat: seat, joinedAt: t, hero: profile.hero, fc: profile.fc, dance: profile.equip.dance, lv: hlv, hl: L.heroLook(hlv),
              color: profile.color, crest: profile.crest, title: L.titleFor(profile.wins) };
   }
  
@@ -1710,7 +1719,7 @@ var FIREBASE_CONFIG = {
       return '<button class="chip' + (on ? ' on' : '') + '" ' + attr + '="' + id + '"' + (dis ? ' disabled' : '') + '>' +
         '<span>' + icon + '</span>' + name + (badge ? '<i>' + badge + '</i>' : '') + '</button>';
     }
-    var hh = L.HERO_IDS.map(function (id) { var h = L.HEROES[id]; return chip('data-hero', id, h.icon, h.name, hero === id, !me); }).join('');
+    var hh = L.HERO_IDS.map(function (id) { var h = L.HEROES[id]; return chip('data-hero', id, h.icon, h.name, hero === id, !me, 'Lv ' + heroLv(id)); }).join('');
     var mh = L.MAP_IDS.map(function (id) { var m = L.MAPS[id]; return chip('data-map', id, m.icon, m.name, (r.map || 'hall') === id, !isHost); }).join('');
     var eh = chip('data-event', 'off', '🚫', 'Off', !r.event, !isHost) + L.EVENT_IDS.map(function (id) {
       var e = L.EVENTS[id]; return chip('data-event', id, e.icon, e.name, r.event === id, !isHost, id === week ? 'this week' : '');
@@ -1739,6 +1748,9 @@ var FIREBASE_CONFIG = {
     if (b.dataset.hero) {
       profile.hero = b.dataset.hero; saveProfile(); optHint = 'hero';
       net.set('rooms/' + roomCode + '/players/' + myId + '/hero', b.dataset.hero);
+      var nlv = heroLv(b.dataset.hero);
+      net.set('rooms/' + roomCode + '/players/' + myId + '/lv', nlv);
+      net.set('rooms/' + roomCode + '/players/' + myId + '/hl', L.heroLook(nlv));
     } else if (b.dataset.map && isHost) {
       profile.map = b.dataset.map; saveProfile(); optHint = 'map';
       net.set('rooms/' + roomCode + '/map', b.dataset.map);
@@ -2120,7 +2132,7 @@ var FIREBASE_CONFIG = {
         : !p.bot && !mine && p.fc && !isFriend(p.fc) ? '<button class="kick addf" data-addf="' + esc(p.fc) + '" data-name="' + esc(p.name) + '" aria-label="Add ' + esc(p.name) + ' as a friend">＋</button>' : '';
       return '<li class="' + (mine ? 'me' : 'opp') + '"><span class="avatar">' + shieldSVG(lk[id].hex, lk[id].crest) + '</span>' +
         '<span class="pname">' + esc(p.name) + (mine ? ' (you)' : '') + (id === r.hostId ? ' ♛' : '') +
-        '<small>' + esc(p.title || 'Squire') + (L.HEROES[p.hero] ? ' · ' + L.HEROES[p.hero].icon + ' ' + L.HEROES[p.hero].name : '') + '</small></span>' + tag + kick + '</li>';
+        '<small>' + esc(p.title || 'Squire') + (L.HEROES[p.hero] ? ' · <i class="hero-ic' + (p.hl ? ' look-' + p.hl : '') + '">' + L.HEROES[p.hero].icon + '</i> ' + L.HEROES[p.hero].name + (p.lv ? ' Lv ' + p.lv : '') : '') + '</small></span>' + tag + kick + '</li>';
     }).join('') + (ids.length < 2 ? '<li class="empty">Waiting for a challenger…</li>' : '');
     els.seatCount.textContent = ids.length + '/' + L.ROOM_MAX;
     els.addBot.hidden = !isHost || ids.length >= L.ROOM_MAX;
@@ -2694,7 +2706,7 @@ var FIREBASE_CONFIG = {
       return '<div class="hp' + (id === myId ? ' me' : '') + (r.teams && !r.raid ? ' team-' + r.teams[id] : '') + (r.players[id].boss ? ' boss' : '') + '" data-id="' + esc(id) + '">' +
         (r.players[id].boss ? '<span class="boss-face">' + (r.players[id].icon || '🐲') + '</span>' : '') +
         '<span class="hp-shield">' + shieldSVG(lk[id].hex, lk[id].crest) + '<span class="hp-score">0</span></span>' +
-        '<span class="hp-name">' + (L.HEROES[r.players[id].hero] ? '<i class="hero-ic">' + L.HEROES[r.players[id].hero].icon + '</i>' : '') +
+        '<span class="hp-name">' + (L.HEROES[r.players[id].hero] ? '<i class="hero-ic' + (r.players[id].hl ? ' look-' + r.players[id].hl : '') + '">' + L.HEROES[r.players[id].hero].icon + '</i>' : '') +
         esc(shortName(r, id) === 'You' ? 'You' : playerName(r, id)) + '</span>' +
         '<span class="hp-tags"><span class="streak" hidden></span><span class="hp-cards" hidden></span><span class="hp-off" hidden>offline</span></span>' +
         '<span class="emote-bubble" hidden></span></div>';
@@ -3714,6 +3726,271 @@ var FIREBASE_CONFIG = {
   });
   renderTraining();
 
+  // ------------------------------------------------------------ season pass, hero levels, castle, trophies, profile card, themes
+  (function initKeep() {
+    var sk = L.seasonKey();
+    if (!profile.season || profile.season.id !== sk) profile.season = { id: sk, xp: 0, got: 0 };
+    profile.heroXp = profile.heroXp || {};
+    profile.castle = profile.castle || {};
+    profile.records = profile.records || {};
+    saveProfile();
+  })();
+  function heroLv(h) { return L.heroLevel(profile.heroXp[h || profile.hero] || 0); }
+  function favHero() {
+    var best = profile.hero || 'knight';
+    L.HERO_IDS.forEach(function (h) { if ((profile.heroXp[h] || 0) > (profile.heroXp[best] || 0)) best = h; });
+    return best;
+  }
+  /** After each match: season XP, hero XP, records. Returns lines for the result screen. */
+  function progressAfter(r, won) {
+    var notes = [];
+    var sc = (r.scores && r.scores[myId]) || 0;
+    var xp = L.matchXP(sc, won, r.raid ? 10 : 0);
+    var beforeTier = L.tierOf(profile.season.xp);
+    profile.season.xp += xp;
+    var afterTier = L.tierOf(profile.season.xp);
+    notes.push('🎟️ +' + xp + ' season XP' + (afterTier > beforeTier ? ' · Tier ' + afterTier + ' reached!' : ''));
+    var h = (r.players[myId] && r.players[myId].hero) || profile.hero || 'knight';
+    var hb = L.heroLevel(profile.heroXp[h] || 0);
+    profile.heroXp[h] = (profile.heroXp[h] || 0) + xp;
+    var ha = L.heroLevel(profile.heroXp[h]);
+    if (ha > hb) {
+      var look = L.HERO_LOOKS.filter(function (x) { return x.lv === ha; })[0];
+      notes.push(L.HEROES[h].icon + ' ' + L.HEROES[h].name + ' reached level ' + ha + '!' + (look ? ' New look: ' + look.name + '!' : ''));
+    }
+    var rec = profile.records;
+    rec.best = Math.max(rec.best || 0, sc);
+    if (r.raid && won) rec.raids = (rec.raids || 0) + 1;
+    if (r.round && r.round.duelWon === myId) rec.duels = (rec.duels || 0) + 1;
+    if (r.wx && won) rec.weather = (rec.weather || 0) + 1;
+    saveProfile();
+    renderKeepTiles();
+    if (afterTier > beforeTier) setTimeout(function () { Sound.chest(); }, 1400);
+    return notes;
+  }
+  function renderKeepTiles() {
+    $('castle-lv').textContent = 'Lv ' + L.castleLevel(profile.castle);
+    var t = L.tierOf(profile.season.xp);
+    $('pass-tier').textContent = 'Tier ' + t + (t > (profile.season.got || 0) ? ' 🎁' : '');
+    $('btn-pass').classList.toggle('has-gift', t > (profile.season.got || 0));
+    $('trophy-count').textContent = trophies().filter(function (x) { return x.got; }).length + '/' + trophies().length;
+  }
+
+  // ---- season pass
+  function renderPass() {
+    var xp = profile.season.xp, tier = L.tierOf(xp), got = profile.season.got || 0;
+    $('pass-sub').textContent = L.seasonName() + ' · free for everyone · ends with the month';
+    var into = tier >= L.PASS_TIERS ? L.TIER_XP : xp - tier * L.TIER_XP;
+    $('pass-fill').style.transform = 'scaleX(' + (into / L.TIER_XP).toFixed(3) + ')';
+    $('pass-xp').textContent = tier >= L.PASS_TIERS ? 'Season complete!' : 'Tier ' + tier + ' · ' + into + '/' + L.TIER_XP + ' XP to tier ' + (tier + 1);
+    $('btn-pass-claim').hidden = tier <= got;
+    var html = '';
+    for (var i = 1; i <= L.PASS_TIERS; i++) {
+      var rw = L.passReward(i), it = rw.cosmetic ? L.shopItem(rw.cosmetic.kind, rw.cosmetic.id) : null;
+      var st = i <= got ? 'got' : i <= tier ? 'ready' : 'locked';
+      html += '<li class="' + st + (rw.cosmetic ? ' big' : '') + '"><span class="pt-n">' + i + '</span><span class="pt-r">' +
+        (it ? it.icon + ' ' + esc(it.name) : '🪙 ' + rw.gold) + '</span><span class="pt-s">' + (st === 'got' ? '✓' : st === 'ready' ? '🎁' : '🔒') + '</span></li>';
+    }
+    $('pass-tiers').innerHTML = html;
+    $('purse-home').textContent = profile.purse + '🪙';
+  }
+  $('btn-pass').addEventListener('click', function () {
+    renderPass(); $('modal-pass').hidden = false;
+    var ready = $('pass-tiers').querySelector('li.ready') || $('pass-tiers').querySelector('li.locked');
+    if (ready) setTimeout(function () { ready.scrollIntoView({ block: 'center' }); }, 50);
+  });
+  $('btn-pass-claim').addEventListener('click', function () {
+    var tier = L.tierOf(profile.season.xp), gold = 0, items = [];
+    for (var i = (profile.season.got || 0) + 1; i <= tier; i++) {
+      var rw = L.passReward(i);
+      if (rw.cosmetic) {
+        var k = rw.cosmetic.kind;
+        profile.owned[k] = profile.owned[k] || {};
+        if (!profile.owned[k][rw.cosmetic.id]) { profile.owned[k][rw.cosmetic.id] = 1; items.push(L.shopItem(k, rw.cosmetic.id).name); }
+        else gold += rw.gold;
+      } else gold += rw.gold;
+    }
+    profile.season.got = tier;
+    profile.purse += gold;
+    saveProfile(); applyCosmetics(); renderPass(); renderKeepTiles();
+    Sound.coins(8); FX.burstAt(this, 'gold', 40); buzz([20, 40, 20]);
+    toast('🎁 +' + gold + ' 🪙' + (items.length ? ' and ' + items.join(', ') + '!' : ''));
+  });
+
+  // ---- castle
+  function castleHTML(c) {
+    var w = c.walls || 0, k = c.keep || 0, t = c.towers || 0, b = c.banner || 0, g = c.garden || 0, m = c.moat || 0;
+    var towers = [[], ['r'], ['l', 'r'], ['l', 'r', 'fl', 'fr']][t];
+    return '<div class="cs-sky"><span class="cs-sun"></span><span class="cs-cloud"></span></div>' +
+      '<div class="cs-castle w' + w + '">' +
+        towers.map(function (s) { return '<span class="cs-tower ' + s + '"><i></i></span>'; }).join('') +
+        '<span class="cs-wall"></span>' +
+        (k === 0 ? '<span class="cs-hut">🛖</span>' : '<span class="cs-keep k' + k + '"><i></i></span>') +
+        (b ? '<span class="cs-flag f1 b' + b + '"></span>' : '') + (b >= 2 ? '<span class="cs-flag f2 b' + b + '"></span>' : '') +
+        '<span class="cs-gate"></span>' +
+      '</div>' +
+      '<div class="cs-ground"><span class="cs-moat m' + m + '">' + (m >= 2 ? '<i class="cs-bridge"></i>' : '') + (m >= 3 ? '<em>🦢</em><em class="s2">🦢</em>' : '') + '</span>' +
+        '<span class="cs-garden">' + ['🌿 🌾', '🌷 🌼 🌷', '⛲', '🌹 ⛲ 🌹'][g] + '</span></div>';
+  }
+  function renderCastle() {
+    var c = profile.castle;
+    $('castle-sub').textContent = 'Castle level ' + L.castleLevel(c) + ' of ' + (L.CASTLE.length * 3) + '. Thy friends can visit it from their friends list.';
+    $('castle-scene').innerHTML = castleHTML(c);
+    $('purse-castle').textContent = profile.purse;
+    $('castle-parts').innerHTML = L.CASTLE.map(function (p) {
+      var lv = c[p.id] || 0, max = lv >= 3, cost = max ? 0 : L.CASTLE_COST[lv + 1];
+      return '<li><span class="cp-t"><b>' + esc(p.name) + '</b><small>' + esc(p.levels[lv]) + (max ? '' : ' → ' + esc(p.levels[lv + 1])) + '</small>' +
+        '<span class="cp-pips">' + [1, 2, 3].map(function (i) { return '<i class="' + (i <= lv ? 'on' : '') + '"></i>'; }).join('') + '</span></span>' +
+        (max ? '<span class="cp-max">Max ✓</span>' : '<button class="btn ' + (profile.purse >= cost ? 'primary' : 'secondary') + ' sm" data-build="' + p.id + '">' + cost + ' 🪙</button>') + '</li>';
+    }).join('');
+  }
+  $('btn-castle').addEventListener('click', function () { renderCastle(); $('modal-castle').hidden = false; });
+  $('castle-parts').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-build]');
+    if (!b) return;
+    var id = b.dataset.build, lv = profile.castle[id] || 0, cost = L.CASTLE_COST[lv + 1];
+    if (lv >= 3) return;
+    if (profile.purse < cost) { toast('Thou needest ' + (cost - profile.purse) + ' more gold. Play battles to earn it!'); Sound.tap('trap'); return; }
+    profile.purse -= cost;
+    profile.castle[id] = lv + 1;
+    saveProfile(); applyCosmetics(); renderCastle(); renderKeepTiles(); updatePresence();
+    var sc = $('castle-scene');
+    sc.classList.remove('built'); void sc.offsetWidth; sc.classList.add('built');
+    Sound.chest(); FX.burstAt(sc, 'gold', 30); buzz([20, 40, 20]);
+    var part = L.CASTLE.filter(function (x) { return x.id === id; })[0];
+    toast('🏰 Built: ' + part.levels[lv + 1] + '!');
+    if (L.castleLevel(profile.castle) === L.CASTLE.length * 3) toast('🏰 Thy castle is complete! A true palace!');
+  });
+  function visitCastle(name, code) {
+    $('visit-title').textContent = (name || 'A friend') + '’s castle';
+    var c = L.castleFrom(code);
+    $('visit-scene').innerHTML = castleHTML(c);
+    $('visit-sub').textContent = 'Castle level ' + L.castleLevel(c) + ' of ' + (L.CASTLE.length * 3) + '. ' +
+      (L.castleLevel(c) > L.castleLevel(profile.castle) ? 'Bigger than thine! Time to build.' : 'Thine own castle is a match for it.');
+    $('modal-visit').hidden = false;
+    Sound.hall();
+  }
+
+  // ---- trophies
+  function trophies() {
+    var rec = profile.records || {}, deeds = profile.deeds || {};
+    var list = L.DEEDS.map(function (d) { return { icon: d.icon, name: d.name, desc: d.desc, got: !!deeds[d.id] }; });
+    return list.concat([
+      { icon: '🐲', name: 'Dragonslayer', desc: 'Win a Boss Raid', got: (rec.raids || 0) > 0 },
+      { icon: '⚔️', name: 'Last One Standing', desc: 'Win a sudden-death duel', got: (rec.duels || 0) > 0 },
+      { icon: '⛈️', name: 'Weathered', desc: 'Win a battle in fog, rain or a storm', got: (rec.weather || 0) > 0 },
+      { icon: '🏯', name: 'Top of the Tower', desc: 'Clear every Castle Climb floor', got: Object.keys(profile.climb.stars || {}).length >= L.CAMPAIGN.length },
+      { icon: '🎓', name: 'Graduate', desc: 'Finish Squire’s Training', got: trainCount() === L.TRAINING.length },
+      { icon: '🏰', name: 'Palace Builder', desc: 'Build every part of thy castle to the top', got: L.castleLevel(profile.castle) === L.CASTLE.length * 3 },
+      { icon: '🎟️', name: 'Season Champion', desc: 'Reach tier 30 of a season pass', got: L.tierOf(profile.season.xp) >= L.PASS_TIERS || !!rec.season30 },
+      { icon: '🌟', name: 'Hero of Legend', desc: 'Raise a hero to level 10', got: L.HERO_IDS.some(function (h) { return heroLv(h) >= 10; }) }
+    ]);
+  }
+  function renderTrophies() {
+    var list = trophies(), n = list.filter(function (x) { return x.got; }).length;
+    $('trophy-sub').textContent = n + ' of ' + list.length + ' trophies won';
+    var rec = profile.records;
+    var rate = profile.games ? Math.round(100 * profile.wins / profile.games) : 0;
+    $('records').innerHTML = [['⚔️', profile.wins, 'Wins'], ['🎲', profile.games, 'Battles'], ['📈', rate + '%', 'Win rate'], ['💰', rec.best || 0, 'Best score'],
+      ['🐲', rec.raids || 0, 'Raids won'], ['⭐', Object.keys(profile.climb.stars || {}).reduce(function (a, k) { return a + profile.climb.stars[k]; }, 0), 'Climb stars']]
+      .map(function (x) { return '<div><span>' + x[0] + '</span><b>' + x[1] + '</b><small>' + x[2] + '</small></div>'; }).join('');
+    $('heroes-lv').innerHTML = L.HERO_IDS.map(function (h) {
+      var xp = profile.heroXp[h] || 0, lv = L.heroLevel(xp), nx = L.heroNext(xp), base = L.HERO_XP[lv - 1];
+      var look = L.heroLook(lv);
+      return '<div class="hl' + (look ? ' look-' + look : '') + '"><span class="hl-ic">' + L.HEROES[h].icon + '</span><b>' + L.HEROES[h].name + ' · Lv ' + lv + '</b>' +
+        '<span class="hl-bar"><i style="transform:scaleX(' + (nx ? ((xp - base) / (nx - base)).toFixed(3) : 1) + ')"></i></span>' +
+        '<small>' + (nx ? (nx - xp) + ' XP to level ' + (lv + 1) : 'Max level!') + (look ? ' · ' + L.HERO_LOOKS.filter(function (x) { return x.id === look; })[0].name : ' · Aura at level 3') + '</small></div>';
+    }).join('');
+    $('trophy-grid').innerHTML = list.map(function (x, i) {
+      return '<div class="trophy' + (x.got ? ' got' : '') + '" style="--i:' + i + '" title="' + esc(x.desc) + '"><span>' + (x.got ? x.icon : '🔒') + '</span><b>' + esc(x.name) + '</b><small>' + esc(x.desc) + '</small></div>';
+    }).join('');
+  }
+  $('btn-trophies').addEventListener('click', function () { renderTrophies(); $('modal-trophies').hidden = false; });
+
+  // ---- profile card (a picture made on a canvas)
+  function drawCard() {
+    var cv = $('profile-canvas'), x = cv.getContext('2d'), W = cv.width, H = cv.height;
+    var col = (L.COLORS.filter(function (c) { return c.id === profile.color; })[0] || L.COLORS[0]).hex;
+    var g = x.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#2a1a0e'); g.addColorStop(1, '#0c0705');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 4;
+    for (var yy = 0; yy < H; yy += 90) for (var xx = (yy / 90) % 2 ? -90 : 0; xx < W; xx += 180) x.strokeRect(xx, yy, 180, 90);
+    var glow = x.createRadialGradient(W / 2, 330, 40, W / 2, 330, 520);
+    glow.addColorStop(0, 'rgba(255,170,60,0.45)'); glow.addColorStop(1, 'rgba(255,170,60,0)');
+    x.fillStyle = glow; x.fillRect(0, 0, W, H);
+    x.strokeStyle = '#e8c25a'; x.lineWidth = 14; x.strokeRect(30, 30, W - 60, H - 60);
+    // shield
+    x.save(); x.translate(W / 2, 330);
+    x.beginPath(); x.moveTo(0, -190); x.lineTo(160, -140); x.lineTo(160, 10); x.quadraticCurveTo(150, 140, 0, 210); x.quadraticCurveTo(-150, 140, -160, 10); x.lineTo(-160, -140); x.closePath();
+    x.fillStyle = col; x.fill(); x.lineWidth = 16; x.strokeStyle = '#e8c25a'; x.stroke();
+    x.font = '150px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(L.HEROES[favHero()].icon, 0, 0);
+    x.restore();
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    x.fillStyle = '#ffe9a8'; x.font = '900 92px Cinzel, Georgia, serif';
+    x.fillText(getName() || 'Nameless Knight', W / 2, 650);
+    x.fillStyle = '#e8c25a'; x.font = 'italic 50px Georgia, serif';
+    x.fillText(L.titleFor(profile.wins) + ' · ' + L.HEROES[favHero()].name + ' Lv ' + heroLv(favHero()), W / 2, 720);
+    var rate = profile.games ? Math.round(100 * profile.wins / profile.games) : 0;
+    var stats = [['Wins', profile.wins], ['Win rate', rate + '%'], ['Best score', profile.records.best || 0],
+      ['Trophies', trophies().filter(function (t) { return t.got; }).length], ['Season tier', L.tierOf(profile.season.xp)], ['Castle', 'Lv ' + L.castleLevel(profile.castle)]];
+    stats.forEach(function (s, i) {
+      var cx = 90 + (i % 3) * 300 + 150, cy = 800 + Math.floor(i / 3) * 210;
+      x.fillStyle = 'rgba(232,194,90,0.14)'; x.strokeStyle = '#9a6a17'; x.lineWidth = 4;
+      x.beginPath(); if (x.roundRect) x.roundRect(cx - 135, cy, 270, 180, 22); else x.rect(cx - 135, cy, 270, 180); x.fill(); x.stroke();
+      x.fillStyle = '#fff1cf'; x.font = '900 72px Cinzel, Georgia, serif'; x.fillText(String(s[1]), cx, cy + 95);
+      x.fillStyle = '#e8c25a'; x.font = '700 34px Cinzel, Georgia, serif'; x.fillText(s[0].toUpperCase(), cx, cy + 148);
+    });
+    x.fillStyle = '#bfa77f'; x.font = 'italic 40px Georgia, serif';
+    x.fillText('⚔️ Trapdoor Blitz · Friend code ' + profile.fc, W / 2, H - 80);
+  }
+  function openCard() { $('modal-armory').hidden = true; $('modal-trophies').hidden = true; drawCard(); $('modal-card').hidden = false; }
+  $('btn-profile-card').addEventListener('click', openCard);
+  $('btn-card-2').addEventListener('click', openCard);
+  function cardBlob(cb) { $('profile-canvas').toBlob(cb, 'image/png'); }
+  $('btn-card-save').addEventListener('click', function () {
+    var a = document.createElement('a');
+    a.download = 'trapdoor-blitz-' + (getName() || 'knight').replace(/\W+/g, '-').toLowerCase() + '.png';
+    a.href = $('profile-canvas').toDataURL('image/png');
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('💾 Picture saved');
+  });
+  $('btn-card-share').addEventListener('click', function () {
+    cardBlob(function (blob) {
+      var file = blob && window.File ? new File([blob], 'trapdoor-blitz-card.png', { type: 'image/png' }) : null;
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'My Trapdoor Blitz card', text: 'Beat me in Trapdoor Blitz! ' + friendLink() }).catch(function () {});
+      } else $('btn-card-save').click();
+    });
+  });
+
+  // ---- themes
+  var THEMES = [{ id: 'dark', icon: '🌙', name: 'Dark' }, { id: 'light', icon: '☀️', name: 'Light' }, { id: 'holiday', icon: '🎄', name: 'Holiday' }];
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', t === 'light' ? '#6b5a48' : t === 'holiday' ? '#0d1a14' : '#120c08');
+  }
+  var theme = store('tb-theme') || 'dark';
+  applyTheme(theme);
+  function paintThemes() {
+    $('set-themes').innerHTML = THEMES.map(function (t) {
+      return '<button class="track' + (theme === t.id ? ' on' : '') + '" data-theme="' + t.id + '"><span>' + t.icon + '</span><b>' + t.name + '</b></button>';
+    }).join('');
+  }
+  $('set-themes').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-theme]');
+    if (!b) return;
+    theme = b.dataset.theme; store('tb-theme', theme); applyTheme(theme); paintThemes(); Sound.tap('claim');
+  });
+  paintThemes();
+  // December: offer the festive look once.
+  if (new Date().getMonth() === 11 && !store('tb-theme') && !store('tb-holiday-offer')) {
+    store('tb-holiday-offer', '1');
+    setTimeout(function () { toast('🎄 Try the Holiday theme in ⚙️ Settings!'); }, 2500);
+  }
+  renderKeepTiles();
+
   var recordedShown = null;
   function renderClimbRow(r) {
     var c = typeof r.campaign === 'number' ? r.campaign : null;
@@ -3772,9 +4049,10 @@ var FIREBASE_CONFIG = {
     profile.purse += gain;
     saveProfile();
     applyCosmetics();
+    var prog = progressAfter(r, myWin(r));
     var pn = $('purse-note');
-    pn.textContent = climbNote + '+' + gain + ' 🪙 gold for the Merchant (purse: ' + profile.purse + ')';
-    pn.hidden = !gain && !climbNote;
+    pn.innerHTML = esc(climbNote + '+' + gain + ' 🪙 gold for the Merchant (purse: ' + profile.purse + ')') + prog.map(function (x) { return '<br>' + esc(x); }).join('');
+    pn.hidden = false;
     if (gain) setTimeout(function () { Sound.coins(Math.min(10, 2 + gain / 5)); }, 900);
     renderClimbRow(r);
     var newDeeds = earnDeeds(L.matchDeeds({
@@ -3818,13 +4096,12 @@ var FIREBASE_CONFIG = {
   }
   var helpModal = $('modal-help');
   var diagModal = $('modal-diag');
-  wireModal(helpModal);
-  wireModal(diagModal);
-  wireModal($('modal-armory'));
-  wireModal($('modal-settings'));
-  wireModal($('modal-climb'));
-  wireModal($('modal-shop'));
-  wireModal($('modal-friends'));
+  // Every window closes from its ✕, from a tap outside it, or with Escape.
+  Array.prototype.forEach.call(document.querySelectorAll('.modal'), wireModal);
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    Array.prototype.forEach.call(document.querySelectorAll('.modal:not([hidden])'), function (m) { m.hidden = true; });
+  });
   if (!store('tb-helped')) $('btn-help').classList.add('fresh');
   $('btn-help').addEventListener('click', function () { helpModal.hidden = false; this.classList.remove('fresh'); store('tb-helped', '1'); });
   document.addEventListener('keydown', function (e) {

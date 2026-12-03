@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '6.0.0';
+  var VERSION = '6.1.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -91,6 +91,47 @@
     { id: 'raid',    icon: '🐲', text: 'Play a Boss Raid (vote for it before a battle)', how: 'lesson' }
   ];
   var TRAIN_GOLD = 10, TRAIN_BONUS = 50;
+
+  // ---------------------------------------------------------- season pass (free, 30 tiers, one season a month)
+  var PASS_TIERS = 30, TIER_XP = 100;
+  var SEASON_NAMES = ['Frostfall', 'Ember Hearts', 'Thawing Banners', 'Rain Lances', 'Bloom Tourney', 'Midsummer Blades',
+    'Sun Crowns', 'Harvest Moon', 'Falling Leaves', 'Lantern Night', 'Iron Mist', 'Winter Feast'];
+  function seasonKey(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function seasonName(d) { d = d || new Date(); return 'Season of ' + SEASON_NAMES[d.getMonth()]; }
+  /** Season XP for one match. */
+  function matchXP(score, won, extra) { return 25 + (won ? 15 : 0) + Math.max(0, Math.min(40, score || 0)) + (extra || 0); }
+  function tierOf(xp) { return Math.min(PASS_TIERS, Math.floor((xp || 0) / TIER_XP)); }
+  /** What a tier gives: gold most tiers, a cosmetic every 10th. */
+  function passReward(tier) {
+    var cos = { 10: { kind: 'skin', id: 'ice' }, 20: { kind: 'dance', id: 'fireworks' }, 30: { kind: 'dance', id: 'dragon' } }[tier];
+    if (cos) return { cosmetic: cos, gold: 100 };
+    return { gold: tier % 5 === 0 ? 60 : 10 + tier * 2 };
+  }
+
+  // ---------------------------------------------------------- hero levels
+  var HERO_XP = [0, 40, 100, 180, 280, 400, 550, 720, 920, 1150];
+  function heroLevel(xp) { var l = 1; for (var i = 1; i < HERO_XP.length; i++) if ((xp || 0) >= HERO_XP[i]) l = i + 1; return l; }
+  function heroNext(xp) { var l = heroLevel(xp); return l >= HERO_XP.length ? null : HERO_XP[l]; }
+  var HERO_LOOKS = [
+    { lv: 3, id: 'bronze', name: 'Bronze Aura' },
+    { lv: 6, id: 'silver', name: 'Silver Aura' },
+    { lv: 10, id: 'gold', name: 'Golden Aura' }
+  ];
+  function heroLook(level) { var out = null; HERO_LOOKS.forEach(function (x) { if (level >= x.lv) out = x.id; }); return out; }
+
+  // ---------------------------------------------------------- thy castle
+  var CASTLE = [
+    { id: 'walls',  name: 'Walls',   levels: ['Wooden fence', 'Stone walls', 'Granite walls', 'Marble walls'] },
+    { id: 'keep',   name: 'Keep',    levels: ['Hut', 'Keep', 'Great keep', 'Palace'] },
+    { id: 'towers', name: 'Towers',  levels: ['No towers', 'One tower', 'Two towers', 'Four towers'] },
+    { id: 'banner', name: 'Banners', levels: ['Bare poles', 'A banner', 'Twin banners', 'Royal standard'] },
+    { id: 'garden', name: 'Garden',  levels: ['Weeds', 'Flower beds', 'Fountain', 'Rose garden'] },
+    { id: 'moat',   name: 'Moat',    levels: ['Dry ditch', 'Moat', 'Drawbridge', 'Moat with swans'] }
+  ];
+  var CASTLE_COST = [0, 80, 180, 350];
+  function castleCode(c) { return CASTLE.map(function (p) { return Math.max(0, Math.min(3, (c && c[p.id]) || 0)); }).join(''); }
+  function castleFrom(code) { var c = {}; CASTLE.forEach(function (p, i) { c[p.id] = Math.max(0, Math.min(3, +String(code || '').charAt(i) || 0)); }); return c; }
+  function castleLevel(c) { return CASTLE.reduce(function (n, p) { return n + ((c && c[p.id]) || 0); }, 0); }
 
   // ---------------------------------------------------------- boss raids
   var RAID_BOSSES = [
@@ -855,6 +896,9 @@
     sanitizeMove: sanitizeMove, resolveRound: resolveRound,
     checkWinner: checkWinner, tallyVotes: tallyVotes, botMove: botMove,
     generateRoomCode: generateRoomCode, normalizeRoomCode: normalizeRoomCode,
+    PASS_TIERS: PASS_TIERS, TIER_XP: TIER_XP, seasonKey: seasonKey, seasonName: seasonName, matchXP: matchXP, tierOf: tierOf, passReward: passReward,
+    HERO_XP: HERO_XP, heroLevel: heroLevel, heroNext: heroNext, HERO_LOOKS: HERO_LOOKS, heroLook: heroLook,
+    CASTLE: CASTLE, CASTLE_COST: CASTLE_COST, castleCode: castleCode, castleFrom: castleFrom, castleLevel: castleLevel,
     TRAINING: TRAINING, TRAIN_GOLD: TRAIN_GOLD, TRAIN_BONUS: TRAIN_BONUS,
     RAID_BOSSES: RAID_BOSSES, raidHP: raidHP, raidWinner: raidWinner,
     WEATHER: WEATHER, WEATHER_IDS: WEATHER_IDS, SLIP_CHANCE: SLIP_CHANCE, gridNeighbors: gridNeighbors, fogDoors: fogDoors, slipClaim: slipClaim, stormShuffle: stormShuffle,

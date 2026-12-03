@@ -1,6 +1,14 @@
-# Trapdoor Blitz: Castle Edition (v6.0.0)
+# Trapdoor Blitz: Castle Edition (v6.1.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 6.1:
+- **My Castle**: spend gold to build up six parts (walls, keep, towers, banners, garden, moat) from a wooden hut to a marble palace. Friends can visit it with the 🏰 button in their friends list, even when you are offline.
+- **Season Pass**: free for everyone, 30 tiers, a new season every month. Every battle earns season XP; tiers pay gold, and tiers 10, 20 and 30 give Ice Doors, Fireworks and the Dragon Flight dance.
+- **Hero levels**: each hero levels up as you play it (up to level 10). Levels 3, 6 and 10 unlock a bronze, silver and golden aura that everyone sees in the room.
+- **Trophy Hall**: thy records, hero levels and 32 trophies in one place.
+- **Profile card**: a picture of thy crest, title and best stats, ready to share or save (Armory or Trophy Hall).
+- **Themes**: Dark, Light and a festive Holiday theme with snow, in ⚙️ Settings.
 
 New in 6.0:
 - **Boss Raid** mode: every knight in the room (up to 4) teams up against a giant computer boss that sets two traps every round. Drain its HP before it hoards 25 gold.
@@ -199,6 +207,7 @@ node --test tests/logic.test.js         # rules: scoring, traps, clash, win, roo
 # Two-player browser run (local mode): needs Playwright + Chrome
 npx http-server -p 8766 -s -c-1 . &
 node tests/e2e.js                       # (uses ?local=1) 2 players, solo vs 3 bots, Best of 3, landscape
+node tests/e2e-v61.js                   # 6.1: castle, season pass, hero levels, trophies, profile card, themes
 node tests/e2e-v60.js                   # 6.0: Boss Raid, duel, weather, training quest
 node tests/e2e-v50.js                   # 5.0: music tracks, stickers, friend links, link preview
 node tests/e2e-v41.js                   # 4.1: Castle Climb, shop + skins, friends + invites, Team Battle
