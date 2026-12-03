@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v3.1.0)
+ * Trapdoor Blitz: Castle Edition (v3.2.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '3.1.0';
+  var APP_VERSION = '3.2.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -46,7 +46,7 @@ var FIREBASE_CONFIG = {
   var BOT_NAMES = ['Sir Botsworth', 'Lady Gearwyn', 'Sir Clank', 'Dame Cogsley', 'Sir Rivet'];
   var CARD_ICON = { shield: '🛡️', scout: '👁️', double: '☠️', rush: '✨' };
   var NEAR_WIN = 5;               // "close to victory" glow when this near the target
-  var MODE_ICON = { classic: '⚔️', quick: '⚡', sudden: '💀', bo3: '🏆' };
+  var MODE_ICON = { classic: '⚔️', quick: '⚡', sudden: '💀', bo3: '🏆', chaos: '🌀', marathon: '🏃' };
  
   function diag(kind, msg) { if (window.TB_DIAG) window.TB_DIAG.add(kind, msg); }
   function alarm(title, msg) { if (window.TB_ALERT) window.TB_ALERT(title, msg); }
@@ -136,7 +136,7 @@ var FIREBASE_CONFIG = {
     var p = {};
     try { p = JSON.parse(store('tb-profile') || '{}') || {}; } catch (e) { p = {}; }
     return { wins: p.wins || 0, games: p.games || 0, color: p.color || 'azure', crest: p.crest || 'cross', seen: p.seen || {},
-             deeds: p.deeds || {}, botLevel: p.botLevel || 'normal' };
+             deeds: p.deeds || {}, botLevel: p.botLevel || 'normal', quest: p.quest || null, coached: !!p.coached };
   })();
   function saveProfile() { store('tb-profile', JSON.stringify(profile)); }
   function deedCount() { return Object.keys(profile.deeds).length; }
@@ -644,6 +644,7 @@ var FIREBASE_CONFIG = {
     }).join('');
   }
   renderProfile();
+  renderQuest();
   els.name.addEventListener('input', renderProfile);
   $('btn-armory').addEventListener('click', function () { renderProfile(); $('modal-armory').hidden = false; });
   $('modal-armory').addEventListener('click', function (e) {
@@ -868,6 +869,7 @@ var FIREBASE_CONFIG = {
     els.code.value = '';
     els.banner.hidden = true;
     renderProfile();
+    renderQuest();
     show('home');
   }
  
@@ -1072,12 +1074,13 @@ var FIREBASE_CONFIG = {
  
   // A new round keeps the same hall with its fallen doors, unless too few
   // doors are left standing; then a fresh hall is built.
-  function newRound(n, lead, prev, players) {
+  function newRound(n, lead, prev, players, mode) {
+    mode = mode || L.MODES.classic;
     var t = now();
     var values, kinds, used, fresh, hall;
     var prevUsed = prev ? (typeof prev.usedNext === 'string' ? prev.usedNext : usedOf(prev)) : null;
     if (!prev || L.needsNewBoard(prevUsed, players)) {
-      var h = L.generateHall(players);
+      var h = L.generateHall(players, null, mode.mysteries);
       values = h.values; kinds = h.kinds;
       used = L.freshUsed(values.length);
       fresh = true;
@@ -1089,7 +1092,7 @@ var FIREBASE_CONFIG = {
       fresh = false;
       hall = prev.hall || 1;
     }
-    var sp = L.pickSpecials(used, kinds);
+    var sp = L.pickSpecials(used, kinds, null, mode.chest);
     return {
       n: n, phase: 'choose', values: values, kinds: kinds, used: used, crown: sp.crown, chest: sp.chest,
       fresh: fresh, hall: hall, startAt: t + lead, deadline: t + lead + L.ROUND_MS
@@ -1115,7 +1118,8 @@ var FIREBASE_CONFIG = {
           if (!nextGame || !cur.series) cur.series = { wins: {}, game: 1 };
           else cur.series.game = (cur.series.game || 1) + 1;
         } else cur.series = null;
-        cur.round = newRound(1, START_COUNTDOWN_MS, null, ids.length);
+        cur.round = newRound(1, START_COUNTDOWN_MS, null, ids.length, mode);
+        cur.chron = null;
         cur.winner = null; cur.rematch = null; cur.interlude = null; cur.nextAt = null; cur.final = null;
         return cur;
       });
@@ -1150,11 +1154,16 @@ var FIREBASE_CONFIG = {
           if (p.outcome === 'cursed') st.cursed = (st.cursed || 0) + 1;
           if (p.crown || p.chest) st.treasure = (st.treasure || 0) + 1;
           st.haul = Math.max(st.haul || 0, p.delta);
+          if (p.outcome === 'claim' && p.delta > 0) st.safe = (st.safe || 0) + 1;
+          if (p.card) st.cards = (st.cards || 0) + 1;
           cur.streaks[id] = p.outcome === 'claim' ? p.streak : 0;
           st.best = Math.max(st.best || 0, cur.streaks[id]);
           cur.stats[id] = st;
         });
-        cur.cards = L.nextCards(cur.cards, out.perPlayer, ids, n);
+        cur.cards = L.nextCards(cur.cards, out.perPlayer, ids, n, null, mode.cardEvery);
+        cur.chron = cur.chron || {};
+        cur.chron['r' + n] = {};
+        ids.forEach(function (id) { cur.chron['r' + n][id] = cur.scores[id]; });
         cur.round.phase = 'reveal';
         cur.round.result = out.perPlayer;
         cur.round.clashes = out.clashes.length ? out.clashes : null;
@@ -1199,7 +1208,7 @@ var FIREBASE_CONFIG = {
         cur.round.phase = 'paused';
         return cur;
       }
-      cur.round = newRound(n + 1, cur.round.phase === 'paused' ? START_COUNTDOWN_MS : 0, cur.round, activeIds(cur).length);
+      cur.round = newRound(n + 1, cur.round.phase === 'paused' ? START_COUNTDOWN_MS : 0, cur.round, activeIds(cur).length, mode);
       return cur;
     }).then(function () {
       net.remove('moves/' + code + '/r' + n);
@@ -1443,8 +1452,24 @@ var FIREBASE_CONFIG = {
     els.modeTrapVal.textContent = sel.trap === null ? '—' : sel.trap2 !== null ? '✓✓' : '✓';
     renderCards();
     setMode(mode);
+    coachPick();
   }
  
+  // First-game tips: a small bubble above the board for the first rounds.
+  function coach(text) {
+    var c = $('coach');
+    if (profile.coached || !text) { c.hidden = true; return; }
+    if (c.dataset.t !== text) { c.dataset.t = text; c.querySelector('span').textContent = text; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
+    c.hidden = false;
+  }
+  function coachPick() {
+    if (profile.coached) { $('coach').hidden = true; return; }
+    if (!room || !room.round || room.round.phase !== 'choose') return;
+    if (sel.claim === null) coach('👆 Tap a door to CLAIM its gold');
+    else if (sel.trap === null) coach('💀 Now tap another door to TRAP it. A rival who claims it loses gold!');
+    else coach('✓ All set! Change thy mind until the sand runs out.');
+  }
+
   function setMode(m) {
     mode = m;
     els.modeClaim.classList.toggle('active', m === 'claim');
@@ -1561,7 +1586,7 @@ var FIREBASE_CONFIG = {
       return '<button class="pcard ' + c + (on ? ' on' : '') + '" data-c="' + c + '" ' + (off ? 'disabled ' : '') +
         'aria-label="' + L.CARDS[c].name + ': ' + L.CARDS[c].desc + '"><span>' + CARD_ICON[c] + '</span><b>' + L.CARDS[c].name + '</b></button>';
     }).join('');
-    if (!list.length) html = '<span class="no-cards">Cards every ' + L.CARD_EVERY + ' rounds</span>';
+    if (!list.length) html = '<span class="no-cards">Cards every ' + ((room && modeOf(room).cardEvery) || L.CARD_EVERY) + ' rounds</span>';
     if (els.cards.innerHTML !== html) els.cards.innerHTML = html;
   }
   els.cards.addEventListener('click', function (e) {
@@ -1806,6 +1831,10 @@ var FIREBASE_CONFIG = {
     paintSelection();
     els.status.className = 'status-line locked';
     els.status.textContent = 'The doors are revealed!';
+    if (!profile.coached) {
+      if (rd.n === 1) coach('Every door that was claimed or trapped falls away for good. Crowns pay ×2!');
+      else { coach('Thou knowest the way. Good luck, knight!'); profile.coached = true; saveProfile(); revealTimers.push(setTimeout(function () { $('coach').hidden = true; }, 3000)); }
+    }
  
     ids.forEach(function (id, k) {
       var p = res[id];
@@ -2040,6 +2069,7 @@ var FIREBASE_CONFIG = {
   var nextGameTimer = null;
   function renderResult(r) {
     show('result');
+    $('coach').hidden = true;
     clearReveal();
     els.countdown.hidden = true;
     els.hall.hidden = true;
@@ -2075,6 +2105,7 @@ var FIREBASE_CONFIG = {
     $('stat-streak').textContent = st.best || 0;
     $('stat-rounds').textContent = r.round ? r.round.n : 0;
     $('highlights').innerHTML = highlights(r, ids, lk);
+    $('chronicle').innerHTML = chronicle(r, ids, lk);
  
     var rb = $('btn-rematch');
     var others = humanIds(r).filter(function (id) { return id !== myId && r.players[id].online; });
@@ -2126,9 +2157,79 @@ var FIREBASE_CONFIG = {
     }).join('');
   }
 
+  /** Line chart of everyone's gold, round by round. */
+  function chronicle(r, ids, lk) {
+    var ch = r.chron || {};
+    var ns = Object.keys(ch).map(function (k) { return +k.slice(1); }).filter(function (n) { return n > 0; }).sort(function (a, b) { return a - b; });
+    var series = {};
+    ids.forEach(function (id) {
+      series[id] = [0].concat(ns.map(function (n) { var v = ch['r' + n][id]; return typeof v === 'number' ? v : null; }));
+      var fin = (r.scores && r.scores[id]) || 0;
+      if (series[id][series[id].length - 1] !== fin) series[id].push(fin);
+    });
+    var len = Math.max.apply(null, ids.map(function (id) { return series[id].length; }));
+    if (len < 3) return '';
+    var target = modeOf(r).target;
+    var lo = 0, hi = target;
+    ids.forEach(function (id) { series[id].forEach(function (v) { if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }); });
+    var W = 300, H = 120, P = 8;
+    function x(i) { return P + (W - 2 * P) * i / (len - 1); }
+    function y(v) { return H - P - (H - 2 * P) * (v - lo) / ((hi - lo) || 1); }
+    var lines = ids.slice().sort(function (a) { return a === myId ? 1 : -1; }).map(function (id) {
+      var pts = [], last = 0;
+      series[id].forEach(function (v, i) { if (v == null) v = last; last = v; pts.push(x(i).toFixed(1) + ',' + y(v).toFixed(1)); });
+      var end = pts[pts.length - 1].split(',');
+      return '<polyline pathLength="1" points="' + pts.join(' ') + '" stroke="' + lk[id].hex + '" class="' + (id === myId ? 'me' : '') + '"/>' +
+        '<circle cx="' + end[0] + '" cy="' + end[1] + '" r="' + (id === myId ? 4.5 : 3.5) + '" fill="' + lk[id].hex + '"/>';
+    }).join('');
+    return '<p class="eyebrow">Chronicle of the battle</p><svg viewBox="0 0 ' + W + ' ' + H + '" class="chart" role="img" aria-label="Gold per round">' +
+      '<line x1="' + P + '" x2="' + (W - P) + '" y1="' + y(target).toFixed(1) + '" y2="' + y(target).toFixed(1) + '" class="goal"/>' +
+      '<line x1="' + P + '" x2="' + (W - P) + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" class="zero"/>' +
+      '<text x="' + (W - P) + '" y="' + (y(target) - 3).toFixed(1) + '" text-anchor="end">' + target + ' to win</text>' + lines + '</svg>' +
+      '<div class="chart-x"><span>Start</span><span>Round ' + (len - 1) + '</span></div>';
+  }
+
+  // ------------------------------------------------------------ daily quest
+  function questState(add) {
+    var res = L.questProgress(profile.quest, L.dayKey(), add);
+    profile.quest = res.q;
+    saveProfile();
+    return res;
+  }
+  function renderQuest() {
+    var res = questState(null);
+    var q = res.q, qu = res.quest;
+    $('quest-text').textContent = qu.icon + ' ' + qu.text;
+    $('quest-prog').textContent = q.done ? 'Done ✓' : q.have + '/' + qu.need;
+    $('quest-fill').style.transform = 'scaleX(' + (q.have / qu.need).toFixed(3) + ')';
+    $('quest-card').classList.toggle('done', q.done);
+    var alive = q.lastDone && L.dayGap(q.lastDone, q.day) <= 1;
+    $('quest-streak').textContent = alive && q.streak ? '🔥 ' + q.streak + '-day streak' : 'New quest every day';
+  }
+  var questDone = {};
+  function recordQuest(r) {
+    if (questDone[r.matchId]) return null;
+    questDone[r.matchId] = 1;
+    var st = (r.stats && r.stats[myId]) || {};
+    var res = questState({
+      wins: r.winner === myId ? 1 : 0, matches: 1, gold: Math.max(0, (r.scores && r.scores[myId]) || 0),
+      sprung: st.sprung || 0, treasure: st.treasure || 0, safe: st.safe || 0, cards: st.cards || 0
+    });
+    if (!res.just) return null;
+    if (res.q.streak >= 3) earnDeeds(['devoted'], true);
+    return res;
+  }
+
   function recordResult(r) {
     var note = $('unlock-note');
     note.hidden = true;
+    var qr = recordQuest(r);
+    if (qr) {
+      note.innerHTML = '<span>📅 Daily quest complete! ' + qr.quest.icon + ' ' + esc(qr.quest.text) + '</span>' +
+        (qr.q.streak > 1 ? '<small>🔥 ' + qr.q.streak + '-day streak</small>' : '<small>Come back tomorrow for a new one</small>');
+      note.hidden = false;
+      Sound.chest();
+    }
     if (!r.final || recorded[r.matchId]) return;
     recorded[r.matchId] = 1;
     var before = profile.wins;
@@ -2154,7 +2255,7 @@ var FIREBASE_CONFIG = {
       if (!x.deeds && x.wins > before && x.wins <= profile.wins) news.push('Unlocked: ' + x.name + (L.COLORS.indexOf(x) !== -1 ? ' banner' : ' crest'));
     });
     if (news.length || newDeeds.length) {
-      note.innerHTML = (news.length ? '<span>🎉 ' + esc(news.join(' · ')) + '</span>' : '') +
+      note.innerHTML = (qr ? note.innerHTML : '') + (news.length ? '<span>🎉 ' + esc(news.join(' · ')) + '</span>' : '') +
         (newDeeds.length ? '<span class="deed-chips">' + newDeeds.map(function (id) {
           var d = deedById(id);
           return '<i>' + d.icon + ' ' + esc(d.name) + '</i>';

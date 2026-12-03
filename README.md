@@ -1,6 +1,15 @@
-# Trapdoor Blitz: Castle Edition (v3.1.0)
+# Trapdoor Blitz: Castle Edition (v3.2.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 3.2:
+- **Two new modes** in the vote: **Chaos Hall** (8 mystery doors per hall and a treasure chest every round) and **Marathon** (first to 40, cards every 2 rounds).
+- **Daily quest** on the home screen (same for everyone each day, e.g. "Catch 4 knights in thy traps"), with a day streak. 3 days in a row earns the Devoted deed.
+- **Chronicle of the battle**: a line chart of everyone's gold, round by round, on the result screen.
+- **First-game tips**: a guide bubble walks new players through claim, trap and falling doors in their first two rounds.
+- 3 new deeds (Master of Chaos, Marathoner, Devoted), 19 in all.
+
+No database rule changes are needed for 3.2.
 
 New in 3.1:
 - **Computer skill**: Easy, Normal or Hard, picked in the room. Hard knights learn whether you go for the richest doors (or trap them) and play around it.
@@ -150,6 +159,7 @@ node --test tests/logic.test.js         # rules: scoring, traps, clash, win, roo
 # Two-player browser run (local mode): needs Playwright + Chrome
 npx http-server -p 8766 -s -c-1 . &
 node tests/e2e.js                       # (uses ?local=1) 2 players, solo vs 3 bots, Best of 3, landscape
+node tests/e2e-v32.js                   # 3.2: 6-mode vote, Chaos Hall, tips, chronicle, daily quest
 node tests/e2e-v31.js                   # 3.1: skill levels, Gold Rush, deeds, highlights (iPhone SE + Pixel 7)
 ```
 

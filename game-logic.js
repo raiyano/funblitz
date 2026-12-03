@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '3.1.0';
+  var VERSION = '3.2.0';
   var MAX_PLAYERS = 4;
   var ROUND_MS = 9000;
   var REVEAL_MS = 3800;
@@ -28,9 +28,11 @@
     classic: { id: 'classic', name: 'Classic', desc: 'First to 25 gold', target: 25, penalty: 3 },
     quick:   { id: 'quick', name: 'Quick Skirmish', desc: 'First to 15 gold', target: 15, penalty: 3 },
     sudden:  { id: 'sudden', name: 'Sudden Death', desc: 'Traps cost 6! First to 25', target: 25, penalty: 6 },
-    bo3:     { id: 'bo3', name: 'Best of 3', desc: 'Win 2 games to 15 gold', target: 15, penalty: 3, bestOf: 3 }
+    bo3:     { id: 'bo3', name: 'Best of 3', desc: 'Win 2 games to 15 gold', target: 15, penalty: 3, bestOf: 3 },
+    chaos:   { id: 'chaos', name: 'Chaos Hall', desc: 'Mystery doors galore, a chest every round', target: 25, penalty: 3, mysteries: 8, chest: 1 },
+    marathon:{ id: 'marathon', name: 'Marathon', desc: 'First to 40, cards every 2 rounds', target: 40, penalty: 3, cardEvery: 2 }
   };
-  var MODE_IDS = ['classic', 'quick', 'sudden', 'bo3'];
+  var MODE_IDS = ['classic', 'quick', 'sudden', 'bo3', 'chaos', 'marathon'];
  
   var CARDS = {
     shield: { id: 'shield', name: 'Shield', desc: 'Traps can’t hurt thy claim this round' },
@@ -66,7 +68,7 @@
    * A hall: values (1..5) and kinds, one char per door:
    * 'n' normal, 'm' mystery (shows "?"), 'c' cursed (looks normal, pays negative).
    */
-  function generateHall(players, rng) {
+  function generateHall(players, rng, mysteryCount) {
     var size = sizeFor(players);
     var values = generateBoard(rng, size);
     var kinds = [];
@@ -74,7 +76,7 @@
     var spots = [];
     for (i = 0; i < size; i++) spots.push(i);
     function take() { return spots.splice(Math.floor(rngOr(rng)() * spots.length), 1)[0]; }
-    var mysteries = players > 2 ? 3 : 2;
+    var mysteries = mysteryCount || (players > 2 ? 3 : 2);
     for (i = 0; i < mysteries; i++) kinds[take()] = 'm';
     kinds[take()] = 'c';
     return { values: values, kinds: kinds.join('') };
@@ -98,11 +100,11 @@
   function needsNewBoard(used, players) { return activeTiles(used).length < minActive(players || 2); }
  
   /** Crown (double) and chest (10 gold, one round only) on standing normal doors. */
-  function pickSpecials(used, kinds, rng) {
+  function pickSpecials(used, kinds, rng, chestChance) {
     var normal = activeTiles(used).filter(function (i) { return !kinds || kinds.charAt(i) === 'n'; });
     var crown = null, chest = null;
     if (normal.length) crown = normal.splice(Math.floor(rngOr(rng)() * normal.length), 1)[0];
-    if (normal.length && rngOr(rng)() < CHEST_CHANCE) chest = normal[Math.floor(rngOr(rng)() * normal.length)];
+    if (normal.length && rngOr(rng)() < (chestChance == null ? CHEST_CHANCE : chestChance)) chest = normal[Math.floor(rngOr(rng)() * normal.length)];
     return { crown: crown, chest: chest };
   }
   function pickCrown(used, rng) { return pickSpecials(used, null, rng).crown; }
@@ -223,13 +225,13 @@
   }
  
   /** Remove the cards players used; every CARD_EVERY rounds deal a new one. Returns { id: 'a,b' }. */
-  function nextCards(cards, perPlayer, ids, roundN, rng) {
+  function nextCards(cards, perPlayer, ids, roundN, rng, every) {
     var out = {};
     ids.forEach(function (id) {
       var list = cardList(cards && cards[id]);
       var used = perPlayer && perPlayer[id] && perPlayer[id].card;
       if (used && list.indexOf(used) !== -1) list.splice(list.indexOf(used), 1);
-      if (roundN % CARD_EVERY === 0 && list.length < MAX_CARDS) list.push(CARD_IDS[Math.floor(rngOr(rng)() * CARD_IDS.length)]);
+      if (roundN % (every || CARD_EVERY) === 0 && list.length < MAX_CARDS) list.push(CARD_IDS[Math.floor(rngOr(rng)() * CARD_IDS.length)]);
       out[id] = cardString(list);
     });
     return out;
@@ -394,8 +396,57 @@
     { id: 'swift', icon: '⚡', name: 'Lightning', desc: 'Win Quick Skirmish in 7 rounds or fewer' },
     { id: 'series', icon: '🏆', name: 'Champion', desc: 'Win a Best of 3' },
     { id: 'friends', icon: '🤝', name: 'Fellowship', desc: 'Finish a match against a friend online' },
-    { id: 'veteran', icon: '📜', name: 'Veteran', desc: 'Play 25 matches' }
+    { id: 'veteran', icon: '📜', name: 'Veteran', desc: 'Play 25 matches' },
+    { id: 'chaos', icon: '🌀', name: 'Master of Chaos', desc: 'Win a Chaos Hall match' },
+    { id: 'marathon', icon: '🏃', name: 'Marathoner', desc: 'Win a Marathon' },
+    { id: 'devoted', icon: '📅', name: 'Devoted', desc: 'Finish daily quests 3 days in a row' }
   ];
+
+  // Daily quests: one a day, the same for everyone, picked from the date.
+  var QUESTS = [
+    { id: 'win1', icon: '⚔️', text: 'Win a match', need: 1, stat: 'wins' },
+    { id: 'gold60', icon: '🪙', text: 'Earn 60 gold across matches', need: 60, stat: 'gold' },
+    { id: 'traps4', icon: '☠️', text: 'Catch 4 knights in thy traps', need: 4, stat: 'sprung' },
+    { id: 'treasure2', icon: '💰', text: 'Claim 2 crowns or chests', need: 2, stat: 'treasure' },
+    { id: 'safe8', icon: '🛡️', text: 'Make 8 safe claims', need: 8, stat: 'safe' },
+    { id: 'cards3', icon: '🂠', text: 'Play 3 power-up cards', need: 3, stat: 'cards' },
+    { id: 'matches3', icon: '📜', text: 'Finish 3 matches', need: 3, stat: 'matches' }
+  ];
+  function dayKey(d) {
+    d = d || new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function questFor(day) {
+    var h = 0;
+    for (var i = 0; i < day.length; i++) h = (h * 31 + day.charCodeAt(i)) >>> 0;
+    return QUESTS[h % QUESTS.length];
+  }
+  /** Days between two 'YYYY-MM-DD' keys (b - a). */
+  function dayGap(a, b) {
+    function t(k) { var p = k.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+    return Math.round((t(b) - t(a)) / 86400000);
+  }
+  /**
+   * Add progress to today's quest. q = { day, id, have, done, streak, lastDone }.
+   * Returns the updated quest record (a fresh one on a new day) and whether it was just completed.
+   */
+  function questProgress(q, day, add) {
+    var quest = questFor(day);
+    if (!q || q.day !== day) {
+      var streak = q && q.lastDone && dayGap(q.lastDone, day) <= 1 ? (q.streak || 0) : 0;
+      q = { day: day, id: quest.id, have: 0, done: false, streak: streak, lastDone: q ? q.lastDone || null : null };
+    }
+    var just = false;
+    if (!q.done && add) {
+      q.have = Math.min(quest.need, q.have + (add[quest.stat] || 0));
+      if (q.have >= quest.need) {
+        q.done = true; just = true;
+        q.streak = q.lastDone && dayGap(q.lastDone, day) === 1 ? (q.streak || 0) + 1 : 1;
+        q.lastDone = day;
+      }
+    }
+    return { q: q, quest: quest, just: just };
+  }
 
   /** Deeds earned this round, from my result row. */
   function roundDeeds(p, ctx) {
@@ -425,6 +476,8 @@
     if (ctx.players >= 4) out.push('melee');
     if (ctx.mode === 'quick' && ctx.rounds <= 7) out.push('swift');
     if (ctx.series) out.push('series');
+    if (ctx.mode === 'chaos') out.push('chaos');
+    if (ctx.mode === 'marathon') out.push('marathon');
     return out;
   }
   function titleFor(wins) {
@@ -449,7 +502,7 @@
     CARD_EVERY: CARD_EVERY, MAX_CARDS: MAX_CARDS, MYSTERY_MIN: MYSTERY_MIN, MYSTERY_MAX: MYSTERY_MAX,
     MODES: MODES, MODE_IDS: MODE_IDS, CARDS: CARDS, CARD_IDS: CARD_IDS,
     TITLES: TITLES, COLORS: COLORS, CRESTS: CRESTS, titleFor: titleFor,
-    DEEDS: DEEDS, roundDeeds: roundDeeds, matchDeeds: matchDeeds,
+    DEEDS: DEEDS, QUESTS: QUESTS, dayKey: dayKey, questFor: questFor, dayGap: dayGap, questProgress: questProgress, roundDeeds: roundDeeds, matchDeeds: matchDeeds,
     BOT_LEVELS: BOT_LEVELS, BOT_LEVEL_IDS: BOT_LEVEL_IDS, RUSH_MULT: RUSH_MULT, worthRank: worthRank,
     sizeFor: sizeFor, gridOf: gridOf,
     generateBoard: generateBoard, generateHall: generateHall,

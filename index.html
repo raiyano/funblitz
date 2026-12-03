@@ -18,7 +18,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '3.1.0';
+    var BUILD = '3.2.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -146,7 +146,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3.1.0">
+  <link rel="stylesheet" href="style.css?v=3.2.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -222,6 +222,12 @@
           <span class="pc-arrow">›</span>
         </button>
 
+        <div class="quest-card" id="quest-card">
+          <div class="quest-top"><span class="quest-label">Daily quest</span><span class="quest-streak" id="quest-streak"></span></div>
+          <div class="quest-row"><b id="quest-text">…</b><span id="quest-prog">0/1</span></div>
+          <div class="quest-bar"><div class="quest-fill" id="quest-fill"></div></div>
+        </div>
+
         <div class="parchment card">
           <label class="field">
             <span>Thy name</span>
@@ -246,7 +252,7 @@
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v3.1.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v3.2.0</span></p>
       </div>
     </section>
 
@@ -310,6 +316,7 @@
         </div>
         <div class="overlay-countdown" id="overlay-countdown" hidden></div>
         <div class="hall-banner" id="hall-banner" hidden></div>
+        <div class="coach" id="coach" hidden aria-live="polite"><span></span></div>
       </div>
 
       <div class="controls">
@@ -348,6 +355,7 @@
           <p class="crowns" id="res-crowns"></p>
           <p class="unlock-note" id="unlock-note" hidden></p>
           <ul class="highlights" id="highlights"></ul>
+          <div class="chronicle" id="chronicle"></div>
           <div class="stats">
             <div class="stat"><span class="stat-val" id="stat-traps">0</span><span class="stat-label">Traps Sprung</span></div>
             <div class="stat"><span class="stat-val" id="stat-hit">0</span><span class="stat-label">Traps Hit</span></div>
@@ -378,7 +386,8 @@
         <li><b class="gold">Crown door</b>: double gold. <b class="gold">Treasure chest</b>: 10 gold, gone after one round. <b>? Mystery door</b>: anything from −2 to +8. And beware: one door in every hall is secretly <b class="r">cursed</b> and takes gold instead.</li>
         <li>Claim safely 3 rounds in a row and every safe claim after that earns <b>+1</b> 🔥.</li>
         <li>Every 3rd round each knight draws a <b>power-up card</b> (hold up to 3, play one per round): <b>Shield</b> blocks traps on thy claim, <b>Scout</b> reveals a rival's trap and the cursed door, <b>Double Trap</b> sets a second trap, <b>Gold Rush</b> doubles a safe claim.</li>
-        <li>When everyone is ready, <b>vote for the mode</b>: Classic (25 gold), Quick Skirmish (15), Sudden Death (traps cost 6) or Best of 3.</li>
+        <li>When everyone is ready, <b>vote for the mode</b>: Classic (25 gold), Quick Skirmish (15), Sudden Death (traps cost 6), Best of 3, <b>Chaos Hall</b> (mystery doors everywhere and a chest every round) or <b>Marathon</b> (first to 40, cards every 2 rounds).</li>
+        <li>A new <b>daily quest</b> waits on the home screen every day. Finish them on back-to-back days to build a streak.</li>
         <li>A knight within 5 gold of victory glows on the scoreboard. Watch out for them!</li>
         <li>Win matches to rise from Squire to King and unlock banner colors and crests in the Armory. Complete <b>Deeds</b> (like claiming a chest or beating a Hard computer) for extra crests.</li>
         <li>Playing the computer? Pick <b>Easy</b>, <b>Normal</b> or <b>Hard</b> in the room. Hard knights learn thy habits as you play.</li>
@@ -435,8 +444,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=3.1.0"></script>
-  <script src="net.js?v=3.1.0"></script>
-  <script src="app.js?v=3.1.0"></script>
+  <script src="game-logic.js?v=3.2.0"></script>
+  <script src="net.js?v=3.2.0"></script>
+  <script src="app.js?v=3.2.0"></script>
 </body>
 </html>

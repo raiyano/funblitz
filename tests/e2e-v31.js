@@ -28,7 +28,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.goto(BASE);
   await S.waitForTimeout(600);
   assert.equal(await S.locator('#tb-alert').count(), 0, 'no startup alert');
-  assert.match(await S.textContent('#build-tag'), /3\.1\.0/);
+  assert.match(await S.textContent('#build-tag'), /3\.[12]\.0/);
   await S.fill('#input-name', 'Sir Galahad');
   await S.click('#btn-solo');
   await S.waitForSelector('#screen-lobby.active');
@@ -94,7 +94,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.evaluate(() => document.getElementById('deeds').scrollIntoView({ block: 'center' }));
   await shot(S, 'v31-06-armory-deeds');
   assert.ok(await S.locator('#deeds li.got').count() >= 3);
-  assert.equal(await S.locator('#deeds li').count(), 16);
+  assert.equal(await S.locator('#deeds li').count(), 19);
   await ctx.close();
 
   // ------------------------------------------------ Pixel 7: easy level remembered, manifest + icons

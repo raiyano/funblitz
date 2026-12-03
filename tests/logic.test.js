@@ -155,3 +155,28 @@ test('deeds', () => {
   assert.deepEqual(L.matchDeeds({ won: false, humans: 2, solo: false, games: 25 }).sort(), ['friends', 'veteran']);
   assert.equal(new Set(L.DEEDS.map(x => x.id)).size, L.DEEDS.length);
 });
+
+test('Chaos Hall and Marathon modes', () => {
+  const h = L.generateHall(2, null, L.MODES.chaos.mysteries);
+  assert.equal(h.kinds.split('').filter(k => k === 'm').length, 8);
+  for (let k = 0; k < 20; k++) assert.ok(L.pickSpecials(L.freshUsed(25), h.kinds, null, L.MODES.chaos.chest).chest !== null);
+  const c = L.nextCards({}, {}, ['a'], 2, () => 0, L.MODES.marathon.cardEvery);
+  assert.ok(c.a); assert.equal(L.nextCards({}, {}, ['a'], 2).a, null);
+  assert.equal(L.MODE_IDS.length, 6); L.MODE_IDS.forEach(id => assert.ok(L.MODES[id].target));
+});
+
+test('daily quests and streaks', () => {
+  assert.equal(L.questFor('2026-12-03').id, L.questFor('2026-12-03').id);
+  assert.equal(L.dayGap('2026-12-31', '2027-01-01'), 1);
+  const day = '2026-12-03', q = L.questFor(day);
+  let r = L.questProgress(null, day, null);
+  assert.equal(r.q.have, 0); assert.equal(r.q.done, false);
+  const add = {}; add[q.stat] = q.need;
+  r = L.questProgress(r.q, day, add);
+  assert.ok(r.just && r.q.done); assert.equal(r.q.streak, 1);
+  r = L.questProgress(r.q, day, add); assert.equal(r.just, false);
+  const d2 = '2026-12-04', add2 = {}; add2[L.questFor(d2).stat] = 999;
+  r = L.questProgress(r.q, d2, add2); assert.equal(r.q.streak, 2);
+  const d4 = '2026-12-06', add4 = {}; add4[L.questFor(d4).stat] = 999;
+  r = L.questProgress(r.q, d4, add4); assert.equal(r.q.streak, 1, 'missed a day resets');
+});
