@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v4.1.0)
+ * Trapdoor Blitz: Castle Edition (v5.0.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '4.1.0';
+  var APP_VERSION = '5.0.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -53,6 +53,10 @@ var FIREBASE_CONFIG = {
  
   // ------------------------------------------------------------ boot
   var params = new URLSearchParams(location.search);
+  // Older / low-memory phones get a lighter look: fewer particles, no glow loops.
+  var LITE = params.get('lite') === '1' || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
+    (navigator.deviceMemory && navigator.deviceMemory <= 2);
+  if (LITE) document.documentElement.classList.add('lite');
   var configured = !/YOUR_/.test(FIREBASE_CONFIG.apiKey + FIREBASE_CONFIG.databaseURL);
   var forceLocal = params.get('local') === '1';
   var useLocal = !configured || forceLocal;
@@ -276,9 +280,12 @@ var FIREBASE_CONFIG = {
   // ------------------------------------------------------------ audio
   // Everything is synthesized with the Web Audio API; no sound files.
   var Sound = (function () {
-    var ctx = null, master = null, musicBus = null, bus = null;
+    var ctx = null, master = null, musicBus = null, sfxBus = null, verb = null, bus = null;
     var muted = store('tb-muted') === '1';
     var musicOn = store('tb-music') !== '0';
+    var musicVol = Math.max(0, Math.min(1, parseFloat(store('tb-mvol') || '0.6')));
+    var sfxVol = Math.max(0, Math.min(1, parseFloat(store('tb-svol') || '0.7')));
+    var trackId = store('tb-track') || 'shuffle';
     function get() {
       if (muted) return null;
       if (!ctx) {
@@ -286,12 +293,19 @@ var FIREBASE_CONFIG = {
         if (!AC) return null;
         try { ctx = new AC(); } catch (e) { return null; }
         var comp = ctx.createDynamicsCompressor();
-        master = ctx.createGain();
-        master.gain.value = 0.9;
-        master.connect(comp); comp.connect(ctx.destination);
-        musicBus = ctx.createGain();
-        musicBus.gain.value = 0;
-        musicBus.connect(master);
+        comp.threshold.value = -20; comp.ratio.value = 4;
+        // A gentle shelf takes the edge off every high sound.
+        var soft = ctx.createBiquadFilter(); soft.type = 'highshelf'; soft.frequency.value = 3500; soft.gain.value = -9;
+        master = ctx.createGain(); master.gain.value = 0.8;
+        master.connect(soft); soft.connect(comp); comp.connect(ctx.destination);
+        sfxBus = ctx.createGain(); sfxBus.gain.value = sfxVol; sfxBus.connect(master);
+        musicBus = ctx.createGain(); musicBus.gain.value = 0; musicBus.connect(master);
+        // Soft hall echo for the music: a filtered feedback delay.
+        verb = ctx.createDelay(1); verb.delayTime.value = 0.33;
+        var fb = ctx.createGain(); fb.gain.value = 0.38;
+        var vf = ctx.createBiquadFilter(); vf.type = 'lowpass'; vf.frequency.value = 1600;
+        var wet = ctx.createGain(); wet.gain.value = 0.45;
+        verb.connect(vf); vf.connect(fb); fb.connect(verb); vf.connect(wet); wet.connect(musicBus);
       }
       if (ctx.state === 'suspended') ctx.resume();
       return ctx;
@@ -307,8 +321,8 @@ var FIREBASE_CONFIG = {
     ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) {
       window.addEventListener(ev, unlock, { passive: true });
     });
- 
-    function tone(type, f0, f1, dur, vol, delay, lp) {
+
+    function tone(type, f0, f1, dur, vol, delay, lp, attack) {
       var c = get(); if (!c) return;
       var t = c.currentTime + (delay || 0);
       var o = c.createOscillator();
@@ -316,122 +330,232 @@ var FIREBASE_CONFIG = {
       o.type = type;
       o.frequency.setValueAtTime(f0, t);
       if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      var a = attack || 0.012;
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      g.gain.exponentialRampToValueAtTime(vol, t + a);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(dur, a + 0.02));
       var out = g;
       if (lp) { var f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; g.connect(f); out = f; }
-      o.connect(g); out.connect(bus || master);
-      o.start(t); o.stop(t + dur + 0.05);
+      o.connect(g); out.connect(bus || sfxBus);
+      if (bus === musicBus && verb) out.connect(verb);
+      o.start(t); o.stop(t + Math.max(dur, a + 0.02) + 0.05);
       return o;
     }
+    var noiseBuf = null;
     function noise(dur, vol, f0, f1, delay, type) {
       var c = get(); if (!c) return;
       var t = c.currentTime + (delay || 0);
-      var len = Math.floor(c.sampleRate * dur);
-      var buf = c.createBuffer(1, len, c.sampleRate);
-      var d = buf.getChannelData(0);
-      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
-      var src = c.createBufferSource(); src.buffer = buf;
+      if (!noiseBuf) {
+        var len = Math.floor(c.sampleRate * 1.5);
+        noiseBuf = c.createBuffer(1, len, c.sampleRate);
+        var d = noiseBuf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      }
+      var src = c.createBufferSource(); src.buffer = noiseBuf;
       var f = c.createBiquadFilter(); f.type = type || 'lowpass';
       f.frequency.setValueAtTime(f0, t);
       if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
-      var g = c.createGain(); g.gain.setValueAtTime(vol, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      src.connect(f); f.connect(g); g.connect(bus || master);
-      src.start(t);
+      var g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f); f.connect(g); g.connect(bus || sfxBus);
+      src.start(t, Math.random() * 0.3); src.stop(t + dur + 0.05);
     }
-    // Old wooden trapdoor hinge: a wobbling, filtered sawtooth.
+    // Old wooden trapdoor hinge: a low, slow wobble (no screech).
     function creak(delay, vol) {
       var c = get(); if (!c) return;
-      var t = c.currentTime + (delay || 0), dur = 0.55;
+      var t = c.currentTime + (delay || 0), dur = 0.5;
       var o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
-      o.type = 'sawtooth';
-      var curve = new Float32Array(24);
-      var base = 70 + Math.random() * 40;
-      for (var i = 0; i < curve.length; i++) curve[i] = base * (1 + 0.6 * Math.sin(i / 2.3) * (i / curve.length)) + Math.random() * 18;
+      o.type = 'triangle';
+      var curve = new Float32Array(16);
+      var base = 90 + Math.random() * 30;
+      for (var i = 0; i < curve.length; i++) curve[i] = base * (1 + 0.35 * Math.sin(i / 2.3) * (i / curve.length));
       o.frequency.setValueCurveAtTime(curve, t, dur);
-      f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 4;
+      f.type = 'lowpass'; f.frequency.value = 700;
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.05);
+      g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.06);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(f); f.connect(g); g.connect(master);
+      o.connect(f); f.connect(g); g.connect(sfxBus);
       o.start(t); o.stop(t + dur + 0.05);
     }
-    // Coins: short bright pings, a little out of time with each other.
+    // Coins: soft, round pings.
     function coins(n, delay) {
       for (var i = 0; i < n; i++) {
-        var f = 2400 + Math.random() * 1600, d = (delay || 0) + i * 0.055 + Math.random() * 0.03;
-        tone('sine', f, null, 0.16, 0.07, d);
-        tone('sine', f * 1.5, null, 0.08, 0.03, d);
+        var f = 1500 + Math.random() * 900, d = (delay || 0) + i * 0.06 + Math.random() * 0.03;
+        tone('sine', f, null, 0.22, 0.045, d);
+        tone('sine', f * 2.01, null, 0.1, 0.012, d);
       }
     }
-    // A crowd cheering: bands of noise that swell and fall.
+    // A distant, warm crowd.
     function cheer() {
-      [[700, 0.5], [1300, 0.35], [2200, 0.22]].forEach(function (b, k) {
-        for (var i = 0; i < 5; i++) noise(0.9 + Math.random() * 0.6, b[1] * (0.6 + Math.random() * 0.5), b[0] * (0.9 + Math.random() * 0.3), b[0] * 1.3, i * 0.18 + k * 0.04, 'bandpass');
+      [[500, 0.12], [900, 0.08]].forEach(function (b, k) {
+        for (var i = 0; i < 4; i++) noise(1 + Math.random() * 0.6, b[1] * (0.6 + Math.random() * 0.5), b[0], b[0] * 1.4, i * 0.2 + k * 0.05, 'bandpass');
+      });
+    }
+    function pluck(f, vol, delay) {
+      tone('triangle', f, null, 0.5, vol || 0.12, delay, 2000);
+      tone('sine', f * 2, null, 0.25, (vol || 0.12) * 0.3, delay);
+    }
+    function bell(f, vol, delay) {
+      tone('sine', f, null, 0.9, vol, delay);
+      tone('sine', f * 2.76, null, 0.3, vol * 0.25, delay);
+    }
+    // A warm "horn": soft triangles through a low filter.
+    function horn(notes, step, vol) {
+      notes.forEach(function (f, i) {
+        tone('triangle', f, null, step * 1.4, vol, i * step, 1400, 0.03);
+        tone('sine', f / 2, null, step * 1.4, vol * 0.5, i * step, 0, 0.03);
       });
     }
 
-    // ---- music: a little lute tune in D dorian, looped by a lookahead scheduler.
-    var BARS = [
-      { bass: 73.4, chord: [294, 349, 440], mel: [587, 0, 659, 698, 659, 587, 523, 0] },
-      { bass: 65.4, chord: [262, 330, 392], mel: [523, 0, 587, 659, 587, 523, 494, 0] },
-      { bass: 58.3, chord: [233, 294, 349], mel: [466, 523, 587, 0, 698, 659, 587, 0] },
-      { bass: 65.4, chord: [262, 330, 392], mel: [523, 587, 659, 0, 587, 0, 554, 0] }
-    ];
-    var mood = 'menu', step = 0, nextAt = 0, seqTimer = null;
+    // ---- music: several calm pieces, each a little generative loop.
+    // A piece: tempo (seconds per step), steps per bar, bars of { bass, chord, mel }, and a voice style.
+    function hz(n) { return 440 * Math.pow(2, (n - 69) / 12); }
+    function bars(spec) {
+      return spec.map(function (b) {
+        return { bass: hz(b[0]), chord: b[1].map(hz), mel: b[2].map(function (n) { return n ? hz(n) : 0; }) };
+      });
+    }
+    var TRACKS = {
+      candle: { name: 'Candlelight Harp', icon: '🕯️', beat: 0.3, steps: 8, voice: 'harp', bars: bars([
+        [50, [62, 66, 69], [74, 0, 76, 0, 78, 0, 76, 0]],
+        [47, [59, 62, 66], [74, 0, 71, 0, 0, 0, 69, 0]],
+        [43, [55, 59, 62], [71, 0, 74, 0, 76, 0, 74, 0]],
+        [45, [57, 61, 64], [73, 0, 0, 0, 69, 0, 0, 0]]
+      ]) },
+      garden: { name: 'Moonlit Garden', icon: '🌙', beat: 0.42, steps: 8, voice: 'bell', bars: bars([
+        [45, [57, 64, 69], [76, 0, 0, 79, 0, 0, 81, 0]],
+        [41, [53, 60, 65], [79, 0, 0, 0, 76, 0, 0, 0]],
+        [43, [55, 62, 67], [74, 0, 0, 76, 0, 0, 79, 0]],
+        [45, [57, 64, 69], [76, 0, 0, 0, 0, 0, 0, 0]]
+      ]) },
+      chapel: { name: 'Quiet Chapel', icon: '⛪', beat: 0.55, steps: 8, voice: 'pad', bars: bars([
+        [38, [50, 57, 62], [69, 0, 0, 0, 67, 0, 0, 0]],
+        [36, [48, 55, 60], [64, 0, 0, 0, 67, 0, 0, 0]],
+        [41, [53, 60, 65], [69, 0, 0, 0, 72, 0, 0, 0]],
+        [43, [55, 62, 67], [71, 0, 0, 0, 69, 0, 0, 0]]
+      ]) },
+      hearth: { name: 'Hearthside Waltz', icon: '🔥', beat: 0.32, steps: 6, voice: 'lute', bars: bars([
+        [45, [57, 60, 64], [69, 0, 72, 71, 0, 69]],
+        [41, [53, 57, 60], [69, 0, 65, 64, 0, 0]],
+        [48, [55, 60, 64], [67, 0, 72, 71, 0, 67]],
+        [40, [56, 59, 64], [68, 0, 71, 0, 0, 0]]
+      ]) },
+      meadow: { name: 'Morning Meadow', icon: '🌾', beat: 0.28, steps: 8, voice: 'flute', bars: bars([
+        [43, [55, 59, 62], [74, 76, 79, 0, 76, 0, 74, 0]],
+        [48, [55, 60, 64], [72, 0, 74, 76, 0, 0, 72, 0]],
+        [40, [52, 55, 59], [71, 0, 74, 0, 79, 0, 76, 0]],
+        [50, [54, 57, 62], [74, 0, 0, 0, 0, 0, 0, 0]]
+      ]) }
+    };
+    var TRACK_IDS = Object.keys(TRACKS);
+    var cur = TRACKS[trackId] || TRACKS.candle, playing = trackId === 'shuffle' ? TRACK_IDS[Math.floor(Math.random() * TRACK_IDS.length)] : trackId;
+    if (TRACKS[playing]) cur = TRACKS[playing];
+    var mood = 'menu', step = 0, nextAt = 0, seqTimer = null, loops = 0;
+    function voiceNote(v, f, len, d, accent) {
+      if (v === 'harp') { tone('triangle', f, null, len * 3, 0.07 * accent, d, 2200); tone('sine', f * 2, null, len, 0.015, d); }
+      else if (v === 'bell') { tone('sine', f, null, len * 4, 0.06 * accent, d); tone('sine', f * 3, null, len, 0.01, d); }
+      else if (v === 'pad') { tone('sine', f, null, len * 3, 0.05 * accent, d, 0, 0.35); tone('triangle', f * 1.003, null, len * 3, 0.03, d, 1200, 0.4); }
+      else if (v === 'lute') { tone('triangle', f, null, len * 1.6, 0.08 * accent, d, 1800); }
+      else { tone('sine', f, null, len * 1.8, 0.06 * accent, d, 0, 0.06); tone('sine', f * 2, null, len, 0.008, d, 0, 0.06); }
+    }
     function schedule() {
       var c = get();
       if (!c || !musicOn) return;
-      var eighth = mood === 'battle' ? 0.2 : 0.27;
+      var beat = cur.beat * (mood === 'battle' ? 0.88 : 1);
       if (nextAt < c.currentTime) nextAt = c.currentTime + 0.05;
       bus = musicBus;
-      while (nextAt < c.currentTime + 0.4) {
-        var bar = BARS[Math.floor(step / 8) % BARS.length], k = step % 8, d = nextAt - c.currentTime;
-        if (k === 0) tone('triangle', bar.bass, null, eighth * 7.5, 0.22, d, 400);
-        if (k === 4 && mood === 'battle') tone('triangle', bar.bass * 1.5, null, eighth * 3.5, 0.12, d, 400);
-        var arp = bar.chord[[0, 1, 2, 1, 0, 1, 2, 1][k]];
-        tone('triangle', arp, null, eighth * 1.8, 0.05, d, 1800);
+      while (nextAt < c.currentTime + 0.5) {
+        var n = cur.steps, bar = cur.bars[Math.floor(step / n) % cur.bars.length], k = step % n, d = nextAt - c.currentTime;
+        if (k === 0) {
+          tone('sine', bar.bass, null, beat * n, 0.12, d, 300, 0.15);
+          if (cur.voice === 'pad' || cur.voice === 'bell') bar.chord.forEach(function (f) { tone('sine', f, null, beat * n, 0.022, d, 900, 0.5); });
+        }
+        if (cur.voice !== 'pad' && cur.voice !== 'bell') {
+          var arp = bar.chord[k % bar.chord.length];
+          if (cur.voice !== 'lute' || k % 3) tone('triangle', arp, null, beat * 2.2, 0.03, d, 1400);
+          else tone('triangle', bar.bass * 2, null, beat * 1.5, 0.05, d, 600);
+        }
         var m = bar.mel[k];
-        if (m && (step >> 5) % 2 === 0) { tone('triangle', m, null, eighth * 1.6, 0.09, d, 2600); tone('sine', m * 2, null, eighth, 0.025, d); }
-        if (mood === 'battle' && k % 2 === 0) noise(0.08, k === 0 ? 0.35 : 0.15, 180, 60, d);   // war drum
-        nextAt += eighth;
+        // Every other pass the melody rests, so it never nags.
+        var rest = (Math.floor(step / (n * cur.bars.length)) % 2) === 1;
+        if (m && !rest) voiceNote(cur.voice, m, beat, d, 1);
+        else if (m && rest && Math.random() < 0.35) voiceNote(cur.voice, m / 2, beat, d, 0.6);
+        nextAt += beat;
         step++;
+        if (step % (n * cur.bars.length * 4) === 0 && trackId === 'shuffle') {
+          loops++;
+          var next = TRACK_IDS[(TRACK_IDS.indexOf(playing) + 1) % TRACK_IDS.length];
+          playing = next; cur = TRACKS[next]; step = 0;
+        }
       }
       bus = null;
     }
+    function level() { return musicVol * (mood === 'battle' ? 0.6 : 0.9); }
     function startMusic() {
       var c = get();
       if (!c || !musicOn || seqTimer) return;
       nextAt = c.currentTime + 0.1;
-      seqTimer = setInterval(schedule, 120);
-      musicBus.gain.setTargetAtTime(mood === 'battle' ? 0.5 : 0.7, c.currentTime, 0.4);
+      seqTimer = setInterval(schedule, 150);
+      musicBus.gain.setTargetAtTime(level(), c.currentTime, 0.8);
     }
     function stopMusic() {
       clearInterval(seqTimer); seqTimer = null;
-      if (ctx && musicBus) musicBus.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
+      if (ctx && musicBus) musicBus.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
     }
-    // lute-like pluck
-    function pluck(f, vol, delay) {
-      tone('triangle', f, null, 0.45, vol || 0.16, delay, 2400);
-      tone('sine', f * 2, null, 0.25, (vol || 0.16) * 0.35, delay);
+    function pickTrack(id) {
+      trackId = TRACKS[id] || id === 'shuffle' ? id : 'shuffle';
+      store('tb-track', trackId);
+      playing = trackId === 'shuffle' ? TRACK_IDS[Math.floor(Math.random() * TRACK_IDS.length)] : trackId;
+      if (ctx && musicBus && seqTimer) {
+        // Fade out, swap, fade back in.
+        musicBus.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
+        setTimeout(function () { cur = TRACKS[playing]; step = 0; if (ctx) { nextAt = ctx.currentTime + 0.1; musicBus.gain.setTargetAtTime(level(), ctx.currentTime, 0.5); } }, 450);
+      } else { cur = TRACKS[playing]; step = 0; }
     }
-    function bell(f, vol, delay) {
-      tone('sine', f, null, 0.7, vol, delay);
-      tone('sine', f * 2.76, null, 0.35, vol * 0.4, delay);
-      tone('sine', f * 5.4, null, 0.18, vol * 0.2, delay);
+
+    // One sound at a time, by importance: a big moment (a trap, a win) silences
+    // the small ones for a beat, repeats of the same sound are merged, and the
+    // music dips while an effect plays, so every sound can be told apart.
+    var PRI = { win: 5, lose: 5, explosion: 4, dragon: 4, chest: 4, cursed: 4, collapse: 3, clash: 3, slay: 3, steal: 3, frost: 3, vigil: 3,
+      score: 2, card: 2, shield: 2, scout: 2, splat: 2, go: 2, hall: 2, creak: 1, coins: 1, cheer: 1, emote: 1, whoosh: 1, near: 1, lock: 1 };
+    var HOLD = { 5: 1400, 4: 700, 3: 450, 2: 250, 1: 0 };
+    var busyPri = 0, busyUntil = 0, lastAt = {};
+    function gate(name, fn) {
+      return function () {
+        var p = PRI[name] || 0, t = Date.now();
+        if (p) {
+          if (t - (lastAt[name] || 0) < 160) return;            // merge repeats
+          if (t < busyUntil && p < busyPri) return;              // a bigger sound is playing
+          lastAt[name] = t;
+          if (p >= 2) { busyPri = p; busyUntil = t + HOLD[p]; duck(HOLD[p]); }
+        }
+        return fn.apply(null, arguments);
+      };
     }
-    function horn(notes, step, vol) {
-      notes.forEach(function (f, i) {
-        tone('sawtooth', f, null, step * 1.25, vol, i * step, 1300);
-        tone('sawtooth', f * 1.005, null, step * 1.25, vol * 0.6, i * step, 900);
-      });
+    function duck(ms) {
+      if (!ctx || !musicBus || !seqTimer) return;
+      musicBus.gain.setTargetAtTime(level() * 0.35, ctx.currentTime, 0.05);
+      musicBus.gain.setTargetAtTime(level(), ctx.currentTime + ms / 1000 + 0.2, 0.5);
     }
- 
-    return {
+    var api = {
       get muted() { return muted; },
       get music() { return musicOn; },
+      get track() { return trackId; },
+      get playing() { return playing; },
+      get musicVol() { return musicVol; },
+      get sfxVol() { return sfxVol; },
+      TRACKS: TRACKS,
+      pickTrack: pickTrack,
+      setMusicVol: function (v) {
+        musicVol = v; store('tb-mvol', String(v));
+        if (ctx && musicBus && seqTimer) musicBus.gain.setTargetAtTime(level(), ctx.currentTime, 0.1);
+      },
+      setSfxVol: function (v) {
+        sfxVol = v; store('tb-svol', String(v));
+        if (sfxBus) sfxBus.gain.setTargetAtTime(v, ctx.currentTime, 0.05);
+      },
       toggle: function () {
         muted = !muted; store('tb-muted', muted ? '1' : '0');
         if (muted && ctx) { stopMusic(); ctx.suspend(); } else if (ctx) { ctx.resume(); startMusic(); }
@@ -445,51 +569,45 @@ var FIREBASE_CONFIG = {
       setMood: function (m) {
         if (m === mood) return;
         mood = m;
-        if (ctx && musicBus && seqTimer) musicBus.gain.setTargetAtTime(m === 'battle' ? 0.5 : 0.7, ctx.currentTime, 0.4);
+        if (ctx && musicBus && seqTimer) musicBus.gain.setTargetAtTime(level(), ctx.currentTime, 0.8);
       },
-      creak: function () { creak(0, 0.18); creak(0.12, 0.1); },
-      coins: function (n) { coins(Math.max(2, Math.min(10, n || 3))); },
+      creak: function () { creak(0, 0.12); },
+      coins: function (n) { coins(Math.max(2, Math.min(8, n || 3))); },
       cheer: function () { cheer(); },
-      dragon: function () { noise(1.1, 0.7, 400, 90); tone('sawtooth', 160, 55, 1.0, 0.18, 0, 600); tone('sawtooth', 110, 50, 1.0, 0.14, 0.05, 500); },
-      slay: function () { tone('square', 523, null, 0.12, 0.06); tone('square', 784, null, 0.3, 0.06, 0.1); coins(5, 0.15); },
-      frost: function () { [2093, 2637, 3136, 2349].forEach(function (f, i) { tone('sine', f, f * 1.02, 0.5, 0.05, i * 0.06); }); noise(0.4, 0.15, 6000, 3000, 0, 'highpass'); },
-      steal: function () { noise(0.25, 0.4, 3000, 800, 0, 'bandpass'); coins(4, 0.12); },
-      vigil: function () { bell(988, 0.1); bell(1480, 0.08, 0.12); },
-      tap: function (kind) { kind === 'trap' ? pluck(294, 0.18) : pluck(587, 0.16); },
-      tick: function (last) {
-        tone('sine', last ? 180 : 130, 55, 0.18, 0.5);
-        noise(0.06, 0.25, 1800, 400, 0, 'bandpass');
-      },
-      lock: function () { tone('square', 140, 70, 0.12, 0.12, 0, 800); noise(0.12, 0.3, 900, 200); },
+      dragon: function () { noise(1.0, 0.2, 500, 120); tone('triangle', 150, 60, 0.9, 0.12, 0, 500, 0.05); },
+      slay: function () { bell(523, 0.06); bell(784, 0.06, 0.12); coins(4, 0.15); },
+      frost: function () { [1568, 1976, 2349].forEach(function (f, i) { tone('sine', f, null, 0.6, 0.03, i * 0.08); }); },
+      steal: function () { noise(0.2, 0.08, 1500, 600, 0, 'bandpass'); coins(3, 0.1); },
+      vigil: function () { bell(659, 0.07); bell(988, 0.05, 0.14); },
+      tap: function (kind) { kind === 'trap' ? pluck(220, 0.11) : pluck(440, 0.1); },
+      tick: function (last) { tone('sine', last ? 740 : 587, null, 0.12, last ? 0.07 : 0.05, 0, 0, 0.005); },
+      lock: function () { tone('sine', 330, 247, 0.18, 0.07); },
       score: function (big) {
-        coins(big ? 7 : 3);
-        bell(1320, 0.1); bell(1760, 0.08, 0.09);
-        if (big) { bell(2093, 0.1, 0.18); bell(2637, 0.08, 0.26); }
+        coins(big ? 5 : 2);
+        bell(880, 0.06); bell(1109, 0.05, 0.1);
+        if (big) { bell(1319, 0.05, 0.2); }
       },
-      clash: function () {
-        noise(0.3, 0.45, 5000, 2500, 0, 'bandpass');
-        tone('sine', 1510, null, 0.6, 0.12); tone('sine', 2230, null, 0.45, 0.08); tone('square', 3100, null, 0.12, 0.04);
-      },
-      explosion: function () {
-        tone('sine', 120, 35, 0.6, 0.85);
-        noise(0.9, 0.8, 1800, 80);
-        tone('sawtooth', 95, 45, 0.5, 0.12, 0.04, 500); // creaking hinge
-      },
-      collapse: function () { creak(0, 0.16); noise(0.6, 0.3, 500, 80, 0.15); tone('sine', 70, 40, 0.4, 0.3, 0.2); },
-      go: function () { horn([392, 587], 0.16, 0.09); },
-      hall: function () { horn([196, 262, 294], 0.22, 0.08); },
-      emote: function () { pluck(880, 0.1); pluck(1175, 0.08, 0.07); },
-      win: function () { horn([523, 523, 659, 784, 1047], 0.14, 0.09); bell(2093, 0.08, 0.75); cheer(); coins(8, 0.6); },
-      card: function () { pluck(784, 0.12); pluck(988, 0.12, 0.08); pluck(1319, 0.12, 0.16); },
-      chest: function () { bell(1047, 0.12); bell(1319, 0.11, 0.08); bell(1568, 0.1, 0.16); bell(2093, 0.1, 0.24); bell(2637, 0.08, 0.34); },
-      cursed: function () { tone('sawtooth', 220, 110, 0.7, 0.1, 0, 700); tone('sawtooth', 233, 104, 0.7, 0.08, 0.02, 700); noise(0.5, 0.25, 700, 120); },
-      shield: function () { tone('sine', 660, 990, 0.25, 0.12); bell(1760, 0.08, 0.05); },
-      scout: function () { tone('sine', 520, 1040, 0.3, 0.1); tone('sine', 780, 1560, 0.3, 0.06, 0.05); },
-      near: function () { tone('sine', 98, 60, 0.18, 0.22); tone('sine', 98, 60, 0.18, 0.18, 0.26); },
-      spin: function () { tone('triangle', 900, null, 0.05, 0.08); },
-      press: function () { tone('sine', 200, 420, 0.32, 0.06); },
-      lose: function () { [392, 349, 311, 262].forEach(function (f, i) { tone('triangle', f, null, 0.45, 0.13, i * 0.22, 1500); }); }
+      clash: function () { bell(587, 0.06); bell(622, 0.05, 0.02); noise(0.25, 0.06, 1200, 600, 0, 'bandpass'); },
+      explosion: function () { tone('sine', 110, 40, 0.5, 0.35, 0, 0, 0.01); noise(0.6, 0.18, 600, 80); },
+      collapse: function () { creak(0, 0.1); noise(0.5, 0.12, 400, 80, 0.12); tone('sine', 70, 40, 0.4, 0.18, 0.18); },
+      go: function () { horn([392, 587], 0.16, 0.06); },
+      hall: function () { horn([196, 262, 294], 0.22, 0.05); },
+      emote: function () { pluck(659, 0.07); pluck(880, 0.06, 0.07); },
+      whoosh: function () { noise(0.35, 0.08, 600, 2200, 0, 'bandpass'); },
+      splat: function () { tone('sine', 220, 90, 0.2, 0.12); noise(0.18, 0.08, 900, 200); },
+      win: function () { horn([523, 523, 659, 784, 1047], 0.15, 0.06); bell(1047, 0.05, 0.8); cheer(); coins(6, 0.6); },
+      card: function () { pluck(587, 0.08); pluck(740, 0.08, 0.08); pluck(880, 0.08, 0.16); },
+      chest: function () { [784, 988, 1175, 1568].forEach(function (f, i) { bell(f, 0.06, i * 0.09); }); },
+      cursed: function () { tone('triangle', 220, 147, 0.7, 0.07, 0, 700, 0.03); tone('triangle', 233, 139, 0.7, 0.05, 0.03, 600, 0.03); },
+      shield: function () { tone('sine', 523, 784, 0.25, 0.07); bell(1047, 0.04, 0.05); },
+      scout: function () { tone('sine', 520, 1040, 0.3, 0.06); },
+      near: function () { tone('sine', 98, 70, 0.2, 0.12); tone('sine', 98, 70, 0.2, 0.1, 0.26); },
+      spin: function () { tone('sine', 880, null, 0.05, 0.04); },
+      press: function () { tone('sine', 200, 420, 0.32, 0.04); },
+      lose: function () { [392, 349, 330, 262].forEach(function (f, i) { tone('triangle', f, null, 0.6, 0.07, i * 0.25, 1200, 0.03); }); }
     };
+    Object.keys(PRI).forEach(function (k) { if (api[k]) api[k] = gate(k, api[k]); });
+    return api;
   })();
  
   // ------------------------------------------------------------ castle climb
@@ -589,11 +707,26 @@ var FIREBASE_CONFIG = {
   }
 
   // ------------------------------------------------------------ friends
-  // presence/{code}: who is online and in which room. invites/{code}/{from}: one-tap invites.
+  // presence/{code}: who is online and in which room.
+  // invites/{code}/{from}: room invites ({ r }) and friend requests ({ k: 'f' }).
   var friendsOk = null;          // null: not checked yet, false: database rules missing
   var friendState = {}, friendSubs = {}, lastInvite = null, seenInvites = {};
-  var FRIEND_RULES = '"presence": { "$fc": { ".read": true, ".write": true } },\n"invites": { "$fc": { ".read": true, ".write": true } }';
+  var FULL_RULES = JSON.stringify({ rules: {
+    rooms: { $code: { '.read': true, '.write': true, '.validate': '$code.matches(/^[A-HJ-NP-Z2-9]{4}$/)' } },
+    moves: { $code: { '.read': true, $round: { $pid: {
+      '.write': "!newData.exists() || now < root.child('rooms').child($code).child('round/deadline').val() + 750",
+      '.validate': '!newData.exists() || newData.hasChildren()' } }, '.write': '!newData.exists()' } },
+    presence: { $fc: { '.read': true, '.write': true } },
+    invites: { $fc: { '.read': true, '.write': true } }
+  } }, null, 2);
+  if (!profile.recent) profile.recent = [];
   function isFriend(fc) { return profile.friends.some(function (f) { return f.fc === fc; }); }
+  function friendLink() { return location.origin + location.pathname + '?add=' + profile.fc + '&n=' + encodeURIComponent(getName() || ''); }
+  /** Accepts a bare code or a pasted friend link. */
+  function codeFrom(raw) {
+    var m = String(raw || '').match(/[?&]add=([A-Za-z0-9]+)/);
+    return L.normalizeFriendCode(m ? m[1] : raw);
+  }
   function presenceNow() {
     var inRoom = roomCode && net === mainNet && room && room.players && room.players[myId] && !room.solo;
     return { n: getName() || 'Knight', r: inRoom && room.status === 'lobby' ? roomCode : null, s: inRoom ? room.status : 'home', t: mainNet.serverNow() };
@@ -604,6 +737,7 @@ var FIREBASE_CONFIG = {
     clearTimeout(presTimer);
     presTimer = setTimeout(function () { mainNet.set('presence/' + profile.fc, presenceNow()).catch(function () {}); }, 300);
   }
+  var pendingAdd = null;   // a friend link opened before we could reach the database
   function startFriends() {
     var path = 'presence/' + profile.fc;
     mainNet.set(path, presenceNow()).then(function () {
@@ -613,6 +747,7 @@ var FIREBASE_CONFIG = {
       mainNet.onConnectionChange(function (c) { if (c && friendsOk) { mainNet.onDisconnectSet(path, null); updatePresence(); } });
       profile.friends.forEach(function (f) { watchFriend(f.fc); });
       mainNet.on('invites/' + profile.fc, onInvites, function () {});
+      if (pendingAdd) { sendFriendRequest(pendingAdd); pendingAdd = null; }
       renderFriends();
     }, function (e) {
       friendsOk = false;
@@ -636,21 +771,36 @@ var FIREBASE_CONFIG = {
       renderFriends();
     }, function () {});
   }
+  function sendFriendRequest(fc) {
+    if (!friendsOk) { pendingAdd = fc; return; }
+    mainNet.set('invites/' + fc + '/' + profile.fc, { k: 'f', n: getName() || 'Knight', t: mainNet.serverNow() }).catch(function () {});
+  }
   function onInvites(all) {
     var best = null;
     Object.keys(all || {}).forEach(function (from) {
       var x = all[from];
-      if (!x || seenInvites[from + x.t] || mainNet.serverNow() - x.t > 3 * 60 * 1000) return;
+      if (!x) return;
+      if (x.k === 'f') {   // a friend request: add them back so it works both ways
+        mainNet.remove('invites/' + profile.fc + '/' + from).catch(function () {});
+        if (!isFriend(from) && from !== profile.fc) {
+          addFriend(from, x.n, true);
+          toast('👥 ' + (x.n || 'A knight') + ' is now thy friend!');
+        }
+        return;
+      }
+      if (seenInvites[from + x.t] || mainNet.serverNow() - x.t > 3 * 60 * 1000) return;
       if (!best || x.t > best.t) best = { from: from, name: x.n, room: x.r, t: x.t };
     });
     if (!best) return;
     seenInvites[best.from + best.t] = 1;
     lastInvite = best;
+    mainNet.remove('invites/' + profile.fc + '/' + best.from).catch(function () {});
     if (roomCode === best.room) return;
-    $('invite-text').textContent = '👥 ' + best.name + ' invites thee to room ' + best.room + '!';
+    $('invite-text').textContent = '👥 ' + best.name + ' invites thee to a battle!';
     $('invite-pop').hidden = false;
     Sound.card(); buzz([30, 60, 30]);
-    mainNet.remove('invites/' + profile.fc + '/' + best.from).catch(function () {});
+    clearTimeout(onInvites._t);
+    onInvites._t = setTimeout(function () { $('invite-pop').hidden = true; }, 30000);
   }
   $('invite-no').addEventListener('click', function () { $('invite-pop').hidden = true; });
   $('invite-join').addEventListener('click', function () {
@@ -661,61 +811,127 @@ var FIREBASE_CONFIG = {
     if (roomCode) leaveRoom();
     els.code.value = code;
     $('modal-friends').hidden = true;
-    if (!getName()) { show('home'); showError('Enter thy name, then tap Join Room.'); els.name.focus(); return; }
     joinRoom();
+  }
+  function friendRow(f, v, canInvite) {
+    var online = !!v;
+    var where = !friendsOk ? 'Code ' + f.fc : !online ? 'Offline' : v.r ? (v.r === roomCode ? 'In thy room' : 'Waiting in a room') :
+      v.s === 'playing' || v.s === 'vote' || v.s === 'over' ? 'In a battle' : 'Online';
+    var btn = !online ? '' : canInvite && v.r !== roomCode ? '<button class="btn primary sm" data-invite="' + f.fc + '">Invite</button>'
+      : v.r && v.r !== roomCode ? '<button class="btn secondary sm" data-joinroom="' + v.r + '">Join</button>' : '';
+    return '<li class="' + (online ? 'is-on' : '') + '"><span class="f-av">' + esc((f.name || '?').charAt(0).toUpperCase()) + '<span class="dot' + (online ? ' on' : '') + '"></span></span>' +
+      '<span class="fn"><b>' + esc(f.name || f.fc) + '</b><small>' + esc(where) + '</small></span>' + btn +
+      '<button class="kick" data-unfriend="' + f.fc + '" aria-label="Remove friend">✕</button></li>';
   }
   function renderFriends() {
     $('my-fc').textContent = profile.fc;
     var on = 0;
     var canInvite = roomCode && net === mainNet && room && !room.solo && room.status === 'lobby';
-    $('friend-list').innerHTML = profile.friends.length ? profile.friends.map(function (f) {
-      var v = friendState[f.fc];
-      var online = !!v;
-      if (online) on++;
-      var where = !friendsOk ? '' : !online ? 'Offline' : v.r ? 'In room ' + v.r : v.s === 'playing' || v.s === 'vote' || v.s === 'over' ? 'In a battle' : 'Online';
-      var btn = !online ? '' : canInvite && v.r !== roomCode ? '<button class="btn primary sm" data-invite="' + f.fc + '">Invite</button>'
-        : v.r && v.r !== roomCode ? '<button class="btn secondary sm" data-joinroom="' + v.r + '">Join</button>' : '';
-      return '<li><span class="dot' + (online ? ' on' : '') + '"></span><span class="fn"><b>' + esc(f.name || f.fc) + '</b><small>' +
-        esc(where || f.fc) + '</small></span>' + btn + '<button class="kick" data-unfriend="' + f.fc + '" aria-label="Remove friend">✕</button></li>';
-    }).join('') : '<li class="empty">No friends yet. Share thy code, or tap ＋ next to a knight in a room.</li>';
+    var list = profile.friends.slice().sort(function (a, b) { return (friendState[b.fc] ? 1 : 0) - (friendState[a.fc] ? 1 : 0); });
+    $('friend-list').innerHTML = list.length ? list.map(function (f) {
+      if (friendState[f.fc]) on++;
+      return friendRow(f, friendState[f.fc], canInvite);
+    }).join('') : '<li class="empty">No friends yet. Tap <b>Send my link</b> and share it, or add a code above.</li>';
+    var recent = profile.recent.filter(function (x) { return !isFriend(x.fc) && x.fc !== profile.fc; });
+    $('recent-h').hidden = !recent.length;
+    $('recent-list').innerHTML = recent.map(function (x) {
+      return '<li><span class="f-av">' + esc((x.name || '?').charAt(0).toUpperCase()) + '</span><span class="fn"><b>' + esc(x.name) + '</b><small>Fought ' + ago(x.t) + '</small></span>' +
+        '<button class="btn secondary sm" data-addrecent="' + esc(x.fc) + '" data-name="' + esc(x.name) + '">＋ Add</button></li>';
+    }).join('');
     $('friends-online').textContent = friendsOk && on ? on + ' online' : '';
-    $('friends-error').innerHTML = friendsOk === false ? 'Friends need a one-time database update. Paste these two rules into Firebase → Realtime Database → Rules (inside "rules"), then Publish:<pre>' + esc(FRIEND_RULES) + '</pre>' : '';
+    $('btn-friends').classList.toggle('has-on', !!(friendsOk && on));
+    var rh = $('friends-rules');
+    rh.hidden = friendsOk !== false;
+    if (friendsOk === false && !rh.innerHTML) {
+      rh.innerHTML = '<b>Friends are switched off in the database.</b> To fix it, open Firebase → Realtime Database → <b>Rules</b>, ' +
+        'delete everything there, paste the rules below, and tap Publish. (Adding friends and seeing them online needs the "presence" and "invites" parts, at the top level.)' +
+        '<pre>' + esc(FULL_RULES) + '</pre><button class="btn secondary sm" id="btn-copy-rules">📋 Copy rules</button>';
+      $('btn-copy-rules').addEventListener('click', function () { copyText(FULL_RULES).then(function (ok) { toast(ok ? 'Rules copied' : 'Copy failed: select the text instead'); }); });
+    }
   }
-  function addFriend(fc, name) {
-    fc = L.normalizeFriendCode(fc);
-    if (fc.length !== 6) { $('friends-error').textContent = 'Friend codes are 6 letters and numbers.'; return false; }
-    if (fc === profile.fc) { $('friends-error').textContent = 'That is thy own code!'; return false; }
-    if (isFriend(fc)) { $('friends-error').textContent = 'Already thy friend.'; return false; }
+  function ago(t) {
+    var m = Math.round((Date.now() - t) / 60000);
+    return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago';
+  }
+  function friendErr(msg) {
+    if ($('modal-friends').hidden) toast(msg); else { $('friends-error').textContent = msg; }
+  }
+  function addFriend(raw, name, quiet) {
+    var fc = codeFrom(raw);
+    $('friends-error').textContent = '';
+    if (fc.length !== 6) { friendErr('A friend code has 6 letters and numbers.'); return false; }
+    if (fc === profile.fc) { friendErr('That is thine own code! Send it to a friend instead.'); return false; }
+    if (isFriend(fc)) { friendErr('Already thy friend.'); return false; }
     profile.friends.push({ fc: fc, name: name || '' });
     saveProfile();
     watchFriend(fc);
+    if (!quiet) sendFriendRequest(fc);
     renderFriends();
     Sound.card();
     return true;
   }
-  $('btn-friends').addEventListener('click', function () { renderFriends(); $('modal-friends').hidden = false; });
-  $('btn-invite').addEventListener('click', function () { renderFriends(); $('modal-friends').hidden = false; });
+  /** Remember the humans we just fought, for one-tap friending. */
+  function noteRecent(r) {
+    Object.keys(r.players || {}).forEach(function (id) {
+      var p = r.players[id];
+      if (id === myId || p.bot || !p.fc || p.fc === profile.fc) return;
+      profile.recent = profile.recent.filter(function (x) { return x.fc !== p.fc; });
+      profile.recent.unshift({ fc: p.fc, name: p.name, t: Date.now() });
+    });
+    profile.recent = profile.recent.slice(0, 8);
+    saveProfile();
+  }
+  function openFriends() { renderFriends(); $('friends-error').textContent = ''; $('modal-friends').hidden = false; }
+  $('btn-friends').addEventListener('click', openFriends);
+  $('btn-invite').addEventListener('click', openFriends);
   $('btn-add-friend').addEventListener('click', function () {
     if (addFriend($('input-fc').value)) { $('input-fc').value = ''; toast('👥 Friend added!'); }
   });
-  $('input-fc').addEventListener('input', function () { var v = L.normalizeFriendCode(this.value); if (v !== this.value) this.value = v; });
+  $('input-fc').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-add-friend').click(); });
   $('btn-copy-fc').addEventListener('click', function () {
-    copyText(profile.fc).then(function (ok) { toast(ok ? 'Friend code copied: ' + profile.fc : profile.fc); });
+    copyText(profile.fc).then(function (ok) { toast(ok ? '📋 Code copied: ' + profile.fc : profile.fc); });
   });
-  $('friend-list').addEventListener('click', function (e) {
+  $('btn-share-fc').addEventListener('click', function () {
+    var url = friendLink(), text = 'Be my friend in Trapdoor Blitz! ⚔️';
+    if (navigator.share) navigator.share({ title: 'Trapdoor Blitz', text: text, url: url }).catch(function () {});
+    else copyText(text + ' ' + url).then(function (ok) { toast(ok ? '📤 Link copied! Paste it to thy friend.' : url); });
+  });
+  function onFriendListClick(e) {
     var b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.unfriend) {
-      profile.friends = profile.friends.filter(function (f) { return f.fc !== b.dataset.unfriend; });
+      var gone = b.dataset.unfriend;
+      profile.friends = profile.friends.filter(function (f) { return f.fc !== gone; });
       saveProfile();
-      if (friendSubs[b.dataset.unfriend]) { friendSubs[b.dataset.unfriend](); delete friendSubs[b.dataset.unfriend]; }
+      if (friendSubs[gone]) { friendSubs[gone](); delete friendSubs[gone]; }
       renderFriends();
+    } else if (b.dataset.addrecent) {
+      if (addFriend(b.dataset.addrecent, b.dataset.name)) toast('👥 ' + b.dataset.name + ' is now thy friend!');
     } else if (b.dataset.invite) {
       mainNet.set('invites/' + b.dataset.invite + '/' + profile.fc, { n: getName() || 'Knight', r: roomCode, t: mainNet.serverNow() }).then(function () {
         b.textContent = 'Sent ✓'; b.disabled = true; Sound.card();
       }, function () { toast('Could not send the invite.'); });
     } else if (b.dataset.joinroom) joinCode(b.dataset.joinroom);
-  });
+  }
+  $('friend-list').addEventListener('click', onFriendListClick);
+  $('recent-list').addEventListener('click', onFriendListClick);
+  // Opened a friend's link: befriend them (both ways) and tidy the address bar.
+  (function () {
+    var add = params.get('add');
+    if (!add) return;
+    var fc = L.normalizeFriendCode(add), n = (params.get('n') || '').slice(0, 14);
+    history.replaceState(null, '', location.pathname + (forceLocal ? '?local=1' + (params.get('fc') ? '&fc=' + params.get('fc') : '') : ''));
+    setTimeout(function () {
+      if (fc.length === 6 && fc !== profile.fc && !isFriend(fc)) {
+        profile.friends.push({ fc: fc, name: n });
+        saveProfile();
+        sendFriendRequest(fc);
+        watchFriend(fc);
+        toast('👥 ' + (n || 'A knight') + ' is now thy friend!');
+        Sound.card();
+      }
+    }, 400);
+  })();
 
   // ------------------------------------------------------------ settings: sound, music, vibration
   var vibeOn = store('tb-vibe') !== '0';
@@ -728,6 +944,14 @@ var FIREBASE_CONFIG = {
     $('set-music').querySelector('b').textContent = Sound.music ? 'On' : 'Off';
     $('set-vibe').querySelector('b').textContent = vibeOn ? 'On' : 'Off';
     $('set-vibe').hidden = !navigator.vibrate;
+    $('set-svol').value = Math.round(Sound.sfxVol * 100);
+    $('set-mvol').value = Math.round(Sound.musicVol * 100);
+    var tr = Sound.TRACKS;
+    $('set-tracks').innerHTML = ['shuffle'].concat(Object.keys(tr)).map(function (id) {
+      var t = id === 'shuffle' ? { icon: '🔀', name: 'Shuffle all' } : tr[id];
+      return '<button class="track' + (Sound.track === id ? ' on' : '') + (Sound.music && Sound.playing === id ? ' playing' : '') + '" data-track="' + id + '">' +
+        '<span>' + t.icon + '</span><b>' + t.name + '</b></button>';
+    }).join('');
     var icon = Sound.muted ? '🔇' : '⚙️';
     document.querySelectorAll('.settings-btn').forEach(function (b) { b.textContent = icon; });
   }
@@ -736,6 +960,16 @@ var FIREBASE_CONFIG = {
   });
   $('set-sound').addEventListener('click', function () { Sound.toggle(); paintSettings(); });
   $('set-music').addEventListener('click', function () { Sound.toggleMusic(); paintSettings(); });
+  $('set-svol').addEventListener('input', function () { Sound.setSfxVol(this.value / 100); });
+  $('set-svol').addEventListener('change', function () { Sound.tap('claim'); });
+  $('set-mvol').addEventListener('input', function () { Sound.setMusicVol(this.value / 100); });
+  $('set-tracks').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-track]');
+    if (!b) return;
+    if (!Sound.music) Sound.toggleMusic();
+    Sound.pickTrack(b.dataset.track);
+    paintSettings();
+  });
   $('set-vibe').addEventListener('click', function () {
     vibeOn = !vibeOn; store('tb-vibe', vibeOn ? '1' : '0'); paintSettings(); buzz(40);
   });
@@ -752,15 +986,15 @@ var FIREBASE_CONFIG = {
     var parts = [];
     var embers = [];
     var emberTarget = 0;
-    var MAX_PARTS = 260;
+    var MAX_PARTS = LITE ? 110 : 260;
     function rand(a, b) { return b === undefined ? Math.random() * a : a + Math.random() * (b - a); }
     function resize() {
       if (!ctx) return;
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = Math.min(LITE ? 1 : 2, window.devicePixelRatio || 1);
       W = innerWidth; H = innerHeight;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      emberTarget = reduce ? 0 : Math.round(Math.max(14, Math.min(38, W * H / 15000)));
+      emberTarget = reduce ? 0 : Math.round(Math.max(LITE ? 6 : 14, Math.min(LITE ? 14 : 38, W * H / 15000)));
     }
     function spawnEmber(e, init) {
       var side = Math.random() < 0.5;
@@ -1051,7 +1285,13 @@ var FIREBASE_CONFIG = {
  
   function requireName() {
     var n = getName();
-    if (!n) { showError('Enter thy name first.'); els.name.focus(); return null; }
+    if (!n) {
+      // No name typed: give them a knightly one rather than an error.
+      var A = ['Sir', 'Lady', 'Dame', 'Lord'], B = ['Nova', 'Ember', 'Rook', 'Wren', 'Thorn', 'Ash', 'Bram', 'Ivy', 'Gale', 'Finch'];
+      n = A[Math.floor(Math.random() * A.length)] + ' ' + B[Math.floor(Math.random() * B.length)];
+      els.name.value = n;
+      toast('🛡 Thou art ' + n + '! Change thy name on the home screen.');
+    }
     store('tb-name', n);
     return n;
   }
@@ -1691,6 +1931,13 @@ var FIREBASE_CONFIG = {
           cur.streaks[id] = p.outcome === 'claim' ? p.streak : 0;
           st.best = Math.max(st.best || 0, cur.streaks[id]);
           cur.stats[id] = st;
+        });
+        // Computer knights get cross when trapped, and sometimes throw a tomato back.
+        ids.forEach(function (id) {
+          var p = out.perPlayer[id];
+          if (!cur.players[id].bot || p.outcome !== 'trapped' || !p.trappedBy || !p.trappedBy.length || Math.random() > 0.4) return;
+          cur.throws = cur.throws || {};
+          cur.throws[id] = { s: [0, 1, 3][Math.floor(Math.random() * 3)], to: p.trappedBy[0], t: now() + 1800 };
         });
         cur.cards = L.nextCards(cur.cards, out.perPlayer, ids, n, null, mode.cardEvery);
         cur.chron = cur.chron || {};
@@ -2908,7 +3155,80 @@ var FIREBASE_CONFIG = {
     setTimeout(function () { els.emotes.classList.remove('cooldown'); }, 1800);
   });
  
+  // ------------------------------------------------------------ throwable stickers
+  var STICKERS = [['🍅', 'splat'], ['🥚', 'splat'], ['🌹', 'love'], ['🧀', 'splat'], ['⭐', 'love']];
+  var throwAim = -1, seenThrow = {};
+  function rivalsOf(r) { return activeIds(r).filter(function (id) { return id !== myId; }); }
+  function setThrowAim(s) {
+    throwAim = s;
+    els.players.classList.toggle('aiming', s >= 0);
+  }
+  function throwAt(to) {
+    var s = throwAim;
+    setThrowAim(-1);
+    if (s < 0 || !roomCode || !room) return;
+    net.set('rooms/' + roomCode + '/throws/' + myId, { s: s, to: to, t: now() });
+    els.emotes.classList.add('cooldown');
+    setTimeout(function () { els.emotes.classList.remove('cooldown'); }, 2500);
+  }
+  els.emotes.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-s]');
+    if (!b || !room || els.emotes.classList.contains('cooldown') || isWatcher(room)) return;
+    els.emotes.hidden = true;
+    var rivals = rivalsOf(room);
+    if (!rivals.length) return;
+    setThrowAim(+b.dataset.s);
+    if (rivals.length === 1) return throwAt(rivals[0]);
+    toast('🎯 Tap a rival\'s shield to throw thy ' + STICKERS[throwAim][0]);
+  });
+  els.players.addEventListener('click', function (e) {
+    if (throwAim < 0) return;
+    var hp = e.target.closest('.hp');
+    if (!hp || hp.dataset.id === myId) { setThrowAim(-1); return; }
+    throwAt(hp.dataset.id);
+  });
+  function flyThrow(from, to, s) {
+    var a = hpEl(from), b = hpEl(to);
+    if (!a || !b) return;
+    var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    var x0 = ra.left + ra.width / 2, y0 = ra.top + ra.height / 2, x1 = rb.left + rb.width / 2, y1 = rb.top + rb.height / 2;
+    var el = document.createElement('div');
+    el.className = 'thrown';
+    el.textContent = STICKERS[s][0];
+    document.body.appendChild(el);
+    var lift = Math.max(60, Math.abs(x1 - x0) * 0.4);
+    var anim = el.animate ? el.animate([
+      { transform: 'translate(' + x0 + 'px,' + y0 + 'px) rotate(0) scale(0.6)' },
+      { transform: 'translate(' + (x0 + x1) / 2 + 'px,' + (Math.min(y0, y1) - lift + 80) + 'px) rotate(360deg) scale(1.4)', offset: 0.5 },
+      { transform: 'translate(' + x1 + 'px,' + y1 + 'px) rotate(720deg) scale(1)' }
+    ], { duration: 650, easing: 'cubic-bezier(.3,.1,.5,1)' }) : null;
+    Sound.whoosh();
+    var land = function () {
+      el.remove();
+      var sp = document.createElement('span');
+      sp.className = 'sticker-hit ' + STICKERS[s][1];
+      sp.textContent = STICKERS[s][0];
+      b.appendChild(sp);
+      setTimeout(function () { sp.remove(); }, 1800);
+      b.classList.remove('hit-wobble'); void b.offsetWidth; b.classList.add('hit-wobble');
+      if (STICKERS[s][1] === 'splat') { Sound.splat(); FX.burstAt(b, 'dust', 10); } else { Sound.emote(); FX.burstAt(b, 'spark', 12); }
+      if (to === myId) buzz(STICKERS[s][1] === 'splat' ? [40] : [15, 30, 15]);
+    };
+    if (anim) anim.onfinish = land; else setTimeout(land, 650);
+  }
+  function renderThrows(r) {
+    var th = r.throws || {};
+    Object.keys(th).forEach(function (id) {
+      var x = th[id];
+      if (!x || !STICKERS[x.s] || x.t === seenThrow[id] || now() - x.t > 4000) return;
+      seenThrow[id] = x.t;
+      if (r.status !== 'playing') return;
+      setTimeout(function () { if (room && room.status === 'playing') flyThrow(id, x.to, x.s); }, Math.max(0, Math.min(3000, x.t - now())));
+    });
+  }
+
   function renderEmotes(r) {
+    renderThrows(r);
     var em = r.emotes || {};
     activeIds(r).forEach(function (id) {
       var x = em[id];
@@ -3244,6 +3564,7 @@ var FIREBASE_CONFIG = {
     if (myWin(r)) profile.wins++;
     var mySt = (r.stats && r.stats[myId]) || {};
     // Gold for the shop, and Castle Climb progress.
+    noteRecent(r);
     var gain = L.matchPurse(r.scores && r.scores[myId], myWin(r));
     var climbTop = false, climbNote = '';
     if (typeof r.campaign === 'number' && r.scores) {
@@ -3312,7 +3633,8 @@ var FIREBASE_CONFIG = {
   wireModal($('modal-climb'));
   wireModal($('modal-shop'));
   wireModal($('modal-friends'));
-  $('btn-help').addEventListener('click', function () { helpModal.hidden = false; });
+  if (!store('tb-helped')) $('btn-help').classList.add('fresh');
+  $('btn-help').addEventListener('click', function () { helpModal.hidden = false; this.classList.remove('fresh'); store('tb-helped', '1'); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { helpModal.hidden = true; diagModal.hidden = true; $('modal-armory').hidden = true; $('modal-settings').hidden = true; ['modal-climb', 'modal-shop', 'modal-friends'].forEach(function (m) { $(m).hidden = true; }); }
   });

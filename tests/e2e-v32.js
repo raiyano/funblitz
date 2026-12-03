@@ -27,7 +27,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.goto(BASE);
   await S.waitForTimeout(700);
   assert.equal(await S.locator('#tb-alert').count(), 0, 'no startup alert');
-  assert.match(await S.textContent('#build-tag'), /[34]\.[0-9]\.0/);
+  assert.match(await S.textContent('#build-tag'), /v\d+\.\d+\.\d+/);
   assert.ok((await S.textContent('#quest-text')).length > 3, 'daily quest shown');
   await shot(S, 'v32-01-home-quest');
   await S.fill('#input-name', 'Sir Percy');

@@ -1,6 +1,13 @@
-# Trapdoor Blitz: Castle Edition (v4.1.0)
+# Trapdoor Blitz: Castle Edition (v5.0.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 5.0:
+- **Calmer sound**: five soothing music pieces to pick from in ⚙️ Settings (or shuffle them), separate volume sliders for music and effects, softer effects, and only one sound at a time: a big moment quiets the small ones and the music dips under it.
+- **Stickers**: from the 😀 button, throw a tomato, egg, rose, cheese or star at a rival. It flies across the screen and splats on their shield. Computer knights sometimes throw one back when you trap them.
+- **Easier friends**: "Send my link" shares a friend link (opening it makes you friends on both sides), adding a code now adds you back automatically, online friends are listed first, and knights you just fought appear with a one-tap ＋ Add. If the database rules are wrong, the Friends window says so and offers the full rules to copy.
+- **Link preview**: sharing the game link in WhatsApp or Messenger shows a picture card with the title.
+- **Polish**: play buttons come first on the home screen, a name is picked for you if you leave it empty, messages appear at the top instead of covering buttons, livelier screen and window animations, and lighter effects on older phones.
 
 New in 4.1:
 - **Team Battle** (exactly 4 knights): 2 vs 2, Azure vs Crimson by seat order, shared gold, first team to 40. Your teammate's traps never spring on you, Pickpocket never robs a teammate, and a private 🛡 team chat has quick calls plus "ping a door".
@@ -186,6 +193,7 @@ node --test tests/logic.test.js         # rules: scoring, traps, clash, win, roo
 # Two-player browser run (local mode): needs Playwright + Chrome
 npx http-server -p 8766 -s -c-1 . &
 node tests/e2e.js                       # (uses ?local=1) 2 players, solo vs 3 bots, Best of 3, landscape
+node tests/e2e-v50.js                   # 5.0: music tracks, stickers, friend links, link preview
 node tests/e2e-v41.js                   # 4.1: Castle Climb, shop + skins, friends + invites, Team Battle
 node tests/e2e-v40.js                   # 4.0: heroes, halls, events, replays, 8-seat tournament, watchers
 node tests/e2e-v32.js                   # 3.2: 6-mode vote, Chaos Hall, tips, chronicle, daily quest

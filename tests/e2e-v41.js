@@ -27,7 +27,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.goto(BASE);
   await S.waitForTimeout(600);
   assert.equal(await S.locator('#tb-alert').count(), 0);
-  assert.match(await S.textContent('#build-tag'), /4\.1\.0/);
+  assert.match(await S.textContent('#build-tag'), /v\d+\.\d+\.\d+/);
   await shot(S, 'v41-01-home');
   await S.fill('#input-name', 'Percival');
   await S.click('#btn-climb');
@@ -104,7 +104,9 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await B.click('#btn-friends');
   await B.fill('#input-fc', 'aaaaaa');
   await B.click('#btn-add-friend');
-  await B.waitForFunction(c => document.getElementById('friend-list').textContent.includes('In room ' + c), code, { timeout: 5000 });
+  await B.waitForSelector('#friend-list button[data-joinroom="' + code + '"]', { timeout: 5000 });
+  // friendship works both ways: Arthur now has Bors without doing anything
+  await A.waitForFunction(() => window.__tb.profile.friends.some(f => f.fc === 'BBBBBB'), null, { timeout: 5000 });
   await shot(B, 'v41-07-friends');
   await B.click('#friend-list button[data-joinroom]');
   await B.waitForSelector('#screen-lobby.active');
@@ -120,9 +122,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await C.waitForSelector('#screen-lobby.active');
   await A.click('#modal-friends .modal-x');
   await A.waitForFunction(() => Object.keys(window.__tb.room.players).length === 3);
-  // Arthur befriends Bors from the lobby list
-  await A.click('#player-list [data-addf="BBBBBB"]');
-  assert.ok(await A.evaluate(() => window.__tb.profile.friends.some(f => f.fc === 'BBBBBB')));
+  assert.equal(await A.locator('#player-list [data-addf="BBBBBB"]').count(), 0, 'already friends: no ＋ button');
   await A.click('#btn-add-bot');                     // seat 3: a bot
   await A.waitForFunction(() => Object.keys(window.__tb.room.players).length === 4);
   for (const p of [A, B, C]) await p.click('#btn-ready');

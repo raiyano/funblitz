@@ -9,6 +9,22 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
   <title>Trapdoor Blitz: Castle Edition</title>
+  <meta name="description" content="A quick, free party game for 2 to 8 friends on any phone. Claim the gold, set the trap, outwit thy rivals. No download.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Trapdoor Blitz">
+  <meta property="og:title" content="⚔️ Trapdoor Blitz: Castle Edition">
+  <meta property="og:description" content="Claim the gold. Set the trap. Outwit thy rivals. A free party game for 2 to 8 friends, right in the browser.">
+  <meta property="og:url" content="https://raiyano.github.io/funblitz/">
+  <meta property="og:image" content="https://raiyano.github.io/funblitz/og-image.jpg">
+  <meta property="og:image:secure_url" content="https://raiyano.github.io/funblitz/og-image.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Trapdoor Blitz: a castle board of gold trapdoors">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="⚔️ Trapdoor Blitz: Castle Edition">
+  <meta name="twitter:description" content="Claim the gold. Set the trap. Outwit thy rivals.">
+  <meta name="twitter:image" content="https://raiyano.github.io/funblitz/og-image.jpg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 4 92 18v30c0 24-18 40-42 48C26 88 8 72 8 48V18z' fill='%237a1d1d' stroke='%23e8c25a' stroke-width='6'/%3E%3Cpath d='M30 62h40l-4-26-10 10-6-16-6 16-10-10z' fill='%23e8c25a'/%3E%3C/svg%3E">
@@ -18,7 +34,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '4.1.0';
+    var BUILD = '5.0.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -145,8 +161,11 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4.1.0">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fun-blitz-default-rtdb.firebaseio.com" crossorigin>
+  <!-- Fonts load without blocking the first paint. -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="style.css?v=5.0.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -222,18 +241,6 @@
           <span class="pc-arrow">›</span>
         </button>
 
-        <div class="home-row">
-          <button class="home-tile" id="btn-climb"><span>🏯</span>Castle Climb</button>
-          <button class="home-tile" id="btn-shop"><span>🛒</span>Shop <small id="purse-home">0🪙</small></button>
-          <button class="home-tile" id="btn-friends"><span>👥</span>Friends <small id="friends-online"></small></button>
-        </div>
-
-        <div class="quest-card" id="quest-card">
-          <div class="quest-top"><span class="quest-label">Daily quest</span><span class="quest-streak" id="quest-streak"></span></div>
-          <div class="quest-row"><b id="quest-text">…</b><span id="quest-prog">0/1</span></div>
-          <div class="quest-bar"><div class="quest-fill" id="quest-fill"></div></div>
-        </div>
-
         <div class="parchment card">
           <label class="field">
             <span>Thy name</span>
@@ -257,8 +264,20 @@
           <p class="busy-note" id="busy-note"></p>
         </div>
 
+        <div class="home-row">
+          <button class="home-tile" id="btn-climb"><span>🏯</span>Castle Climb</button>
+          <button class="home-tile" id="btn-shop"><span>🛒</span>Shop <small id="purse-home">0🪙</small></button>
+          <button class="home-tile" id="btn-friends"><span>👥</span>Friends <small id="friends-online"></small></button>
+        </div>
+
+        <div class="quest-card" id="quest-card">
+          <div class="quest-top"><span class="quest-label">Daily quest</span><span class="quest-streak" id="quest-streak"></span></div>
+          <div class="quest-row"><b id="quest-text">…</b><span id="quest-prog">0/1</span></div>
+          <div class="quest-bar"><div class="quest-fill" id="quest-fill"></div></div>
+        </div>
+
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v4.1.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v5.0.0</span></p>
       </div>
     </section>
 
@@ -361,6 +380,13 @@
           <button data-e="2" aria-label="Mercy">😱</button>
           <button data-e="3" aria-label="Feel my wrath">🔥</button>
           <button data-e="4" aria-label="Well fought">🤝</button>
+          <div class="throw-row"><small>Throw at a rival</small>
+            <button data-s="0" aria-label="Throw a tomato">🍅</button>
+            <button data-s="1" aria-label="Throw an egg">🥚</button>
+            <button data-s="2" aria-label="Throw a rose">🌹</button>
+            <button data-s="3" aria-label="Throw a cheese">🧀</button>
+            <button data-s="4" aria-label="Throw a star">⭐</button>
+          </div>
         </div>
       </div>
 
@@ -495,13 +521,24 @@
     <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="friends-title">
       <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
       <h3 id="friends-title">Friends</h3>
-      <p class="modal-sub">Thy friend code: <b class="fc" id="my-fc">------</b> <button class="link-btn" id="btn-copy-fc">copy</button></p>
-      <div class="join-row">
-        <input id="input-fc" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FRIEND CODE" aria-label="Friend code">
-        <button class="btn secondary" id="btn-add-friend">Add</button>
+      <div class="fc-card">
+        <small>Thy friend code</small>
+        <b class="fc" id="my-fc">------</b>
+        <div class="fc-actions">
+          <button class="btn primary sm" id="btn-share-fc">📤 Send my link</button>
+          <button class="btn secondary sm" id="btn-copy-fc">📋 Copy code</button>
+        </div>
+        <p class="fc-help">Send the link to a friend. When they open it, you become friends on both sides.</p>
+      </div>
+      <div class="join-row add-row">
+        <input id="input-fc" type="text" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Their code" aria-label="Friend code">
+        <button class="btn secondary" id="btn-add-friend">＋ Add</button>
       </div>
       <p class="error" id="friends-error"></p>
+      <div class="rules-help" id="friends-rules" hidden></div>
       <ul class="friend-list" id="friend-list"></ul>
+      <h4 class="set-h" id="recent-h" hidden>Knights thou hast fought</h4>
+      <ul class="friend-list recent" id="recent-list"></ul>
     </div>
   </div>
 
@@ -522,7 +559,11 @@
         <button class="set-row" id="set-sound"><span>🔊 Sound effects</span><b>On</b></button>
         <button class="set-row" id="set-music"><span>🎵 Castle music</span><b>On</b></button>
         <button class="set-row" id="set-vibe"><span>📳 Vibration</span><b>On</b></button>
+        <label class="set-slider"><span>🔉 Effects</span><input type="range" id="set-svol" min="0" max="100" step="5"></label>
+        <label class="set-slider"><span>🎶 Music</span><input type="range" id="set-mvol" min="0" max="100" step="5"></label>
       </div>
+      <h4 class="set-h">Choose thy music</h4>
+      <div class="tracks" id="set-tracks"></div>
     </div>
   </div>
 
@@ -556,8 +597,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=4.1.0"></script>
-  <script src="net.js?v=4.1.0"></script>
-  <script src="app.js?v=4.1.0"></script>
+  <script src="game-logic.js?v=5.0.0"></script>
+  <script src="net.js?v=5.0.0"></script>
+  <script src="app.js?v=5.0.0"></script>
 </body>
 </html>
