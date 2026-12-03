@@ -104,7 +104,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.waitForSelector('#screen-lobby.active');
   await S.click('#btn-add-bot'); await S.waitForTimeout(150); await S.click('#btn-add-bot');
   await S.waitForFunction(() => document.querySelectorAll('#player-list li:not(.empty)').length === 4);
-  assert.ok(await S.locator('#btn-add-bot').isHidden());
+  assert.ok(await S.locator('#btn-add-bot').isVisible(), 'rooms seat up to 8 now');
   await shot(S, '08-solo-lobby');
   await S.click('#btn-ready');
   await S.waitForSelector('#screen-vote.active', { timeout: 6000 });

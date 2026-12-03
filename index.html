@@ -18,7 +18,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '3.2.0';
+    var BUILD = '4.0.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -146,7 +146,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3.2.0">
+  <link rel="stylesheet" href="style.css?v=4.0.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -202,7 +202,7 @@
     <!-- ============================== HOME ============================== -->
     <section id="screen-home" class="screen active">
       <div class="home-wrap">
-        <button class="icon-btn sound-btn" id="btn-sound" aria-label="Sound on or off">🔊</button>
+        <button class="icon-btn sound-btn settings-btn" id="btn-settings" aria-label="Settings: sound, music, vibration">⚙️</button>
         <button class="icon-btn help-btn" id="btn-help" aria-label="How to play">?</button>
 
         <div class="logo">
@@ -252,7 +252,7 @@
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v3.2.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v4.0.0</span></p>
       </div>
     </section>
 
@@ -260,6 +260,7 @@
     <section id="screen-lobby" class="screen">
       <div class="lobby-wrap">
         <button class="link-btn back-btn" id="btn-leave-lobby">&larr; Leave</button>
+        <button class="icon-btn settings-btn lobby-settings" aria-label="Settings: sound, music, vibration">⚙️</button>
 
         <div class="parchment card center" id="code-card">
           <p class="eyebrow" id="code-label">Room code</p>
@@ -278,9 +279,16 @@
               <button data-lv="easy">Easy</button><button data-lv="normal" class="on">Normal</button><button data-lv="hard">Hard</button>
             </div>
           </div>
+          <div class="opts">
+            <div class="opt-row"><span>Thy hero</span><div class="chips hero-chips" id="hero-chips"></div></div>
+            <div class="opt-row"><span>Hall</span><div class="chips" id="map-chips"></div></div>
+            <div class="opt-row"><span>Event</span><div class="chips" id="event-chips"></div></div>
+            <p class="opt-desc" id="opt-desc"></p>
+          </div>
           <button class="btn primary" id="btn-ready">I'm Ready</button>
           <p class="lobby-hint" id="lobby-hint">Waiting for a challenger…</p>
           <p class="lobby-crowns" id="lobby-crowns"></p>
+          <p class="lobby-hint" id="lobby-watchers"></p>
         </div>
       </div>
     </section>
@@ -329,6 +337,7 @@
       </div>
 
       <div class="tray">
+        <button class="abil-btn" id="btn-ability" hidden></button>
         <div class="cards" id="cards" aria-label="Power-up cards"></div>
         <button class="emote-toggle" id="emote-toggle" aria-label="Send an emote">😀</button>
         <div class="emotes" id="emotes" hidden>
@@ -341,6 +350,14 @@
       </div>
 
       <div class="banner" id="banner" hidden></div>
+      <div class="replay-bar" id="replay-bar">
+        <span class="rp-tag">🎬 Replay</span>
+        <button id="rp-prev" aria-label="Previous round">⏮</button>
+        <button id="rp-play" aria-label="Play or pause">⏸</button>
+        <button id="rp-next" aria-label="Next round">⏭</button>
+        <span id="rp-round">Round 1</span>
+        <button id="rp-exit" aria-label="Close replay">✕</button>
+      </div>
     </section>
 
     <!-- ============================== RESULT ============================ -->
@@ -351,6 +368,7 @@
           <p class="eyebrow" id="result-eyebrow">Match over</p>
           <h2 class="result-title" id="result-title">VICTORY</h2>
           <p class="series-line" id="series-line"></p>
+          <div class="bracket" id="bracket"></div>
           <ol class="rank-list" id="rank-list"></ol>
           <p class="crowns" id="res-crowns"></p>
           <p class="unlock-note" id="unlock-note" hidden></p>
@@ -363,6 +381,10 @@
             <div class="stat"><span class="stat-val" id="stat-treasure">0</span><span class="stat-label">Crowns &amp; Chests</span></div>
             <div class="stat"><span class="stat-val" id="stat-streak">0</span><span class="stat-label">Best Streak</span></div>
             <div class="stat"><span class="stat-val" id="stat-rounds">0</span><span class="stat-label">Rounds</span></div>
+          </div>
+          <div class="replay-row" id="replay-row" hidden>
+            <button class="btn ghost" id="btn-watch-replay">▶ Watch replay</button>
+            <button class="btn ghost" id="btn-share-replay">🔗 Share replay</button>
           </div>
           <button class="btn primary big" id="btn-rematch">Rematch</button>
           <button class="link-btn" id="btn-leave-result">Leave room</button>
@@ -387,6 +409,11 @@
         <li>Claim safely 3 rounds in a row and every safe claim after that earns <b>+1</b> 🔥.</li>
         <li>Every 3rd round each knight draws a <b>power-up card</b> (hold up to 3, play one per round): <b>Shield</b> blocks traps on thy claim, <b>Scout</b> reveals a rival's trap and the cursed door, <b>Double Trap</b> sets a second trap, <b>Gold Rush</b> doubles a safe claim.</li>
         <li>When everyone is ready, <b>vote for the mode</b>: Classic (25 gold), Quick Skirmish (15), Sudden Death (traps cost 6), Best of 3, <b>Chaos Hall</b> (mystery doors everywhere and a chest every round) or <b>Marathon</b> (first to 40, cards every 2 rounds).</li>
+        <li>Pick thy <b>hero</b> in the room. 🛡️ <b>Knight</b> (Vigil): see a rival's trap. 🗡️ <b>Thief</b> (Pickpocket): a safe claim also steals 3 gold from the richest rival. 🔮 <b>Mage</b> (Frost): freeze a door so nobody can use it this round. Each ability is ready again 4 rounds after use.</li>
+        <li>The host picks the <b>hall</b>: Great Hall, Dungeon (stone pillars), Tower Ring, or Moat &amp; Bridges.</li>
+        <li><b>Weekly events</b> change every Monday: 🐉 Dragon's Lair (claim the dragon's door: −5, trap it: +3), 🌕 Gold Moon (+1 on every door), ❄️ Winterfest (two doors freeze each round). The host can switch it off.</li>
+        <li><b>Tournament</b>: up to 8 knights in one room play a 1v1 bracket. Computer knights fill empty seats; everyone else watches the live bout.</li>
+        <li>Join a room mid-battle to <b>watch</b>. After a match, <b>Watch replay</b> or <b>Share replay</b> sends a link that plays the whole battle back.</li>
         <li>A new <b>daily quest</b> waits on the home screen every day. Finish them on back-to-back days to build a streak.</li>
         <li>A knight within 5 gold of victory glows on the scoreboard. Watch out for them!</li>
         <li>Win matches to rise from Squire to King and unlock banner colors and crests in the Armory. Complete <b>Deeds</b> (like claiming a chest or beating a Hard computer) for extra crests.</li>
@@ -411,6 +438,20 @@
       <div class="swatches" id="crests"></div>
       <p class="eyebrow">Deeds <span id="deeds-count" class="deeds-count">0/16</span></p>
       <ul class="deeds" id="deeds"></ul>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="modal" id="modal-settings" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="settings-title">Settings</h3>
+      <div class="settings">
+        <button class="set-row" id="set-sound"><span>🔊 Sound effects</span><b>On</b></button>
+        <button class="set-row" id="set-music"><span>🎵 Castle music</span><b>On</b></button>
+        <button class="set-row" id="set-vibe"><span>📳 Vibration</span><b>On</b></button>
+      </div>
     </div>
   </div>
 
@@ -444,8 +485,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=3.2.0"></script>
-  <script src="net.js?v=3.2.0"></script>
-  <script src="app.js?v=3.2.0"></script>
+  <script src="game-logic.js?v=4.0.0"></script>
+  <script src="net.js?v=4.0.0"></script>
+  <script src="app.js?v=4.0.0"></script>
 </body>
 </html>

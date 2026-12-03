@@ -1,6 +1,19 @@
-# Trapdoor Blitz: Castle Edition (v3.2.0)
+# Trapdoor Blitz: Castle Edition (v4.0.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 4.0:
+- **Music and sound**: a looping lute tune (faster with war drums in battle), creaking trapdoors, clinking coins, a crowd cheer on wins. ⚙️ Settings toggles sound effects, music and vibration.
+- **Vibration** on taps, traps, falling doors, the dragon, and wins (Android phones; iPhones don't allow web vibration).
+- **Halls (maps)** picked by the host: Great Hall, Dungeon (stone pillars), Tower Ring, Moat & Bridges.
+- **Hero classes** picked by each knight: Knight (Vigil: see a rival's trap), Thief (Pickpocket: a safe claim also steals 3 gold from the richest rival), Mage (Frost: freeze a door for everyone this round). Each is ready again 4 rounds after use.
+- **Weekly events** (rotate every Monday, host can switch off or pick another): Dragon's Lair (claim the dragon's door −5, trap it +3), Gold Moon (+1 on every door), Winterfest (two doors freeze each round).
+- **Tournament** mode: rooms now seat up to 8. With more than 4 knights the battle is always a Tournament: a 1v1 bracket (bouts to 15), computer knights fill the empty slots, bot-vs-bot bouts are settled instantly, and everyone else watches the live bout.
+- **Spectators**: joining a room mid-battle (or a full room) makes you a watcher; "Take a seat" joins the next battle.
+- **Replays**: after a match, Watch replay plays it back round by round; Share replay makes a link (the whole match is packed into the link, nothing is stored on a server).
+- New deeds: Grand Champion, Dragonslayer, Light Fingers.
+
+No database rule changes are needed for 4.0.
 
 New in 3.2:
 - **Two new modes** in the vote: **Chaos Hall** (8 mystery doors per hall and a treasure chest every round) and **Marathon** (first to 40, cards every 2 rounds).
@@ -159,6 +172,7 @@ node --test tests/logic.test.js         # rules: scoring, traps, clash, win, roo
 # Two-player browser run (local mode): needs Playwright + Chrome
 npx http-server -p 8766 -s -c-1 . &
 node tests/e2e.js                       # (uses ?local=1) 2 players, solo vs 3 bots, Best of 3, landscape
+node tests/e2e-v40.js                   # 4.0: heroes, halls, events, replays, 8-seat tournament, watchers
 node tests/e2e-v32.js                   # 3.2: 6-mode vote, Chaos Hall, tips, chronicle, daily quest
 node tests/e2e-v31.js                   # 3.1: skill levels, Gold Rush, deeds, highlights (iPhone SE + Pixel 7)
 ```

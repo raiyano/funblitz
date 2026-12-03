@@ -162,7 +162,7 @@ test('Chaos Hall and Marathon modes', () => {
   for (let k = 0; k < 20; k++) assert.ok(L.pickSpecials(L.freshUsed(25), h.kinds, null, L.MODES.chaos.chest).chest !== null);
   const c = L.nextCards({}, {}, ['a'], 2, () => 0, L.MODES.marathon.cardEvery);
   assert.ok(c.a); assert.equal(L.nextCards({}, {}, ['a'], 2).a, null);
-  assert.equal(L.MODE_IDS.length, 6); L.MODE_IDS.forEach(id => assert.ok(L.MODES[id].target));
+  assert.equal(L.MODE_IDS.length, 7); L.MODE_IDS.forEach(id => assert.ok(L.MODES[id].target));
 });
 
 test('daily quests and streaks', () => {
@@ -179,4 +179,56 @@ test('daily quests and streaks', () => {
   r = L.questProgress(r.q, d2, add2); assert.equal(r.q.streak, 2);
   const d4 = '2026-12-06', add4 = {}; add4[L.questFor(d4).stat] = 999;
   r = L.questProgress(r.q, d4, add4); assert.equal(r.q.streak, 1, 'missed a day resets');
+});
+
+test('maps: walls and water are never doors', () => {
+  L.MAP_IDS.forEach(id => {
+    const h = L.generateHall(2, null, 3, id);
+    const map = L.MAPS[id];
+    assert.equal(h.values.length, map.grid ? map.grid * map.grid : 25);
+    const used = L.hallUsed(h.kinds);
+    map.walls.concat(map.water).forEach(k => { assert.ok(L.isUsed(used, k)); assert.ok(L.isBlock(h.kinds, k)); });
+    assert.equal(h.kinds.split('').filter(k => k === 'c').length, 1);
+    for (let k = 0; k < 30; k++) {
+      const m = L.botMove({ values: h.values, kinds: h.kinds, used, crown: null, chest: null }, '', null, { level: 'hard' });
+      assert.ok(!L.isUsed(used, m.claim));
+    }
+  });
+  assert.ok(L.generateHall(2, null, 2, 'hall', 1).values.every(v => v >= 2 && v <= 6), 'gold moon +1');
+});
+
+test('dragon bites claims and pays its slayers; ice blocks doors', () => {
+  let r = r2({ a: { claim: 4, trap: 9 }, b: { claim: 2, trap: 6 } }, { dragon: 9 });
+  assert.equal(r.perPlayer.a.delta, 5 + 3); assert.equal(r.perPlayer.a.slay, 3);
+  r = r2({ a: { claim: 9 }, b: { claim: 2 } }, { dragon: 9 });
+  assert.equal(r.perPlayer.a.outcome, 'dragon'); assert.equal(r.perPlayer.a.delta, -5);
+  r = r2({ a: { claim: 4, trap: 3 }, b: { claim: 3 } }, { ice: [4] });
+  assert.equal(r.perPlayer.a.claim, null); assert.equal(r.perPlayer.b.outcome, 'trapped');
+  const ev = L.pickEventDoors('frost', L.freshUsed(25), normal, { crown: 0, chest: 1 });
+  assert.equal(ev.ice.length, 2); assert.ok(!ev.ice.includes(0) && !ev.ice.includes(1));
+  assert.ok(L.EVENTS[L.eventFor(new Date(2026, 11, 3))]);
+});
+
+test('heroes: thief steals, mage freezes, cooldowns hold', () => {
+  const heroes = { a: 'thief', b: 'mage' };
+  let r = r2({ a: { claim: 4, ab: 'steal' }, b: { claim: 2 } }, { n: 1 }, { heroes, scores: { a: 0, b: 10 } });
+  assert.equal(r.perPlayer.a.stole, 3); assert.equal(r.perPlayer.a.delta, 8); assert.equal(r.perPlayer.b.delta, 0);
+  r = r2({ a: { claim: 4, ab: 'steal' }, b: { claim: 2 } }, { n: 3 }, { heroes, scores: { a: 0, b: 10 }, abil: { a: 1 } });
+  assert.equal(r.perPlayer.a.stole, 0, 'cooldown');
+  r = r2({ a: { claim: 4, ab: 'steal' }, b: { claim: 2 } }, { n: 1 }, { heroes: { a: 'knight' }, scores: { b: 10 } });
+  assert.equal(r.perPlayer.a.stole, 0, 'only thieves steal');
+  r = r2({ a: { claim: 4 }, b: { claim: 2 } }, { n: 2, frozen: { i: 4, by: 'b' } }, { heroes });
+  assert.equal(r.perPlayer.a.claim, null); assert.equal(r.perPlayer.b.ab, 'freeze'); assert.equal(r.frozen, 4);
+  r = r2({ a: { claim: 4 }, b: { claim: 2 } }, { n: 2, frozen: { i: 4, by: 'a' } }, { heroes });
+  assert.equal(r.perPlayer.a.claim, 4, 'a thief cannot freeze');
+});
+
+test('tournament bracket', () => {
+  const s = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  assert.deepEqual(L.nextBout(s, []).a + L.nextBout(s, []).b, 'ab');
+  assert.deepEqual([L.nextBout(s, ['a']).a, L.nextBout(s, ['a']).b], ['c', 'd']);
+  assert.deepEqual([L.nextBout(s, ['a', 'c', 'e', 'g']).a, L.nextBout(s, ['a', 'c', 'e', 'g']).b], ['a', 'c']);
+  assert.equal(L.nextBout(s, ['a', 'c', 'e', 'g', 'a', 'e', 'e']), null);
+  assert.equal(L.champion(s, ['a', 'c', 'e', 'g', 'a', 'e', 'e']), 'e');
+  assert.equal(L.bracket(['a', 'b', 'c', 'd'], []).length, 2);
 });

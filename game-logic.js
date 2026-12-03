@@ -8,8 +8,45 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '3.2.0';
-  var MAX_PLAYERS = 4;
+  var VERSION = '4.0.0';
+  var MAX_PLAYERS = 4;       // knights in one match
+  var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
+  var DRAGON_BITE = 5;       // claiming the dragon's door
+  var DRAGON_SLAY = 3;       // trapping the dragon's door
+  var STEAL = 3;             // thief's pickpocket
+  var ABILITY_EVERY = 4;     // a hero ability is ready again 4 rounds after use
+
+  // Hall shapes. grid: fixed size (null = 5x5 for 2 knights, 6x6 for 3-4).
+  // walls: stone pillars, water: moat. Both are never doors. bridges: doors drawn as planks.
+  var MAPS = {
+    hall:    { id: 'hall', name: 'Great Hall', icon: '🏰', desc: 'The classic square hall', grid: null, walls: [], water: [], bridges: [] },
+    dungeon: { id: 'dungeon', name: 'Dungeon', icon: '⛓️', desc: '6×6 with four stone pillars', grid: 6, walls: [7, 10, 25, 28], water: [], bridges: [] },
+    tower:   { id: 'tower', name: 'Tower Ring', icon: '🗼', desc: 'A ring of doors round the stair', grid: 6, walls: [0, 5, 30, 35, 14, 15, 20, 21], water: [], bridges: [] },
+    moat:    { id: 'moat', name: 'Moat & Bridges', icon: '🌉', desc: 'Two banks joined by bridges', grid: 6, walls: [], water: [2, 3, 14, 15, 20, 21, 32, 33], bridges: [8, 9, 26, 27] }
+  };
+  var MAP_IDS = ['hall', 'dungeon', 'tower', 'moat'];
+
+  var HEROES = {
+    knight: { id: 'knight', name: 'Knight', icon: '🛡️', ab: 'vigil', abName: 'Vigil', desc: 'See one rival’s trap' },
+    thief:  { id: 'thief', name: 'Thief', icon: '🗡️', ab: 'steal', abName: 'Pickpocket', desc: 'Safe claim? Steal 3 gold from the richest rival' },
+    mage:   { id: 'mage', name: 'Mage', icon: '🔮', ab: 'freeze', abName: 'Frost', desc: 'Freeze a door: nobody can use it this round' }
+  };
+  var HERO_IDS = ['knight', 'thief', 'mage'];
+  function abilityReady(last, n) { return typeof last !== 'number' || n - last >= ABILITY_EVERY; }
+
+  // Weekly events: one per week for everyone, picked from the date.
+  var EVENTS = {
+    dragon:   { id: 'dragon', name: 'Dragon’s Lair', icon: '🐉', desc: 'A dragon sleeps on one door. Claim it: lose 5. Trap it: slay it for +3' },
+    goldmoon: { id: 'goldmoon', name: 'Gold Moon', icon: '🌕', desc: 'Every door is worth 1 more gold' },
+    frost:    { id: 'frost', name: 'Winterfest', icon: '❄️', desc: 'Two doors freeze solid each round' }
+  };
+  var EVENT_IDS = ['dragon', 'goldmoon', 'frost'];
+  function eventFor(d) {
+    d = d || new Date();
+    var t = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    var week = Math.floor((t / 86400000 + 3) / 7);   // weeks start on Monday
+    return EVENT_IDS[((week % EVENT_IDS.length) + EVENT_IDS.length) % EVENT_IDS.length];
+  }
   var ROUND_MS = 9000;
   var REVEAL_MS = 3800;
   var MIN_VALUE = 1;
@@ -30,9 +67,10 @@
     sudden:  { id: 'sudden', name: 'Sudden Death', desc: 'Traps cost 6! First to 25', target: 25, penalty: 6 },
     bo3:     { id: 'bo3', name: 'Best of 3', desc: 'Win 2 games to 15 gold', target: 15, penalty: 3, bestOf: 3 },
     chaos:   { id: 'chaos', name: 'Chaos Hall', desc: 'Mystery doors galore, a chest every round', target: 25, penalty: 3, mysteries: 8, chest: 1 },
-    marathon:{ id: 'marathon', name: 'Marathon', desc: 'First to 40, cards every 2 rounds', target: 40, penalty: 3, cardEvery: 2 }
+    marathon:{ id: 'marathon', name: 'Marathon', desc: 'First to 40, cards every 2 rounds', target: 40, penalty: 3, cardEvery: 2 },
+    tourney: { id: 'tourney', name: 'Tournament', desc: '1v1 bracket, bouts to 15. Computer knights fill empty seats', target: 15, penalty: 3, tourney: true }
   };
-  var MODE_IDS = ['classic', 'quick', 'sudden', 'bo3', 'chaos', 'marathon'];
+  var MODE_IDS = ['classic', 'quick', 'sudden', 'bo3', 'chaos', 'marathon', 'tourney'];
  
   var CARDS = {
     shield: { id: 'shield', name: 'Shield', desc: 'Traps can’t hurt thy claim this round' },
@@ -68,13 +106,16 @@
    * A hall: values (1..5) and kinds, one char per door:
    * 'n' normal, 'm' mystery (shows "?"), 'c' cursed (looks normal, pays negative).
    */
-  function generateHall(players, rng, mysteryCount) {
-    var size = sizeFor(players);
-    var values = generateBoard(rng, size);
+  function generateHall(players, rng, mysteryCount, mapId, bonus) {
+    var map = MAPS[mapId] || MAPS.hall;
+    var size = map.grid ? map.grid * map.grid : sizeFor(players);
+    var values = generateBoard(rng, size).map(function (v) { return v + (bonus || 0); });
     var kinds = [];
     for (var i = 0; i < size; i++) kinds.push('n');
+    map.walls.forEach(function (k) { kinds[k] = 'w'; values[k] = 0; });
+    map.water.forEach(function (k) { kinds[k] = 'x'; values[k] = 0; });
     var spots = [];
-    for (i = 0; i < size; i++) spots.push(i);
+    for (i = 0; i < size; i++) if (kinds[i] === 'n') spots.push(i);
     function take() { return spots.splice(Math.floor(rngOr(rng)() * spots.length), 1)[0]; }
     var mysteries = mysteryCount || (players > 2 ? 3 : 2);
     for (i = 0; i < mysteries; i++) kinds[take()] = 'm';
@@ -84,6 +125,52 @@
  
   /** "used" is a string with '0' (standing) and '1' (fallen) per door. */
   function freshUsed(size) { return new Array((size || 25) + 1).join('0'); }
+  /** A new hall's "used": walls and water count as gone from the start. */
+  function hallUsed(kinds) { return String(kinds).replace(/[^wx]/g, '0').replace(/[wx]/g, '1'); }
+  function isBlock(kinds, i) { var k = (kinds || '').charAt(i); return k === 'w' || k === 'x'; }
+
+  /** Event doors for a round: the dragon's door, or two frozen doors. */
+  function pickEventDoors(ev, used, kinds, sp, rng) {
+    var free = activeTiles(used).filter(function (i) { return (kinds || '').charAt(i) === 'n' && i !== sp.crown && i !== sp.chest; });
+    function take() { return free.length ? free.splice(Math.floor(rngOr(rng)() * free.length), 1)[0] : null; }
+    if (ev === 'dragon') return { dragon: take(), ice: null };
+    if (ev === 'frost') { var a = take(), b = take(); return { dragon: null, ice: [a, b].filter(function (x) { return x !== null; }) }; }
+    return { dragon: null, ice: null };
+  }
+  /** Doors nobody can use this round (event ice and a mage's frost). */
+  function blockedDoors(rd) {
+    var out = (rd.ice || []).slice();
+    if (rd.frozen && typeof rd.frozen.i === 'number') out.push(rd.frozen.i);
+    return out;
+  }
+
+  // ---------------------------------------------------------- tournament
+  /** Bracket from seed order and the winners so far (in match order). */
+  function bracket(slots, winners) {
+    var rounds = [], prev = slots.slice(), idx = 0;
+    while (prev.length > 1) {
+      var round = [];
+      for (var k = 0; k + 1 < prev.length; k += 2) {
+        round.push({ a: prev[k] || null, b: prev[k + 1] || null, w: winners[idx] || null, idx: idx });
+        idx++;
+      }
+      rounds.push(round);
+      prev = round.map(function (m) { return m.w; });
+    }
+    return rounds;
+  }
+  function nextBout(slots, winners) {
+    var rs = bracket(slots, winners);
+    for (var r = 0; r < rs.length; r++) for (var k = 0; k < rs[r].length; k++) {
+      var m = rs[r][k];
+      if (m.a && m.b && !m.w) return { a: m.a, b: m.b, idx: m.idx, round: r, rounds: rs.length };
+    }
+    return null;
+  }
+  function champion(slots, winners) {
+    var rs = bracket(slots, winners);
+    return rs.length ? rs[rs.length - 1][0].w : null;
+  }
   function isUsed(used, i) { return !!used && used.charAt(i) === '1'; }
   function activeTiles(used) {
     var out = [];
@@ -117,7 +204,8 @@
   function cardString(list) { return list.length ? list.join(',') : null; }
  
   /** Drop invalid or fallen doors, traps on the player's own claim, and cards they don't hold. */
-  function sanitizeMove(move, used, size, owned) {
+  function sanitizeMove(move, used, size, owned, blocked) {
+    if (blocked && blocked.length) used = markUsed(used || freshUsed(size), blocked);
     size = size || (used ? used.length : 25);
     function ok(i) { return isTile(i, size) && !isUsed(used, i); }
     var card = move && move.card && owned && owned.indexOf(move.card) !== -1 ? move.card : null;
@@ -169,14 +257,28 @@
     var penalty = opts.penalty || 3;
     var streaks = opts.streaks || {};
     var cards = opts.cards || {};
+    var heroes = opts.heroes || {};
+    var abil = opts.abil || {};
+    var n = rd.n || 1;
+    function canUse(id, ab) { var h = HEROES[heroes[id]]; return !!h && h.ab === ab && abilityReady(abil[id], n); }
+    // A mage's frost only counts if that mage's ability was ready.
+    var frost = rd.frozen && typeof rd.frozen.i === 'number' && canUse(rd.frozen.by, 'freeze') ? rd.frozen : null;
+    var blocked = (rd.ice || []).slice();
+    if (frost) blocked.push(frost.i);
     var res = {};
     var m = {};
     ids.forEach(function (id) {
-      m[id] = sanitizeMove(moves && moves[id], used, size, cardList(cards[id]));
-      res[id] = { claim: m[id].claim, trap: m[id].trap, trap2: m[id].trap2, card: m[id].card,
+      m[id] = sanitizeMove(moves && moves[id], used, size, cardList(cards[id]), blocked);
+      var ab = moves && moves[id] && moves[id].ab;
+      if (ab === 'freeze') ab = null;                       // frost is read from rd.frozen
+      m[id].ab = ab && canUse(id, ab) ? ab : null;
+      if (frost && frost.by === id) m[id].ab = 'freeze';
+      res[id] = { claim: m[id].claim, trap: m[id].trap, trap2: m[id].trap2, card: m[id].card, ab: m[id].ab,
                   delta: 0, outcome: 'none', caught: 0, trappedBy: [], shielded: false,
-                  crown: false, chest: false, cursed: false, rush: false, roll: null, bonus: 0, streak: 0 };
+                  crown: false, chest: false, cursed: false, rush: false, roll: null, bonus: 0, streak: 0,
+                  slay: 0, stole: 0, stoleFrom: null, robbed: 0 };
     });
+    if (frost && !res[frost.by] && ids.indexOf(frost.by) === -1) frost = null;
  
     var fallen = [], claimCount = {};
     function fall(i) { if (i !== null && fallen.indexOf(i) === -1) fallen.push(i); }
@@ -201,6 +303,12 @@
         trappers.forEach(function (o) { res[o].caught++; });
         return;
       }
+      if (c === rd.dragon) {
+        r.outcome = 'dragon';
+        r.delta = -DRAGON_BITE;
+        r.streak = 0;
+        return;
+      }
       var roll = null;
       if ((rd.kinds || '').charAt(c) === 'm' && c !== rd.chest) roll = randInt(opts.rng, MYSTERY_MIN, MYSTERY_MAX);
       var base = doorValue(rd, c, roll);
@@ -221,7 +329,26 @@
       r.outcome = 'claim';
       r.streak = s;
     });
-    return { perPlayer: res, fallen: fallen, clashes: clashes };
+
+    // Slaying the dragon: every knight who trapped its door earns gold.
+    if (typeof rd.dragon === 'number') ids.forEach(function (id) {
+      if (m[id].trap === rd.dragon || m[id].trap2 === rd.dragon) { res[id].slay = DRAGON_SLAY; res[id].delta += DRAGON_SLAY; }
+    });
+
+    // Pickpocket: a thief with a safe, paying claim takes gold from the richest rival.
+    var before = opts.scores || {};
+    ids.forEach(function (id) {
+      var r = res[id];
+      if (r.ab !== 'steal' || r.outcome !== 'claim' || r.delta <= 0) return;
+      var rich = null;
+      ids.forEach(function (o) { if (o !== id && (rich === null || (before[o] || 0) > (before[rich] || 0))) rich = o; });
+      if (rich === null) return;
+      var amt = Math.min(STEAL, Math.max(0, (before[rich] || 0) + res[rich].delta));
+      if (!amt) return;
+      r.stole = amt; r.stoleFrom = rich; r.delta += amt;
+      res[rich].robbed += amt; res[rich].delta -= amt;
+    });
+    return { perPlayer: res, fallen: fallen, clashes: clashes, frozen: frost ? frost.i : null };
   }
  
   /** Remove the cards players used; every CARD_EVERY rounds deal a new one. Returns { id: 'a,b' }. */
@@ -273,10 +400,20 @@
     rng = rngOr(rng);
     opts = opts || {};
     var level = BOT_LEVELS[opts.level] ? opts.level : 'normal';
-    var used = rd.used || freshUsed(rd.values.length);
+    var used = markUsed(rd.used || freshUsed(rd.values.length), blockedDoors(rd));
     var open = activeTiles(used);
+    if (typeof rd.dragon === 'number' && open.length > 2) open = open.filter(function (i) { return i !== rd.dragon || level === 'easy'; });
     if (!open.length) return {};
     var owned = cardList(cards);
+    var mv0 = botPlan();
+    // Brave knights go after the dragon.
+    if (typeof rd.dragon === 'number' && level !== 'easy' && mv0.claim !== rd.dragon && rng() < (level === 'hard' ? 0.6 : 0.35) &&
+        !isUsed(used, rd.dragon)) { if (mv0.trap2 === rd.dragon) mv0.trap2 = null; mv0.trap = rd.dragon; }
+    if (opts.hero === 'thief' && opts.abilityReady) mv0.ab = 'steal';
+    if (opts.hero === 'knight' && opts.abilityReady && rng() < 0.5) mv0.ab = 'vigil';
+    return mv0;
+
+    function botPlan() {
     function worth(i) {
       if (i === rd.chest) return CHEST_VALUE;
       if ((rd.kinds || '').charAt(i) === 'm') return 3;
@@ -347,6 +484,7 @@
       }
     }
     return mv;
+    }
   }
 
   /** Rank of a door among the standing ones by what it shows (0 = richest). */
@@ -399,7 +537,10 @@
     { id: 'veteran', icon: '📜', name: 'Veteran', desc: 'Play 25 matches' },
     { id: 'chaos', icon: '🌀', name: 'Master of Chaos', desc: 'Win a Chaos Hall match' },
     { id: 'marathon', icon: '🏃', name: 'Marathoner', desc: 'Win a Marathon' },
-    { id: 'devoted', icon: '📅', name: 'Devoted', desc: 'Finish daily quests 3 days in a row' }
+    { id: 'devoted', icon: '📅', name: 'Devoted', desc: 'Finish daily quests 3 days in a row' },
+    { id: 'grand', icon: '🏆', name: 'Grand Champion', desc: 'Win a Tournament' },
+    { id: 'slayer2', icon: '🗡️', name: 'Dragonslayer', desc: 'Slay the dragon' },
+    { id: 'thief', icon: '💰', name: 'Light Fingers', desc: 'Steal gold as a Thief' }
   ];
 
   // Daily quests: one a day, the same for everyone, picked from the date.
@@ -460,6 +601,8 @@
     if (p.shielded) out.push('block');
     if (p.caught >= 2) out.push('multi');
     if (p.delta >= 12) out.push('haul');
+    if (p.slay) out.push('slayer2');
+    if (p.stole) out.push('thief');
     return out;
   }
 
@@ -478,6 +621,7 @@
     if (ctx.series) out.push('series');
     if (ctx.mode === 'chaos') out.push('chaos');
     if (ctx.mode === 'marathon') out.push('marathon');
+    if (ctx.tourney) out.push('grand');
     return out;
   }
   function titleFor(wins) {
@@ -502,6 +646,10 @@
     CARD_EVERY: CARD_EVERY, MAX_CARDS: MAX_CARDS, MYSTERY_MIN: MYSTERY_MIN, MYSTERY_MAX: MYSTERY_MAX,
     MODES: MODES, MODE_IDS: MODE_IDS, CARDS: CARDS, CARD_IDS: CARD_IDS,
     TITLES: TITLES, COLORS: COLORS, CRESTS: CRESTS, titleFor: titleFor,
+    ROOM_MAX: ROOM_MAX, DRAGON_BITE: DRAGON_BITE, DRAGON_SLAY: DRAGON_SLAY, STEAL: STEAL, ABILITY_EVERY: ABILITY_EVERY,
+    MAPS: MAPS, MAP_IDS: MAP_IDS, HEROES: HEROES, HERO_IDS: HERO_IDS, abilityReady: abilityReady,
+    EVENTS: EVENTS, EVENT_IDS: EVENT_IDS, eventFor: eventFor, pickEventDoors: pickEventDoors, blockedDoors: blockedDoors,
+    hallUsed: hallUsed, isBlock: isBlock, bracket: bracket, nextBout: nextBout, champion: champion,
     DEEDS: DEEDS, QUESTS: QUESTS, dayKey: dayKey, questFor: questFor, dayGap: dayGap, questProgress: questProgress, roundDeeds: roundDeeds, matchDeeds: matchDeeds,
     BOT_LEVELS: BOT_LEVELS, BOT_LEVEL_IDS: BOT_LEVEL_IDS, RUSH_MULT: RUSH_MULT, worthRank: worthRank,
     sizeFor: sizeFor, gridOf: gridOf,
