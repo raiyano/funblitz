@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '3.0.0';
+  var VERSION = '3.1.0';
   var MAX_PLAYERS = 4;
   var ROUND_MS = 9000;
   var REVEAL_MS = 3800;
@@ -35,9 +35,19 @@
   var CARDS = {
     shield: { id: 'shield', name: 'Shield', desc: 'Traps can’t hurt thy claim this round' },
     scout:  { id: 'scout', name: 'Scout', desc: 'Reveal a rival’s trap and any cursed doors' },
-    double: { id: 'double', name: 'Double Trap', desc: 'Set a second trap this round' }
+    double: { id: 'double', name: 'Double Trap', desc: 'Set a second trap this round' },
+    rush:   { id: 'rush', name: 'Gold Rush', desc: 'A safe claim pays double this round' }
   };
-  var CARD_IDS = ['shield', 'scout', 'double'];
+  var CARD_IDS = ['shield', 'scout', 'double', 'rush'];
+  var RUSH_MULT = 2;
+
+  // How sharp the computer knights are.
+  var BOT_LEVELS = {
+    easy:   { id: 'easy', name: 'Easy' },
+    normal: { id: 'normal', name: 'Normal' },
+    hard:   { id: 'hard', name: 'Hard' }
+  };
+  var BOT_LEVEL_IDS = ['easy', 'normal', 'hard'];
  
   function rngOr(rng) { return rng || Math.random; }
   function randInt(rng, lo, hi) { return lo + Math.floor(rngOr(rng)() * (hi - lo + 1)); }
@@ -163,7 +173,7 @@
       m[id] = sanitizeMove(moves && moves[id], used, size, cardList(cards[id]));
       res[id] = { claim: m[id].claim, trap: m[id].trap, trap2: m[id].trap2, card: m[id].card,
                   delta: 0, outcome: 'none', caught: 0, trappedBy: [], shielded: false,
-                  crown: false, chest: false, cursed: false, roll: null, bonus: 0, streak: 0 };
+                  crown: false, chest: false, cursed: false, rush: false, roll: null, bonus: 0, streak: 0 };
     });
  
     var fallen = [], claimCount = {};
@@ -196,6 +206,7 @@
       r.crown = c === rd.crown;
       r.chest = c === rd.chest;
       r.cursed = (rd.kinds || '').charAt(c) === 'c' && c !== rd.chest;
+      if (m[id].card === 'rush' && !r.cursed && base > 0) { base *= RUSH_MULT; r.rush = true; }
       if (r.cursed || base <= 0) {
         r.outcome = r.cursed ? 'cursed' : 'claim';
         r.delta = base;
@@ -250,40 +261,100 @@
     return { mode: tied[Math.floor(rngOr(rng)() * tied.length)], tied: tied, count: count };
   }
  
-  /** Computer knight: likes big doors, traps where rivals are likely to go. */
-  function botMove(rd, cards, rng) {
+  /**
+   * Computer knight.
+   * opts.level: 'easy' (careless), 'normal' (likes big doors), 'hard' (reads rivals).
+   * opts.memory (hard only): { claimTop, trapTop } = how often rivals have
+   * claimed / trapped one of the richest doors (0..1), learned during the match.
+   */
+  function botMove(rd, cards, rng, opts) {
     rng = rngOr(rng);
+    opts = opts || {};
+    var level = BOT_LEVELS[opts.level] ? opts.level : 'normal';
     var used = rd.used || freshUsed(rd.values.length);
     var open = activeTiles(used);
     if (!open.length) return {};
+    var owned = cardList(cards);
     function worth(i) {
       if (i === rd.chest) return CHEST_VALUE;
       if ((rd.kinds || '').charAt(i) === 'm') return 3;
       return rd.values[i] * (i === rd.crown ? CROWN_MULT : 1);
     }
-    function weighted(list, pow) {
-      var tot = 0, w = list.map(function (i) { var x = Math.pow(worth(i) + 0.5, pow); tot += x; return x; });
+    function weighted(list, pow, score) {
+      var tot = 0, w = list.map(function (i) { var x = Math.pow(Math.max(0.05, (score ? score(i) : worth(i)) + 0.5), pow); tot += x; return x; });
       var r = rng() * tot;
       for (var k = 0; k < list.length; k++) { r -= w[k]; if (r <= 0) return list[k]; }
       return list[list.length - 1];
     }
+    function pick(list) { return list[Math.floor(rng() * list.length)]; }
+    var byWorth = open.slice().sort(function (a, b) { return worth(b) - worth(a); });
+    var mv;
+
+    if (level === 'easy') {
+      // Wanders about: mostly random doors, sometimes forgets to trap.
+      mv = { claim: weighted(open, 0.5) };
+      var restE = open.filter(function (i) { return i !== mv.claim; });
+      if (restE.length && rng() < 0.65) mv.trap = pick(restE);
+      if (owned.indexOf('rush') !== -1 && rng() < 0.2) mv.card = 'rush';
+      return mv;
+    }
+
+    if (level === 'hard') {
+      var mem = opts.memory || {};
+      var trapTop = typeof mem.trapTop === 'number' ? mem.trapTop : 0.5;
+      var claimTop = typeof mem.claimTop === 'number' ? mem.claimTop : 0.6;
+      var top = byWorth.slice(0, 4);
+      // Danger: rivals who keep trapping the richest doors make them risky.
+      var danger = function (i) { return top.indexOf(i) !== -1 ? 0.25 + 0.6 * trapTop : 0.08; };
+      var hasShield = owned.indexOf('shield') !== -1;
+      var claimH = weighted(open, 2.2, function (i) { return worth(i) * (1 - danger(i)); });
+      mv = { claim: claimH };
+      var restH = open.filter(function (i) { return i !== claimH; });
+      if (restH.length) {
+        // Trap where rivals are likely to claim: the richest doors if they are greedy, the middle if not.
+        var pool = claimTop >= 0.45 ? restH.filter(function (i) { return top.indexOf(i) !== -1; })
+                                    : byWorth.filter(function (i) { return i !== claimH; }).slice(3, 9);
+        if (!pool.length) pool = restH;
+        mv.trap = weighted(pool, 1.5);
+        var others = byWorth.filter(function (i) { return i !== claimH && i !== mv.trap; }).slice(0, 6);
+        if (owned.indexOf('double') !== -1 && others.length && rng() < 0.7) {
+          mv.card = 'double'; mv.trap2 = weighted(others, 1.5);
+        } else if (hasShield && top.indexOf(claimH) !== -1) {
+          mv.card = 'shield';
+        } else if (owned.indexOf('rush') !== -1 && worth(claimH) >= 4) {
+          mv.card = 'rush';
+        }
+      }
+      return mv;
+    }
+
+    // normal
     var claim = weighted(open, 1.6);
     var rest = open.filter(function (i) { return i !== claim; });
-    var mv = { claim: claim };
+    mv = { claim: claim };
     if (rest.length) {
-      var byWorth = rest.slice().sort(function (a, b) { return worth(b) - worth(a); }).slice(0, 5);
-      mv.trap = byWorth[Math.floor(rng() * byWorth.length)];
-      var owned = cardList(cards);
+      var best = rest.slice().sort(function (a, b) { return worth(b) - worth(a); }).slice(0, 5);
+      mv.trap = pick(best);
       if (owned.indexOf('double') !== -1 && rng() < 0.5) {
-        var more = byWorth.filter(function (i) { return i !== mv.trap; });
-        if (more.length) { mv.card = 'double'; mv.trap2 = more[Math.floor(rng() * more.length)]; }
+        var more = best.filter(function (i) { return i !== mv.trap; });
+        if (more.length) { mv.card = 'double'; mv.trap2 = pick(more); }
       } else if (owned.indexOf('shield') !== -1 && rng() < 0.35) {
         mv.card = 'shield';
+      } else if (owned.indexOf('rush') !== -1 && worth(claim) >= 4 && rng() < 0.6) {
+        mv.card = 'rush';
       }
     }
     return mv;
   }
- 
+
+  /** Rank of a door among the standing ones by what it shows (0 = richest). */
+  function worthRank(rd, i) {
+    var used = rd.used || freshUsed(rd.values.length);
+    function w(k) { var v = shownValue(rd, k); return v === null ? 3 : v; }
+    var mine = w(i);
+    return activeTiles(used).filter(function (k) { return w(k) > mine; }).length;
+  }
+
   // ---------------------------------------------------------- progression
   var TITLES = [[0, 'Squire'], [2, 'Knight'], [5, 'Baron'], [10, 'Earl'], [18, 'Duke'], [30, 'King']];
   var COLORS = [
@@ -300,8 +371,62 @@
     { id: 'chevron', name: 'Chevron', wins: 2 },
     { id: 'star', name: 'Star', wins: 4 },
     { id: 'tower', name: 'Tower', wins: 7 },
-    { id: 'crown', name: 'Crown', wins: 12 }
+    { id: 'crown', name: 'Crown', wins: 12 },
+    { id: 'key', name: 'Key', wins: 0, deeds: 4 },
+    { id: 'flame', name: 'Flame', wins: 0, deeds: 8 },
+    { id: 'sun', name: 'Sun', wins: 0, deeds: 12 }
   ];
+
+  // Deeds: little achievements saved in the browser. Some unlock crests.
+  var DEEDS = [
+    { id: 'win', icon: '⚔️', name: 'First Blood', desc: 'Win a match' },
+    { id: 'chest', icon: '💰', name: 'Treasure Hunter', desc: 'Claim a treasure chest' },
+    { id: 'crown', icon: '👑', name: 'Crowned', desc: 'Claim the crown door safely' },
+    { id: 'streak', icon: '🔥', name: 'On Fire', desc: '5 safe claims in a row' },
+    { id: 'lucky', icon: '🍀', name: 'Fortune’s Favor', desc: 'Roll +7 or more on a mystery door' },
+    { id: 'block', icon: '🛡️', name: 'Unbreakable', desc: 'Block a trap with a Shield' },
+    { id: 'multi', icon: '☠️', name: 'Mass Trap', desc: 'Catch 2 knights in one round' },
+    { id: 'haul', icon: '✨', name: 'Big Haul', desc: 'Win 12+ gold in one round' },
+    { id: 'flawless', icon: '🕊️', name: 'Untouchable', desc: 'Win without hitting a trap or curse' },
+    { id: 'comeback', icon: '🔄', name: 'Comeback', desc: 'Win after trailing by 10 or more' },
+    { id: 'slayer', icon: '🐉', name: 'Giant Slayer', desc: 'Beat a Hard computer knight' },
+    { id: 'melee', icon: '🏰', name: 'Lord of the Hall', desc: 'Win a 4-knight match' },
+    { id: 'swift', icon: '⚡', name: 'Lightning', desc: 'Win Quick Skirmish in 7 rounds or fewer' },
+    { id: 'series', icon: '🏆', name: 'Champion', desc: 'Win a Best of 3' },
+    { id: 'friends', icon: '🤝', name: 'Fellowship', desc: 'Finish a match against a friend online' },
+    { id: 'veteran', icon: '📜', name: 'Veteran', desc: 'Play 25 matches' }
+  ];
+
+  /** Deeds earned this round, from my result row. */
+  function roundDeeds(p, ctx) {
+    var out = [];
+    if (!p) return out;
+    ctx = ctx || {};
+    if (p.outcome === 'claim' && p.chest && p.delta > 0) out.push('chest');
+    if (p.outcome === 'claim' && p.crown && p.delta > 0) out.push('crown');
+    if (p.outcome === 'claim' && p.streak >= 5) out.push('streak');
+    if (p.roll != null && p.roll >= 7 && p.outcome === 'claim') out.push('lucky');
+    if (p.shielded) out.push('block');
+    if (p.caught >= 2) out.push('multi');
+    if (p.delta >= 12) out.push('haul');
+    return out;
+  }
+
+  /** Deeds earned at the end of a match. ctx: { won, mode, rounds, players, hardBot, humans, hit, cursed, worstGap, series, games } */
+  function matchDeeds(ctx) {
+    var out = [];
+    if (ctx.games >= 25) out.push('veteran');
+    if (ctx.humans >= 2 && !ctx.solo) out.push('friends');
+    if (!ctx.won) return out;
+    out.push('win');
+    if (!ctx.hit && !ctx.cursed) out.push('flawless');
+    if (ctx.worstGap <= -10) out.push('comeback');
+    if (ctx.hardBot) out.push('slayer');
+    if (ctx.players >= 4) out.push('melee');
+    if (ctx.mode === 'quick' && ctx.rounds <= 7) out.push('swift');
+    if (ctx.series) out.push('series');
+    return out;
+  }
   function titleFor(wins) {
     var t = TITLES[0][1];
     TITLES.forEach(function (x) { if (wins >= x[0]) t = x[1]; });
@@ -324,6 +449,8 @@
     CARD_EVERY: CARD_EVERY, MAX_CARDS: MAX_CARDS, MYSTERY_MIN: MYSTERY_MIN, MYSTERY_MAX: MYSTERY_MAX,
     MODES: MODES, MODE_IDS: MODE_IDS, CARDS: CARDS, CARD_IDS: CARD_IDS,
     TITLES: TITLES, COLORS: COLORS, CRESTS: CRESTS, titleFor: titleFor,
+    DEEDS: DEEDS, roundDeeds: roundDeeds, matchDeeds: matchDeeds,
+    BOT_LEVELS: BOT_LEVELS, BOT_LEVEL_IDS: BOT_LEVEL_IDS, RUSH_MULT: RUSH_MULT, worthRank: worthRank,
     sizeFor: sizeFor, gridOf: gridOf,
     generateBoard: generateBoard, generateHall: generateHall,
     freshUsed: freshUsed, isUsed: isUsed, activeTiles: activeTiles, markUsed: markUsed,

@@ -1,6 +1,27 @@
-# Trapdoor Blitz
+# Trapdoor Blitz: Castle Edition (v3.1.0)
 
-A mobile-first, 2-player real-time web game. Each 6-second round, both players secretly tap one tile to **CLAIM** and another to **TRAP**. Then everything is revealed. Claim a safe tile and you earn its +1 to +5 points. Claim your rival's trap and you lose 3. If you both claim the same tile, it's a **CLASH** and nobody scores. First to 25 wins.
+A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 3.1:
+- **Computer skill**: Easy, Normal or Hard, picked in the room. Hard knights learn whether you go for the richest doors (or trap them) and play around it.
+- **Gold Rush card**: a safe claim pays double that round.
+- **Deeds**: 16 achievements (claim a chest, catch 2 knights at once, win after trailing by 10, beat a Hard computer…) shown in the Armory. 4, 8 and 12 deeds unlock the Key, Flame and Sun crests.
+- **Close to victory**: a knight within 5 gold of winning glows on the scoreboard and everyone gets a warning.
+- **Match highlights** on the result screen: trap master, biggest haul, longest streak.
+- The screen stays awake during a battle, and the game can be installed to the home screen (web app manifest + icons).
+- Bot names fit on small phones in the lobby.
+
+No database rule changes are needed for 3.1.
+
+New in 3.0:
+- **2 to 4 players** (6×6 hall for 3-4 players). Any player's trap hits anyone who claims it.
+- **Play vs Computer**: runs fully in the browser, no internet needed. Hosts can also add computer knights to online rooms.
+- **Mode vote** after everyone is ready: Classic (25), Quick Skirmish (15), Sudden Death (traps cost 6), Best of 3 (games to 15). Majority wins, a tie is picked at random among the tied modes (shown as a spinning wheel).
+- **Special doors**: crown (double), treasure chest (10 gold, one round only), mystery "?" (−2 to +8), and one hidden cursed door per hall (pays negative).
+- **Power-up cards** every 3rd round (hold 3, play 1 per round): Shield, Scout, Double Trap.
+- **Progression** saved in the browser: titles from Squire to King, plus banner colors and crests unlocked by wins (the Armory on the home screen).
+- Longer rounds (9 s), hold-to-trap, ripples, flag and spike animations, score count-ups, card dealing, emote popover, ranked results.
+- Layout sizes the board to the space left on screen (container queries), and switches to board-left / controls-right when a phone is held sideways.
 
 Plain HTML, CSS and JS. No build step. Multiplayer runs on Firebase Realtime Database through the CDN SDK.
 
@@ -8,12 +29,13 @@ Plain HTML, CSS and JS. No build step. Multiplayer runs on Firebase Realtime Dat
 
 | File | What it does |
 |---|---|
-| `index.html` | All screens: home, lobby, game, result, and the How to Play modal |
-| `style.css` | Dark neon glassmorphism theme, animations, mobile hardening |
+| `index.html` | All screens, the How to Play and Connection check dialogs, and the startup error reporter (runs before everything else) |
+| `style.css` | Medieval castle theme, animations, mobile hardening |
 | `app.js` | **Firebase config placeholders at the top**, plus lobby, host-authoritative game loop, UI and Web Audio sounds |
 | `net.js` | Small database wrapper with two backends: Firebase, or local two-tab mode |
 | `game-logic.js` | Pure rules (board, scoring, win check), shared by the browser and the tests |
-| `tests/` | Node unit tests for the rules, plus a Playwright two-player browser test |
+| `manifest.webmanifest`, `icon-192.png`, `icon-512.png` | Lets phones install the game to the home screen |
+| `tests/` | Node unit tests for the rules, plus Playwright browser tests at phone sizes |
 
 ## Try it right now (no Firebase needed)
 
@@ -102,13 +124,23 @@ Drag and drop the folder, or connect the repo. There's no build command, and the
 
 ## Rules details
 
-- Board: 5×5. Each tile is a random +1 to +5 and refreshes every round.
+- Board ("hall"): 5×5. Each door is a random 1 to 5 gold. The hall stays the same between rounds.
+- Every door that was claimed (including clashes) or trapped falls away after the reveal and can't be picked again. When fewer than 7 doors are left standing, a fresh hall is built.
+- Each round one standing door is the golden crown door, worth double.
+- Hot streak: the 3rd safe claim in a row, and every one after it, earns +1. A trap, a clash, or no claim resets the streak.
 - Claim and trap must be different tiles. Tapping your claimed tile in TRAP mode moves the trap there and clears the claim, and vice versa. Tap a selection again to clear it.
 - A clash (same claim) is 0 for both, even if one of you trapped that tile.
 - Scores can go negative.
 - If both players pass 25 in the same round, the higher score wins. An exact tie keeps going (sudden death).
-- On the result screen, **Traps Triggered** counts how many times your trap caught your opponent. **Traps Hit** counts how many times you walked into theirs.
+- On the result screen, **Traps Sprung** counts how many times your trap caught your opponent. **Traps Hit** counts how many times you walked into theirs.
 - **Rematch** can be tapped by either player. It resets scores and starts a fresh board straight away.
+
+## Troubleshooting
+
+- Any error (a missing file, a blocked script, a database refusal) pops up a red box at the bottom with **Copy details**. Paste that text to whoever is helping you.
+- **Connection check** (link at the bottom of the home screen) tests each step: game files, Firebase library, database address, live connection, read and write.
+- Brave: if the Firebase library or connection fails, tap the lion icon in the address bar and turn Shields off for the site.
+- After uploading new files, GitHub Pages can take a minute or two to update. The version number at the bottom of the home screen shows which version is live.
 
 ## Tests
 
@@ -116,8 +148,9 @@ Drag and drop the folder, or connect the repo. There's no build command, and the
 node --test tests/logic.test.js         # rules: scoring, traps, clash, win, room codes
 
 # Two-player browser run (local mode): needs Playwright + Chrome
-npx http-server -p 8765 -s -c-1 . &
-node tests/e2e.js                       # create → join via link → ready → trap round → clash round → win → rematch → host drop
+npx http-server -p 8766 -s -c-1 . &
+node tests/e2e.js                       # (uses ?local=1) 2 players, solo vs 3 bots, Best of 3, landscape
+node tests/e2e-v31.js                   # 3.1: skill levels, Gold Rush, deeds, highlights (iPhone SE + Pixel 7)
 ```
 
 ## Mobile notes

@@ -9,6 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
   <title>Trapdoor Blitz: Castle Edition</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 4 92 18v30c0 24-18 40-42 48C26 88 8 72 8 48V18z' fill='%237a1d1d' stroke='%23e8c25a' stroke-width='6'/%3E%3Cpath d='M30 62h40l-4-26-10 10-6-16-6 16-10-10z' fill='%23e8c25a'/%3E%3C/svg%3E">
 
   <!-- Error reporter. Runs before anything else so that ANY failure (a file
@@ -16,7 +18,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '3.0.0';
+    var BUILD = '3.1.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -144,7 +146,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3.0.0">
+  <link rel="stylesheet" href="style.css?v=3.1.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -176,6 +178,9 @@
     <symbol id="c-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.4 6.7L12 17.4l-6 3.4 1.3-6.7-5-4.6 6.8-.8z"/></symbol>
     <symbol id="c-tower" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4 3h3v2h2.5V3h5v2H17V3h3v6l-2 2v10H6V11L4 9zm6 11v7h4v-7a2 2 0 0 0-4 0z"/></symbol>
     <symbol id="c-crown" viewBox="0 0 24 24"><use href="#i-crown"/></symbol>
+    <symbol id="c-key" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 2a6 6 0 0 1 2.6 11.4L11 14h2v2.5h2.5V19H18v3h-5v-6.4l-.9-.9A6 6 0 1 1 8 2zm0 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
+    <symbol id="c-flame" viewBox="0 0 24 24"><use href="#i-flame"/></symbol>
+    <symbol id="c-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 0l1.6 5h-3.2zM12 24l-1.6-5h3.2zM0 12l5-1.6v3.2zM24 12l-5 1.6v-3.2zM3.5 3.5l4.7 2.4-2.3 2.3zM20.5 20.5l-4.7-2.4 2.3-2.3zM20.5 3.5l-2.4 4.7-2.3-2.3zM3.5 20.5l2.4-4.7 2.3 2.3z"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-2.2a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"/></symbol>
     <symbol id="i-chest" viewBox="0 0 24 24"><path d="M3 10h18v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19z" fill="#7a4a1f"/><path d="M3 10a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5z" fill="#9a6232"/><rect x="2.5" y="9.2" width="19" height="2.2" fill="#e8c25a"/><rect x="10" y="9" width="4" height="5.5" rx=".8" fill="#e8c25a"/><circle cx="12" cy="12.2" r=".9" fill="#3a2205"/><rect x="5.5" y="5.6" width="1.6" height="15" fill="#c8962e"/><rect x="16.9" y="5.6" width="1.6" height="15" fill="#c8962e"/></symbol>
     <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="5" width="11" height="15" rx="2" transform="rotate(-12 8.5 12.5)"/><rect x="10" y="4" width="11" height="15" rx="2" transform="rotate(10 15.5 11.5)"/></symbol>
@@ -241,7 +246,7 @@
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v3.0.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v3.1.0</span></p>
       </div>
     </section>
 
@@ -261,6 +266,12 @@
           <p class="eyebrow">Knights at the table <span id="seat-count">1/4</span></p>
           <ul class="player-list" id="player-list"></ul>
           <button class="btn ghost" id="btn-add-bot"><svg viewBox="0 0 24 24"><use href="#i-bot"/></svg>Add Computer Knight</button>
+          <div class="bot-level" id="bot-level" hidden>
+            <span>Computer skill</span>
+            <div class="seg" role="group" aria-label="Computer skill">
+              <button data-lv="easy">Easy</button><button data-lv="normal" class="on">Normal</button><button data-lv="hard">Hard</button>
+            </div>
+          </div>
           <button class="btn primary" id="btn-ready">I'm Ready</button>
           <p class="lobby-hint" id="lobby-hint">Waiting for a challenger…</p>
           <p class="lobby-crowns" id="lobby-crowns"></p>
@@ -336,6 +347,7 @@
           <ol class="rank-list" id="rank-list"></ol>
           <p class="crowns" id="res-crowns"></p>
           <p class="unlock-note" id="unlock-note" hidden></p>
+          <ul class="highlights" id="highlights"></ul>
           <div class="stats">
             <div class="stat"><span class="stat-val" id="stat-traps">0</span><span class="stat-label">Traps Sprung</span></div>
             <div class="stat"><span class="stat-val" id="stat-hit">0</span><span class="stat-label">Traps Hit</span></div>
@@ -365,9 +377,11 @@
         <li>Every door that was claimed or trapped <b>falls away</b> for good. When too few remain, a fresh hall is built.</li>
         <li><b class="gold">Crown door</b>: double gold. <b class="gold">Treasure chest</b>: 10 gold, gone after one round. <b>? Mystery door</b>: anything from −2 to +8. And beware: one door in every hall is secretly <b class="r">cursed</b> and takes gold instead.</li>
         <li>Claim safely 3 rounds in a row and every safe claim after that earns <b>+1</b> 🔥.</li>
-        <li>Every 3rd round each knight draws a <b>power-up card</b> (hold up to 3, play one per round): <b>Shield</b> blocks traps on thy claim, <b>Scout</b> reveals a rival's trap and the cursed door, <b>Double Trap</b> sets a second trap.</li>
+        <li>Every 3rd round each knight draws a <b>power-up card</b> (hold up to 3, play one per round): <b>Shield</b> blocks traps on thy claim, <b>Scout</b> reveals a rival's trap and the cursed door, <b>Double Trap</b> sets a second trap, <b>Gold Rush</b> doubles a safe claim.</li>
         <li>When everyone is ready, <b>vote for the mode</b>: Classic (25 gold), Quick Skirmish (15), Sudden Death (traps cost 6) or Best of 3.</li>
-        <li>Win matches to rise from Squire to King and unlock new banner colors and crests in the Armory.</li>
+        <li>A knight within 5 gold of victory glows on the scoreboard. Watch out for them!</li>
+        <li>Win matches to rise from Squire to King and unlock banner colors and crests in the Armory. Complete <b>Deeds</b> (like claiming a chest or beating a Hard computer) for extra crests.</li>
+        <li>Playing the computer? Pick <b>Easy</b>, <b>Normal</b> or <b>Hard</b> in the room. Hard knights learn thy habits as you play.</li>
       </ol>
     </div>
   </div>
@@ -386,6 +400,8 @@
       <div class="swatches" id="swatches"></div>
       <p class="eyebrow">Crest</p>
       <div class="swatches" id="crests"></div>
+      <p class="eyebrow">Deeds <span id="deeds-count" class="deeds-count">0/16</span></p>
+      <ul class="deeds" id="deeds"></ul>
     </div>
   </div>
 
@@ -419,8 +435,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=3.0.0"></script>
-  <script src="net.js?v=3.0.0"></script>
-  <script src="app.js?v=3.0.0"></script>
+  <script src="game-logic.js?v=3.1.0"></script>
+  <script src="net.js?v=3.1.0"></script>
+  <script src="app.js?v=3.1.0"></script>
 </body>
 </html>

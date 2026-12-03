@@ -1,0 +1,157 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const L = require('../game-logic.js');
+
+const vals = Array.from({ length: 25 }, (_, i) => (i % 5) + 1); // 1..5 repeating
+const normal = 'n'.repeat(25);
+const rd = (extra) => Object.assign({ values: vals, kinds: normal, used: L.freshUsed(25), crown: null, chest: null }, extra);
+const ids = ['a', 'b'];
+const r2 = (moves, extra, opts) => L.resolveRound(rd(extra), ids, moves, opts);
+
+test('halls: 25 doors for 2 players, 36 for 3-4, with mystery and one cursed', () => {
+  const h2 = L.generateHall(2), h4 = L.generateHall(4);
+  assert.equal(h2.values.length, 25); assert.equal(h2.kinds.length, 25);
+  assert.equal(h4.values.length, 36);
+  assert.equal(h2.kinds.split('').filter(k => k === 'c').length, 1);
+  assert.equal(h2.kinds.split('').filter(k => k === 'm').length, 2);
+  assert.equal(h4.kinds.split('').filter(k => k === 'm').length, 3);
+  h4.values.forEach(v => assert.ok(v >= 1 && v <= 5));
+});
+
+test('safe claims score; trap costs the mode penalty and credits the trapper', () => {
+  let r = r2({ a: { claim: 4, trap: 0 }, b: { claim: 2, trap: 1 } });
+  assert.equal(r.perPlayer.a.delta, 5); assert.equal(r.perPlayer.b.delta, 3);
+  r = r2({ a: { claim: 4, trap: 0 }, b: { claim: 2, trap: 4 } }, {}, { penalty: 6 });
+  assert.equal(r.perPlayer.a.delta, -6); assert.equal(r.perPlayer.a.outcome, 'trapped');
+  assert.equal(r.perPlayer.b.caught, 1); assert.deepEqual(r.perPlayer.a.trappedBy, ['b']);
+});
+
+test('same claim clashes for 0 even if trapped', () => {
+  const r = r2({ a: { claim: 7, trap: 0 }, b: { claim: 7, trap: 1 } });
+  assert.equal(r.perPlayer.a.outcome, 'clash'); assert.equal(r.perPlayer.b.delta, 0);
+  assert.deepEqual(r.clashes, [7]);
+  assert.deepEqual(r.fallen.sort((x, y) => x - y), [0, 1, 7]);
+});
+
+test('fallen doors cannot be claimed or trapped', () => {
+  const used = L.markUsed(L.freshUsed(25), [4, 2]);
+  const r = r2({ a: { claim: 4, trap: 2 }, b: { claim: 3, trap: 1 } }, { used });
+  assert.equal(r.perPlayer.a.claim, null); assert.equal(r.perPlayer.a.trap, null);
+  assert.equal(r.perPlayer.b.delta, 4);
+});
+
+test('crown doubles, chest pays 10, cursed pays negative, mystery rolls', () => {
+  let r = r2({ a: { claim: 4 }, b: { claim: 3 } }, { crown: 4, chest: 3 });
+  assert.equal(r.perPlayer.a.delta, 10); assert.ok(r.perPlayer.a.crown);
+  assert.equal(r.perPlayer.b.delta, 10); assert.ok(r.perPlayer.b.chest);
+  const kinds = 'c' + 'm' + 'n'.repeat(23);
+  r = r2({ a: { claim: 0 }, b: { claim: 1 } }, { kinds }, { rng: () => 0.999, streaks: { a: 5 } });
+  assert.equal(r.perPlayer.a.delta, -1); assert.equal(r.perPlayer.a.outcome, 'cursed'); assert.equal(r.perPlayer.a.streak, 0);
+  assert.equal(r.perPlayer.b.roll, 8); assert.equal(r.perPlayer.b.delta, 8);
+  r = r2({ b: { claim: 1 } }, { kinds }, { rng: () => 0 });
+  assert.equal(r.perPlayer.b.delta, -2);
+});
+
+test('streak bonus from 3rd safe claim', () => {
+  let r = r2({ a: { claim: 0 } }, {}, { streaks: { a: 2 } });
+  assert.equal(r.perPlayer.a.delta, 2); assert.equal(r.perPlayer.a.streak, 3);
+  r = r2({ a: { claim: 0 }, b: { trap: 0 } }, {}, { streaks: { a: 5 } });
+  assert.equal(r.perPlayer.a.streak, 0);
+});
+
+test('cards: shield blocks traps, double trap sets two, only if owned', () => {
+  let r = r2({ a: { claim: 4, card: 'shield' }, b: { trap: 4 } }, {}, { cards: { a: 'shield' } });
+  assert.equal(r.perPlayer.a.delta, 5); assert.ok(r.perPlayer.a.shielded); assert.equal(r.perPlayer.b.caught, 0);
+  r = r2({ a: { claim: 4, card: 'shield' }, b: { trap: 4 } }, {}, { cards: {} });
+  assert.equal(r.perPlayer.a.delta, -3);
+  r = r2({ a: { claim: 4 }, b: { trap: 1, trap2: 4, card: 'double' } }, {}, { cards: { b: 'scout,double' } });
+  assert.equal(r.perPlayer.a.outcome, 'trapped');
+  const next = L.nextCards({ a: 'shield', b: 'scout,double' }, r.perPlayer, ids, 2);
+  assert.equal(next.a, 'shield'); assert.equal(next.b, 'scout');
+  const dealt = L.nextCards({ a: 'shield,scout,double' }, {}, ['a', 'b'], 3, () => 0);
+  assert.equal(dealt.a, 'shield,scout,double'); assert.equal(dealt.b, 'shield');
+});
+
+test('4 players: one trap can hit, three-way clash, double trappers', () => {
+  const v = Array(36).fill(3);
+  const R = { values: v, kinds: 'n'.repeat(36), used: L.freshUsed(36), crown: null, chest: null };
+  const p = ['a', 'b', 'c', 'd'];
+  const r = L.resolveRound(R, p, { a: { claim: 1, trap: 9 }, b: { claim: 9, trap: 2 }, c: { claim: 5, trap: 9 }, d: { claim: 5, trap: 1 } });
+  assert.equal(r.perPlayer.a.outcome, 'trapped'); assert.deepEqual(r.perPlayer.a.trappedBy, ['d']);
+  assert.equal(r.perPlayer.b.outcome, 'trapped'); assert.deepEqual(r.perPlayer.b.trappedBy, ['a', 'c']);
+  assert.equal(r.perPlayer.c.outcome, 'clash'); assert.equal(r.perPlayer.d.outcome, 'clash');
+  assert.equal(r.perPlayer.a.caught, 1); assert.equal(r.perPlayer.d.caught, 1);
+});
+
+test('winner, votes, board refresh, bot', () => {
+  assert.equal(L.checkWinner({ a: 24, b: 10 }, 25), null);
+  assert.equal(L.checkWinner({ a: 15, b: 10 }, 15), 'a');
+  assert.equal(L.checkWinner({ a: 26, b: 28, c: 30 }, 25), 'c');
+  assert.equal(L.checkWinner({ a: 27, b: 27 }, 25), null);
+  assert.equal(L.tallyVotes({ a: 'quick', b: 'quick', c: 'bo3' }).mode, 'quick');
+  const t = L.tallyVotes({ a: 'quick', b: 'sudden' });
+  assert.deepEqual(t.tied, ['quick', 'sudden']);
+  for (let k = 0; k < 30; k++) assert.ok(['quick', 'sudden'].includes(L.tallyVotes({ a: 'quick', b: 'sudden' }).mode));
+  assert.ok(L.MODES[L.tallyVotes({}).mode]);
+  let used = L.markUsed(L.freshUsed(25), Array.from({ length: 17 }, (_, i) => i));
+  assert.equal(L.needsNewBoard(used, 2), false);
+  used = L.markUsed(used, [17]);
+  assert.equal(L.needsNewBoard(used, 2), true);
+  const R = rd({ used: L.markUsed(L.freshUsed(25), [0, 1, 2]) });
+  for (let k = 0; k < 50; k++) {
+    const m = L.botMove(R, 'double,shield');
+    assert.ok(m.claim >= 3 && m.trap >= 3 && m.claim !== m.trap);
+    const s = L.sanitizeMove(m, R.used, 25, ['double', 'shield']);
+    assert.equal(s.claim, m.claim);
+  }
+  assert.equal(L.titleFor(0), 'Squire'); assert.equal(L.titleFor(5), 'Baron'); assert.equal(L.titleFor(99), 'King');
+});
+
+test('room codes', () => {
+  for (let k = 0; k < 100; k++) assert.match(L.generateRoomCode(), /^[A-HJ-NP-Z2-9]{4}$/);
+  assert.equal(L.normalizeRoomCode(' ab-c1 9'), 'ABC1');
+});
+
+test('Gold Rush doubles a safe claim, not a trapped or cursed one', () => {
+  let r = r2({ a: { claim: 4, card: 'rush' }, b: { claim: 2 } }, {}, { cards: { a: 'rush' } });
+  assert.equal(r.perPlayer.a.delta, 10); assert.ok(r.perPlayer.a.rush);
+  r = r2({ a: { claim: 4, card: 'rush' } }, {}, { cards: {} });        // not held: ignored
+  assert.equal(r.perPlayer.a.delta, 5);
+  r = r2({ a: { claim: 4, card: 'rush' }, b: { trap: 4 } }, {}, { cards: { a: 'rush' } });
+  assert.equal(r.perPlayer.a.delta, -3);
+  r = r2({ a: { claim: 0, card: 'rush' } }, { kinds: 'c' + 'n'.repeat(24) }, { cards: { a: 'rush' } });
+  assert.equal(r.perPlayer.a.delta, -1);
+  r = r2({ a: { claim: 4, card: 'rush' } }, { crown: 4 }, { cards: { a: 'rush' } });
+  assert.equal(r.perPlayer.a.delta, 20);
+});
+
+test('bots at every level make legal moves', () => {
+  const R = rd({ used: L.markUsed(L.freshUsed(25), [0, 1, 2]), crown: 9, chest: 14 });
+  ['easy', 'normal', 'hard'].forEach(level => {
+    for (let k = 0; k < 200; k++) {
+      const m = L.botMove(R, 'double,shield,rush', null, { level, memory: { trapTop: k % 2, claimTop: (k % 3) / 2 } });
+      assert.ok(m.claim >= 3 && m.claim !== m.trap, level);
+      if (m.trap != null) assert.ok(m.trap >= 3);
+      const s = L.sanitizeMove(m, R.used, 25, ['double', 'shield', 'rush']);
+      assert.equal(s.claim, m.claim); assert.equal(s.trap, m.trap == null ? null : m.trap);
+      if (m.card) assert.ok(['double', 'shield', 'rush'].includes(m.card));
+    }
+  });
+  // Hard knights who see greedy rivals trap the richest doors.
+  let topTraps = 0;
+  for (let k = 0; k < 300; k++) {
+    const m = L.botMove(R, '', null, { level: 'hard', memory: { claimTop: 1, trapTop: 0 } });
+    if (L.worthRank(R, m.trap) < 4) topTraps++;
+  }
+  assert.ok(topTraps > 250, 'hard bot traps the richest doors: ' + topTraps);
+});
+
+test('deeds', () => {
+  assert.deepEqual(L.roundDeeds({ outcome: 'claim', chest: true, delta: 20, streak: 5, caught: 2 }).sort(),
+    ['chest', 'haul', 'multi', 'streak']);
+  assert.deepEqual(L.roundDeeds({ outcome: 'trapped', delta: -3, caught: 0 }), []);
+  const d = L.matchDeeds({ won: true, mode: 'quick', rounds: 6, players: 4, hardBot: true, humans: 1, solo: true, hit: 0, cursed: 0, worstGap: -11, series: false, games: 3 });
+  assert.deepEqual(d.sort(), ['comeback', 'flawless', 'melee', 'slayer', 'swift', 'win']);
+  assert.deepEqual(L.matchDeeds({ won: false, humans: 2, solo: false, games: 25 }).sort(), ['friends', 'veteran']);
+  assert.equal(new Set(L.DEEDS.map(x => x.id)).size, L.DEEDS.length);
+});

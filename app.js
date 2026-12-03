@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v3.0.0)
+ * Trapdoor Blitz: Castle Edition (v3.1.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '3.0.0';
+  var APP_VERSION = '3.1.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -44,7 +44,8 @@ var FIREBASE_CONFIG = {
   var ROOM_TTL_MS = 6 * 60 * 60 * 1000;
   var EMOTES = [['👑', 'Huzzah!'], ['😂', 'Ha ha!'], ['😱', 'Mercy!'], ['🔥', 'Feel my wrath!'], ['🤝', 'Well fought!']];
   var BOT_NAMES = ['Sir Botsworth', 'Lady Gearwyn', 'Sir Clank', 'Dame Cogsley', 'Sir Rivet'];
-  var CARD_ICON = { shield: '🛡️', scout: '👁️', double: '☠️' };
+  var CARD_ICON = { shield: '🛡️', scout: '👁️', double: '☠️', rush: '✨' };
+  var NEAR_WIN = 5;               // "close to victory" glow when this near the target
   var MODE_ICON = { classic: '⚔️', quick: '⚡', sudden: '💀', bo3: '🏆' };
  
   function diag(kind, msg) { if (window.TB_DIAG) window.TB_DIAG.add(kind, msg); }
@@ -134,10 +135,30 @@ var FIREBASE_CONFIG = {
   var profile = (function () {
     var p = {};
     try { p = JSON.parse(store('tb-profile') || '{}') || {}; } catch (e) { p = {}; }
-    return { wins: p.wins || 0, games: p.games || 0, color: p.color || 'azure', crest: p.crest || 'cross', seen: p.seen || {} };
+    return { wins: p.wins || 0, games: p.games || 0, color: p.color || 'azure', crest: p.crest || 'cross', seen: p.seen || {},
+             deeds: p.deeds || {}, botLevel: p.botLevel || 'normal' };
   })();
   function saveProfile() { store('tb-profile', JSON.stringify(profile)); }
-  function unlocked(item) { return profile.wins >= item.wins; }
+  function deedCount() { return Object.keys(profile.deeds).length; }
+  function unlocked(item) { return profile.wins >= (item.wins || 0) && deedCount() >= (item.deeds || 0); }
+  function lockText(item) { return item.deeds ? '🔒 ' + item.deeds + ' deeds' : '🔒 ' + item.wins + ' wins'; }
+  function deedById(id) { return L.DEEDS.filter(function (d) { return d.id === id; })[0]; }
+
+  /** Record deeds; returns the ones that are new. Tells the player about crests they unlock. */
+  function earnDeeds(list, quiet) {
+    var before = deedCount();
+    var fresh = list.filter(function (id) { return deedById(id) && !profile.deeds[id]; });
+    if (!fresh.length) return [];
+    fresh.forEach(function (id) { profile.deeds[id] = Date.now(); });
+    saveProfile();
+    var crests = L.CRESTS.filter(function (c) { return c.deeds && c.deeds > before && c.deeds <= deedCount(); });
+    var d = deedById(fresh[0]);
+    if (quiet) return fresh;
+    toast('🏅 Deed done: ' + d.icon + ' ' + d.name + (fresh.length > 1 ? ' (+' + (fresh.length - 1) + ' more)' : '') +
+      (crests.length ? ' · New crest: ' + crests[0].name + '!' : ''));
+    Sound.card();
+    return fresh;
+  }
   function colorHex(id) { for (var i = 0; i < L.COLORS.length; i++) if (L.COLORS[i].id === id) return L.COLORS[i].hex; return L.COLORS[0].hex; }
  
   /** Heraldic shield as inline SVG: color fill, sheen, gold rim and crest. */
@@ -170,6 +191,8 @@ var FIREBASE_CONFIG = {
   var myCardsBefore = null;
   var voteSpinIdx = -1;
   var recorded = {};           // matchIds already counted in the profile
+  var botMem = {};             // host only: what the computer knights learned about the humans
+  var matchTrack = { id: null, worstGap: 0, nearSeen: {} };  // per-match notes for deeds and the HUD
  
   // ------------------------------------------------------------ dom
   var $ = function (id) { return document.getElementById(id); };
@@ -188,8 +211,24 @@ var FIREBASE_CONFIG = {
   };
   $('build-tag').textContent = 'v' + APP_VERSION + (useLocal ? ' · local' : '');
  
+  // Keep the phone screen awake while a battle is on.
+  var wakeLock = null;
+  function keepAwake(on) {
+    if (!('wakeLock' in navigator)) return;
+    if (on && !wakeLock) {
+      navigator.wakeLock.request('screen').then(function (l) {
+        wakeLock = l;
+        l.addEventListener('release', function () { if (wakeLock === l) wakeLock = null; });
+      }).catch(function () {});
+    } else if (!on && wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && document.body.getAttribute('data-screen') !== 'home') keepAwake(true);
+  });
+
   function show(screen) {
     if (document.body.getAttribute('data-screen') === screen) return;
+    keepAwake(screen !== 'home');
     document.body.setAttribute('data-screen', screen);
     document.querySelectorAll('.screen').forEach(function (s) {
       s.classList.toggle('active', s.id === 'screen-' + screen);
@@ -338,6 +377,7 @@ var FIREBASE_CONFIG = {
       cursed: function () { tone('sawtooth', 220, 110, 0.7, 0.1, 0, 700); tone('sawtooth', 233, 104, 0.7, 0.08, 0.02, 700); noise(0.5, 0.25, 700, 120); },
       shield: function () { tone('sine', 660, 990, 0.25, 0.12); bell(1760, 0.08, 0.05); },
       scout: function () { tone('sine', 520, 1040, 0.3, 0.1); tone('sine', 780, 1560, 0.3, 0.06, 0.05); },
+      near: function () { tone('sine', 98, 60, 0.18, 0.22); tone('sine', 98, 60, 0.18, 0.18, 0.26); },
       spin: function () { tone('triangle', 900, null, 0.05, 0.08); },
       press: function () { tone('sine', 200, 420, 0.32, 0.06); },
       lose: function () { [392, 349, 311, 262].forEach(function (f, i) { tone('triangle', f, null, 0.45, 0.13, i * 0.22, 1500); }); }
@@ -535,7 +575,7 @@ var FIREBASE_CONFIG = {
   }
   function modeOf(r) { return L.MODES[r && r.mode] || L.MODES.classic; }
   function getName() { return els.name.value.trim().replace(/\s+/g, ' ').slice(0, 14); }
-  function blankStats() { return { sprung: 0, hit: 0, clash: 0, treasure: 0, best: 0, cursed: 0 }; }
+  function blankStats() { return { sprung: 0, hit: 0, clash: 0, treasure: 0, best: 0, cursed: 0, haul: 0 }; }
   function usedOf(rd) { return (rd && typeof rd.used === 'string' && rd.used.length === rd.values.length) ? rd.used : L.freshUsed(rd.values.length); }
   function myCards(r) { return L.cardList(r && r.cards && r.cards[myId]); }
  
@@ -588,13 +628,19 @@ var FIREBASE_CONFIG = {
       var open = unlocked(c);
       return '<button class="swatch' + (c.id === profile.color ? ' on' : '') + (open ? '' : ' locked') + '" data-color="' + c.id + '"' +
         (open ? '' : ' disabled') + ' style="--c:' + c.hex + '"><span class="dot"></span><small>' +
-        (open ? c.name : '🔒 ' + c.wins + ' wins') + '</small></button>';
+        (open ? c.name : lockText(c)) + '</small></button>';
     }).join('');
     $('crests').innerHTML = L.CRESTS.map(function (c) {
       var open = unlocked(c);
       return '<button class="swatch crest-opt' + (c.id === profile.crest ? ' on' : '') + (open ? '' : ' locked') + '" data-crest="' + c.id + '"' +
         (open ? '' : ' disabled') + '>' + shieldSVG(colorHex(profile.color), c.id) + '<small>' +
-        (open ? c.name : '🔒 ' + c.wins + ' wins') + '</small></button>';
+        (open ? c.name : lockText(c)) + '</small></button>';
+    }).join('');
+    $('deeds-count').textContent = deedCount() + '/' + L.DEEDS.length;
+    $('deeds').innerHTML = L.DEEDS.map(function (d) {
+      var got = !!profile.deeds[d.id];
+      return '<li class="deed' + (got ? ' got' : '') + '"><span class="deed-ic">' + (got ? d.icon : '🔒') + '</span>' +
+        '<span><b>' + esc(d.name) + '</b><small>' + esc(d.desc) + '</small></span></li>';
     }).join('');
   }
   renderProfile();
@@ -666,6 +712,7 @@ var FIREBASE_CONFIG = {
           var players = {};
           players[myId] = myPlayerRecord(name, 0, t);
           var nr = { code: code, hostId: myId, createdAt: t, status: 'lobby', players: players };
+          nr.botLevel = profile.botLevel;
           if (solo) {
             nr.solo = true;
             var bid = 'bot' + Math.random().toString(36).slice(2, 7);
@@ -749,6 +796,7 @@ var FIREBASE_CONFIG = {
   function enterRoom(code) {
     roomCode = code;
     room = null;
+    botMem = {};
     shownRound = 0; shownReveal = 0; shownMatch = null; shownHall = null; hudKey = '';
     seenEmote = {};
     var url = new URL(location.href);
@@ -948,12 +996,47 @@ var FIREBASE_CONFIG = {
       var code = roomCode;
       botTimers[key] = setTimeout(function () {
         if (!room || roomCode !== code || !room.round || room.round.n !== rd.n || room.round.phase !== 'choose') return;
-        var mv = L.botMove(room.round, room.cards && room.cards[id]);
+        var mv = L.botMove(room.round, room.cards && room.cards[id], null, { level: room.botLevel, memory: botMem });
         net.set('moves/' + code + '/r' + rd.n + '/' + id, mv);
       }, Math.max(0, at - now()));
     });
   }
  
+  // Hard knights remember how often the humans go for (or trap) the richest doors.
+  function learn(cur, per) {
+    if (!botIds(cur).length) return;
+    var rd = cur.round;
+    humanIds(cur).forEach(function (id) {
+      var p = per[id];
+      if (!p) return;
+      function ema(k, hit) { botMem[k] = typeof botMem[k] === 'number' ? botMem[k] * 0.7 + (hit ? 0.3 : 0) : (hit ? 0.8 : 0.2); }
+      if (p.claim != null) ema('claimTop', L.worthRank(rd, p.claim) < 4);
+      if (p.trap != null) ema('trapTop', L.worthRank(rd, p.trap) < 4);
+    });
+  }
+
+  function renderBotLevel(r) {
+    var hasBots = botIds(r).length > 0;
+    var box = $('bot-level');
+    box.hidden = !hasBots;
+    if (!hasBots) return;
+    var lv = L.BOT_LEVELS[r.botLevel] ? r.botLevel : 'normal';
+    var isHost = r.hostId === myId;
+    var btns = box.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('on', btns[i].dataset.lv === lv);
+      btns[i].disabled = !isHost;
+    }
+  }
+  $('bot-level').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-lv]');
+    if (!b || !room || room.hostId !== myId || room.status !== 'lobby') return;
+    profile.botLevel = b.dataset.lv;
+    saveProfile();
+    net.set('rooms/' + roomCode + '/botLevel', b.dataset.lv);
+    Sound.tap('claim');
+  });
+
   // ------------------------------------------------------------ vote → match
   function startVote() {
     var code = roomCode;
@@ -1054,6 +1137,7 @@ var FIREBASE_CONFIG = {
         var out = L.resolveRound(cur.round, ids, moves || {}, {
           streaks: cur.streaks, cards: cur.cards, penalty: mode.penalty
         });
+        learn(cur, out.perPlayer);
         cur.scores = cur.scores || {};
         cur.stats = cur.stats || {};
         ids.forEach(function (id) {
@@ -1065,6 +1149,7 @@ var FIREBASE_CONFIG = {
           if (p.outcome === 'clash') st.clash = (st.clash || 0) + 1;
           if (p.outcome === 'cursed') st.cursed = (st.cursed || 0) + 1;
           if (p.crown || p.chest) st.treasure = (st.treasure || 0) + 1;
+          st.haul = Math.max(st.haul || 0, p.delta);
           cur.streaks[id] = p.outcome === 'claim' ? p.streak : 0;
           st.best = Math.max(st.best || 0, cur.streaks[id]);
           cur.stats[id] = st;
@@ -1142,7 +1227,8 @@ var FIREBASE_CONFIG = {
     els.playerList.innerHTML = ids.map(function (id) {
       var p = r.players[id];
       var mine = id === myId;
-      var tag = p.bot ? '<span class="tag bot">Computer</span>'
+      var lvName = (L.BOT_LEVELS[r.botLevel] || L.BOT_LEVELS.normal).name;
+      var tag = p.bot ? '<span class="tag bot">CPU <i>' + lvName + '</i></span>'
         : !p.online ? '<span class="tag off">Offline</span>'
         : p.ready ? '<span class="tag ready">Ready</span>'
         : '<span class="tag">Not ready</span>';
@@ -1153,6 +1239,7 @@ var FIREBASE_CONFIG = {
     }).join('') + (ids.length < 2 ? '<li class="empty">Waiting for a challenger…</li>' : '');
     els.seatCount.textContent = ids.length + '/' + L.MAX_PLAYERS;
     els.addBot.hidden = !isHost || ids.length >= L.MAX_PLAYERS;
+    renderBotLevel(r);
  
     var me = r.players[myId];
     els.ready.textContent = me.ready ? 'Ready ✓ (tap to cancel)' : "I'm Ready";
@@ -1492,6 +1579,7 @@ var FIREBASE_CONFIG = {
     Sound[c === 'shield' ? 'shield' : 'card']();
     FX.burstAt(b, 'spark', 14);
     if (c === 'double') { mode = 'trap'; toast('Double Trap! Set two traps this round.'); }
+    else if (c === 'rush') toast('Gold Rush! A safe claim pays double this round.');
     else toast('Shield raised! Traps can’t hurt thy claim this round.');
     paintSelection(); sendMove();
   });
@@ -1589,7 +1677,26 @@ var FIREBASE_CONFIG = {
       var p = r.players[id];
       hp.querySelector('.hp-off').hidden = p.bot || p.online;
       hp.classList.toggle('offline', !p.bot && !p.online);
+      // Close to victory: the shield glows, and everyone hears about it once.
+      var sc = (r.scores && r.scores[id]) || 0, target = modeOf(r).target;
+      var near = r.status === 'playing' && sc >= target - NEAR_WIN && sc < target;
+      hp.classList.toggle('near', near);
+      if (near && matchTrack.id === r.matchId && !matchTrack.nearSeen[id]) {
+        matchTrack.nearSeen[id] = 1;
+        revealTimers.push(setTimeout(function () {
+          toast(id === myId ? '⚔ Thou art ' + (target - sc) + ' gold from victory!' : '⚠ ' + playerName(r, id) + ' is ' + (target - sc) + ' gold from victory!');
+          Sound.near();
+        }, 1300));
+      }
     });
+  }
+
+  /** Lowest point of (my score − best rival score) this match, for the Comeback deed. */
+  function trackGap(r) {
+    if (matchTrack.id !== r.matchId || !r.scores) return;
+    var mine = r.scores[myId] || 0, best = -Infinity;
+    activeIds(r).forEach(function (id) { if (id !== myId) best = Math.max(best, r.scores[id] || 0); });
+    if (best > -Infinity) matchTrack.worstGap = Math.min(matchTrack.worstGap, mine - best);
   }
  
   function clearReveal() {
@@ -1605,6 +1712,7 @@ var FIREBASE_CONFIG = {
     els.round.textContent = (r.series ? 'Game ' + r.series.game + ' · ' : '') + 'Round ' + rd.n;
     els.target.textContent = md.name + ' · ' + md.target;
  
+    if (matchTrack.id !== r.matchId) matchTrack = { id: r.matchId, worstGap: 0, nearSeen: {} };
     if (r.matchId !== shownMatch) {
       shownMatch = r.matchId;
       displayedScores = {};
@@ -1739,7 +1847,8 @@ var FIREBASE_CONFIG = {
             if (p.crown || p.bonus || p.chest || (p.roll || 0) >= 6) big = true;
             if (p.chest) chestWon = true;
             t.classList.add('scored');
-            floatText(t, (p.roll != null ? '? ' : '') + '+' + p.delta + (p.crown ? ' 👑' : '') + (p.chest ? ' 💰' : '') + (p.bonus ? ' 🔥' : ''), 'plus');
+            floatText(t, (p.roll != null ? '? ' : '') + '+' + p.delta + (p.rush ? ' ✨' : '') + (p.crown ? ' 👑' : '') + (p.chest ? ' 💰' : '') + (p.bonus ? ' 🔥' : ''), 'plus');
+            if (p.rush) FX.burstAt(t, 'spark', 24);
             FX.burstAt(t, 'gold', p.chest ? 55 : p.crown ? 40 : 8 + p.delta * 3);
           } else {
             floatText(t, '? ' + p.delta, 'minus');
@@ -1772,6 +1881,9 @@ var FIREBASE_CONFIG = {
       setScores(room, null);
       setTags(room);
       els.status.textContent = summary(r, res, ids);
+      trackGap(r);
+      var dd = L.roundDeeds(me);
+      if (dd.length) revealTimers.push(setTimeout(function () { earnDeeds(dd); }, 900));
     }, 550));
  
     // Every door that was claimed or trapped collapses and stays gone.
@@ -1797,7 +1909,7 @@ var FIREBASE_CONFIG = {
     if (me.outcome === 'clash') mine = 'You clashed!';
     else if (me.outcome === 'trapped') mine = 'You fell in a trap ' + me.delta;
     else if (me.outcome === 'cursed') mine = 'Cursed! ' + me.delta;
-    else if (me.outcome === 'claim') mine = 'You ' + (me.delta > 0 ? '+' : '') + me.delta + (me.chest ? ' treasure!' : me.crown ? ' crown!' : '') + (me.shielded ? ' (shielded)' : '');
+    else if (me.outcome === 'claim') mine = 'You ' + (me.delta > 0 ? '+' : '') + me.delta + (me.chest ? ' treasure!' : me.crown ? ' crown!' : '') + (me.rush ? ' gold rush!' : '') + (me.shielded ? ' (shielded)' : '');
     else mine = 'You made no claim';
     if (ids.length === 2) {
       var o = ids.filter(function (id) { return id !== myId; })[0];
@@ -1962,6 +2074,7 @@ var FIREBASE_CONFIG = {
     $('stat-treasure').textContent = st.treasure || 0;
     $('stat-streak').textContent = st.best || 0;
     $('stat-rounds').textContent = r.round ? r.round.n : 0;
+    $('highlights').innerHTML = highlights(r, ids, lk);
  
     var rb = $('btn-rematch');
     var others = humanIds(r).filter(function (id) { return id !== myId && r.players[id].online; });
@@ -1992,23 +2105,60 @@ var FIREBASE_CONFIG = {
     }
   }
  
+  /** "Hall of fame" lines: who sprung the most traps, the biggest haul, the longest streak. */
+  function highlights(r, ids, lk) {
+    var st = r.stats || {};
+    function best(key) {
+      var top = null, v = 0;
+      ids.forEach(function (id) { var x = (st[id] && st[id][key]) || 0; if (x > v) { v = x; top = id; } });
+      return top ? { id: top, v: v } : null;
+    }
+    var rows = [
+      ['☠️', 'Trap master', best('sprung'), function (v) { return v + ' caught'; }],
+      ['✨', 'Biggest haul', best('haul'), function (v) { return '+' + v + ' in one round'; }],
+      ['🔥', 'Longest streak', best('best'), function (v) { return v + ' safe in a row'; }],
+      ['💰', 'Treasure hunter', best('treasure'), function (v) { return v + ' crown' + (v > 1 ? 's & chests' : ' or chest'); }]
+    ].filter(function (x) { return x[2]; }).slice(0, 3);
+    return rows.map(function (x, i) {
+      var id = x[2].id;
+      return '<li style="--i:' + i + '"><span class="hl-ic">' + x[0] + '</span><span class="hl-t"><small>' + x[1] + '</small>' +
+        '<b>' + esc(id === myId ? 'You' : playerName(r, id)) + '</b></span><span class="hl-v">' + x[3](x[2].v) + '</span></li>';
+    }).join('');
+  }
+
   function recordResult(r) {
     var note = $('unlock-note');
     note.hidden = true;
     if (!r.final || recorded[r.matchId]) return;
     recorded[r.matchId] = 1;
     var before = profile.wins;
+    var beforeDeeds = deedCount();
     var oldTitle = L.titleFor(before);
     profile.games++;
     if (r.winner === myId) profile.wins++;
     saveProfile();
+    var mySt = (r.stats && r.stats[myId]) || {};
+    var newDeeds = earnDeeds(L.matchDeeds({
+      won: r.winner === myId, mode: r.mode, rounds: r.round ? r.round.n : 0, players: activeIds(r).length,
+      hardBot: r.botLevel === 'hard' && botIds(r).length > 0, humans: humanIds(r).length, solo: !!r.solo,
+      hit: mySt.hit || 0, cursed: mySt.cursed || 0,
+      worstGap: matchTrack.id === r.matchId ? matchTrack.worstGap : 0,
+      series: !!(modeOf(r).bestOf && r.winner === myId), games: profile.games
+    }), true);
     var news = [];
+    L.CRESTS.forEach(function (c) {
+      if (c.deeds && c.deeds > beforeDeeds && c.deeds <= deedCount()) news.push('Unlocked: ' + c.name + ' crest');
+    });
     if (L.titleFor(profile.wins) !== oldTitle) news.push('New title: ' + L.titleFor(profile.wins) + '!');
     L.COLORS.concat(L.CRESTS).forEach(function (x) {
-      if (x.wins > before && x.wins <= profile.wins) news.push('Unlocked: ' + x.name + (L.COLORS.indexOf(x) !== -1 ? ' banner' : ' crest'));
+      if (!x.deeds && x.wins > before && x.wins <= profile.wins) news.push('Unlocked: ' + x.name + (L.COLORS.indexOf(x) !== -1 ? ' banner' : ' crest'));
     });
-    if (news.length) {
-      note.textContent = '🎉 ' + news.join(' · ') + ' (see the Armory)';
+    if (news.length || newDeeds.length) {
+      note.innerHTML = (news.length ? '<span>🎉 ' + esc(news.join(' · ')) + '</span>' : '') +
+        (newDeeds.length ? '<span class="deed-chips">' + newDeeds.map(function (id) {
+          var d = deedById(id);
+          return '<i>' + d.icon + ' ' + esc(d.name) + '</i>';
+        }).join('') + '</span>' : '') + '<small>New in the Armory</small>';
       note.hidden = false;
       Sound.chest();
     }
