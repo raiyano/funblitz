@@ -34,7 +34,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '5.0.0';
+    var BUILD = '6.0.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -165,7 +165,7 @@
   <link rel="preconnect" href="https://fun-blitz-default-rtdb.firebaseio.com" crossorigin>
   <!-- Fonts load without blocking the first paint. -->
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=5.0.0">
+  <link rel="stylesheet" href="style.css?v=6.0.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -270,6 +270,12 @@
           <button class="home-tile" id="btn-friends"><span>👥</span>Friends <small id="friends-online"></small></button>
         </div>
 
+        <button class="train-card" id="train-card">
+          <span class="tr-ic">📜</span>
+          <span class="tr-t"><b>Squire’s Training</b><small id="train-sub">Learn every trick, earn gold</small></span>
+          <span class="tr-prog" id="train-prog">0/12</span>
+          <span class="tr-bar"><i id="train-fill"></i></span>
+        </button>
         <div class="quest-card" id="quest-card">
           <div class="quest-top"><span class="quest-label">Daily quest</span><span class="quest-streak" id="quest-streak"></span></div>
           <div class="quest-row"><b id="quest-text">…</b><span id="quest-prog">0/1</span></div>
@@ -277,7 +283,7 @@
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v5.0.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v6.0.0</span></p>
       </div>
     </section>
 
@@ -308,6 +314,7 @@
             <div class="opt-row"><span>Thy hero</span><div class="chips hero-chips" id="hero-chips"></div></div>
             <div class="opt-row"><span>Hall</span><div class="chips" id="map-chips"></div></div>
             <div class="opt-row"><span>Event</span><div class="chips" id="event-chips"></div></div>
+            <div class="opt-row"><span>Weather</span><div class="chips" id="weather-chips"></div></div>
             <p class="opt-desc" id="opt-desc"></p>
           </div>
           <button class="btn primary" id="btn-ready">I'm Ready</button>
@@ -542,6 +549,18 @@
     </div>
   </div>
 
+  <div class="modal" id="modal-train" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="train-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="train-title">Squire’s Training</h3>
+      <p class="modal-sub">Each lesson pays <b>10 🪙</b>. Finish them all for a <b>50 🪙</b> bonus.</p>
+      <button class="btn primary" id="btn-lesson">⚔️ Start a practice battle</button>
+      <p class="train-hint">A gentle battle against Old Sir Tutor, with tips on screen.</p>
+      <ul class="train-list" id="train-list"></ul>
+    </div>
+  </div>
+
   <!-- Invite popup -->
   <div class="invite-pop" id="invite-pop" hidden>
     <span id="invite-text">A friend invites thee!</span>
@@ -597,8 +616,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=5.0.0"></script>
-  <script src="net.js?v=5.0.0"></script>
-  <script src="app.js?v=5.0.0"></script>
+  <script src="game-logic.js?v=6.0.0"></script>
+  <script src="net.js?v=6.0.0"></script>
+  <script src="app.js?v=6.0.0"></script>
 </body>
 </html>

@@ -1,6 +1,12 @@
-# Trapdoor Blitz: Castle Edition (v5.0.0)
+# Trapdoor Blitz: Castle Edition (v6.0.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 6.0:
+- **Boss Raid** mode: every knight in the room (up to 4) teams up against a giant computer boss that sets two traps every round. Drain its HP before it hoards 25 gold.
+- **Sudden-death duel**: if a match ends in a tie, the tied knights face off on a tiny 3x3 hall, one door each. The best claim wins.
+- **Weather** (the host picks it in the room, or Random): Fog hides the gold on half the doors until the reveal, Rain makes claims slip onto a neighbouring door now and then, and Storms shuffle the gold between rounds.
+- **Squire's Training**: a 12-lesson quest on the home screen that teaches every feature, with a gentle practice battle against Old Sir Tutor and on-screen tips. Each lesson pays 10 gold, plus a 50 gold bonus at the end.
 
 New in 5.0:
 - **Calmer sound**: five soothing music pieces to pick from in ⚙️ Settings (or shuffle them), separate volume sliders for music and effects, softer effects, and only one sound at a time: a big moment quiets the small ones and the music dips under it.
@@ -193,6 +199,7 @@ node --test tests/logic.test.js         # rules: scoring, traps, clash, win, roo
 # Two-player browser run (local mode): needs Playwright + Chrome
 npx http-server -p 8766 -s -c-1 . &
 node tests/e2e.js                       # (uses ?local=1) 2 players, solo vs 3 bots, Best of 3, landscape
+node tests/e2e-v60.js                   # 6.0: Boss Raid, duel, weather, training quest
 node tests/e2e-v50.js                   # 5.0: music tracks, stickers, friend links, link preview
 node tests/e2e-v41.js                   # 4.1: Castle Climb, shop + skins, friends + invites, Team Battle
 node tests/e2e-v40.js                   # 4.0: heroes, halls, events, replays, 8-seat tournament, watchers

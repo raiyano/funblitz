@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v5.0.0)
+ * Trapdoor Blitz: Castle Edition (v6.0.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '5.0.0';
+  var APP_VERSION = '6.0.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -46,7 +46,7 @@ var FIREBASE_CONFIG = {
   var BOT_NAMES = ['Sir Botsworth', 'Lady Gearwyn', 'Sir Clank', 'Dame Cogsley', 'Sir Rivet'];
   var CARD_ICON = { shield: '🛡️', scout: '👁️', double: '☠️', rush: '✨' };
   var NEAR_WIN = 5;               // "close to victory" glow when this near the target
-  var MODE_ICON = { classic: '⚔️', quick: '⚡', sudden: '💀', bo3: '🏆', chaos: '🌀', marathon: '🏃', teams: '🤝', tourney: '🏟️' };
+  var MODE_ICON = { classic: '⚔️', quick: '⚡', sudden: '💀', bo3: '🏆', chaos: '🌀', marathon: '🏃', teams: '🤝', tourney: '🏟️', raid: '🐲' };
  
   function diag(kind, msg) { if (window.TB_DIAG) window.TB_DIAG.add(kind, msg); }
   function alarm(title, msg) { if (window.TB_ALERT) window.TB_ALERT(title, msg); }
@@ -243,6 +243,7 @@ var FIREBASE_CONFIG = {
     if (document.body.getAttribute('data-screen') === screen) return;
     keepAwake(screen !== 'home');
     if (Sound) Sound.setMood(screen === 'game' ? 'battle' : 'menu');
+    if (screen !== 'game') document.body.classList.remove('wx-fog', 'wx-rain', 'wx-storm');
     document.body.setAttribute('data-screen', screen);
     if (typeof updatePresence === 'function') updatePresence();
     document.querySelectorAll('.screen').forEach(function (s) {
@@ -518,7 +519,7 @@ var FIREBASE_CONFIG = {
     // One sound at a time, by importance: a big moment (a trap, a win) silences
     // the small ones for a beat, repeats of the same sound are merged, and the
     // music dips while an effect plays, so every sound can be told apart.
-    var PRI = { win: 5, lose: 5, explosion: 4, dragon: 4, chest: 4, cursed: 4, collapse: 3, clash: 3, slay: 3, steal: 3, frost: 3, vigil: 3,
+    var PRI = { win: 5, lose: 5, explosion: 4, dragon: 4, storm: 4, chest: 4, cursed: 4, collapse: 3, clash: 3, slay: 3, steal: 3, frost: 3, vigil: 3,
       score: 2, card: 2, shield: 2, scout: 2, splat: 2, go: 2, hall: 2, creak: 1, coins: 1, cheer: 1, emote: 1, whoosh: 1, near: 1, lock: 1 };
     var HOLD = { 5: 1400, 4: 700, 3: 450, 2: 250, 1: 0 };
     var busyPri = 0, busyUntil = 0, lastAt = {};
@@ -593,6 +594,7 @@ var FIREBASE_CONFIG = {
       go: function () { horn([392, 587], 0.16, 0.06); },
       hall: function () { horn([196, 262, 294], 0.22, 0.05); },
       emote: function () { pluck(659, 0.07); pluck(880, 0.06, 0.07); },
+      storm: function () { noise(1.4, 0.18, 300, 60); tone('sine', 55, 35, 1.2, 0.2, 0.05, 0, 0.02); },
       whoosh: function () { noise(0.35, 0.08, 600, 2200, 0, 'bandpass'); },
       splat: function () { tone('sine', 220, 90, 0.2, 0.12); noise(0.18, 0.08, 900, 200); },
       win: function () { horn([523, 523, 659, 784, 1047], 0.15, 0.06); bell(1047, 0.05, 0.8); cheer(); coins(6, 0.6); },
@@ -667,6 +669,7 @@ var FIREBASE_CONFIG = {
     } else Sound.tap('claim');
     profile.equip[shopKind] = x.id;
     saveProfile();
+    tut('shop');
     applyCosmetics();
     renderShop();
     if (shopKind === 'dance') celebrate(x.id, true);
@@ -865,7 +868,7 @@ var FIREBASE_CONFIG = {
     profile.friends.push({ fc: fc, name: name || '' });
     saveProfile();
     watchFriend(fc);
-    if (!quiet) sendFriendRequest(fc);
+    if (!quiet) { sendFriendRequest(fc); tut('friend'); }
     renderFriends();
     Sound.card();
     return true;
@@ -893,6 +896,7 @@ var FIREBASE_CONFIG = {
   });
   $('btn-share-fc').addEventListener('click', function () {
     var url = friendLink(), text = 'Be my friend in Trapdoor Blitz! ⚔️';
+    tut('friend');
     if (navigator.share) navigator.share({ title: 'Trapdoor Blitz', text: text, url: url }).catch(function () {});
     else copyText(text + ' ' + url).then(function (ok) { toast(ok ? '📤 Link copied! Paste it to thy friend.' : url); });
   });
@@ -969,6 +973,7 @@ var FIREBASE_CONFIG = {
     if (!Sound.music) Sound.toggleMusic();
     Sound.pickTrack(b.dataset.track);
     paintSettings();
+    tut('music');
   });
   $('set-vibe').addEventListener('click', function () {
     vibeOn = !vibeOn; store('tb-vibe', vibeOn ? '1' : '0'); paintSettings(); buzz(40);
@@ -1263,6 +1268,7 @@ var FIREBASE_CONFIG = {
   $('modal-armory').addEventListener('click', function (e) {
     var b = e.target.closest('.swatch');
     if (!b || b.disabled) return;
+    tut('armory');
     if (b.dataset.color) profile.color = b.dataset.color;
     if (b.dataset.crest) profile.crest = b.dataset.crest;
     saveProfile();
@@ -1350,6 +1356,7 @@ var FIREBASE_CONFIG = {
             nr.solo = true;
             var bid = 'bot' + Math.random().toString(36).slice(2, 7);
             players[bid] = botRecord(players, 1, t);
+            if (lessonMode) { players[bid].name = 'Old Sir Tutor'; players[bid].level = 'easy'; players[bid].title = 'Teacher'; nr.event = null; }
           }
           return nr;
         }).then(function (res) {
@@ -1661,6 +1668,13 @@ var FIREBASE_CONFIG = {
         var ready = L.abilityReady(lr.abil && lr.abil[id], rd.n);
         var bp = lr.players[id] || {};
         var mv = L.botMove(lr.round, lr.cards && lr.cards[id], null, { level: bp.level || lr.botLevel, memory: botMem, hero: hero, abilityReady: ready, style: bp.style || null });
+        if (bp.boss) {
+          // The giant boss sets two traps every round, on the richest doors it can see.
+          var open2 = L.activeTiles(L.markUsed(usedOf(lr.round), L.blockedDoors(lr.round)))
+            .filter(function (i) { return i !== mv.claim && i !== mv.trap; });
+          open2.sort(function (a, b) { return (L.shownValue(lr.round, b) || 3) - (L.shownValue(lr.round, a) || 3); });
+          if (open2.length) { mv.card = 'double'; mv.trap2 = open2[Math.floor(Math.random() * Math.min(2, open2.length))]; }
+        }
         net.set('moves/' + code + '/r' + rd.n + '/' + id, mv);
         if (hero === 'mage' && ready && !lr.round.frozen && Math.random() < 0.55) {
           var open = L.activeTiles(L.markUsed(usedOf(lr.round), L.blockedDoors(lr.round)))
@@ -1704,11 +1718,17 @@ var FIREBASE_CONFIG = {
     if ($('hero-chips').innerHTML !== hh) $('hero-chips').innerHTML = hh;
     if ($('map-chips').innerHTML !== mh) $('map-chips').innerHTML = mh;
     if ($('event-chips').innerHTML !== eh) $('event-chips').innerHTML = eh;
+    var wh = chip('data-wx', 'off', '☀️', 'Clear', !r.weather, !isHost) + L.WEATHER_IDS.map(function (id) {
+      var w = L.WEATHER[id]; return chip('data-wx', id, w.icon, w.name, r.weather === id, !isHost);
+    }).join('') + chip('data-wx', 'random', '🎲', 'Random', r.weather === 'random', !isHost);
+    if ($('weather-chips').innerHTML !== wh) $('weather-chips').innerHTML = wh;
     var h = L.HEROES[hero], m = L.MAPS[r.map] || L.MAPS.hall, e = L.EVENTS[r.event];
     var lines = {
       hero: h ? h.icon + ' ' + h.name + ': ' + h.abName + ' (' + h.desc + ', every ' + L.ABILITY_EVERY + ' rounds)' : '',
       map: m.icon + ' ' + m.name + ': ' + m.desc,
-      event: e ? e.icon + ' ' + e.name + ': ' + e.desc : '🚫 No event this battle'
+      event: e ? e.icon + ' ' + e.name + ': ' + e.desc : '🚫 No event this battle',
+      wx: L.WEATHER[r.weather] ? L.WEATHER[r.weather].icon + ' ' + L.WEATHER[r.weather].name + ': ' + L.WEATHER[r.weather].desc :
+        r.weather === 'random' ? '🎲 Random weather: fog, rain or storm' : '☀️ Clear skies'
     };
     $('opt-desc').textContent = lines[optHint || 'hero'];
   }
@@ -1722,6 +1742,9 @@ var FIREBASE_CONFIG = {
     } else if (b.dataset.map && isHost) {
       profile.map = b.dataset.map; saveProfile(); optHint = 'map';
       net.set('rooms/' + roomCode + '/map', b.dataset.map);
+    } else if (b.dataset.wx && isHost) {
+      optHint = 'wx';
+      net.set('rooms/' + roomCode + '/weather', b.dataset.wx === 'off' ? null : b.dataset.wx);
     } else if (b.dataset.event && isHost) {
       optHint = 'event';
       net.set('rooms/' + roomCode + '/event', b.dataset.event === 'off' ? null : b.dataset.event);
@@ -1765,8 +1788,8 @@ var FIREBASE_CONFIG = {
                (cur.status === 'over' && cur.rematch);
       if (!ok) return;
       // A rematch drops anyone who walked away.
-      seatIds(cur).forEach(function (id) { if (cur.players[id].left) delete cur.players[id]; });
-      cur.bout = null; cur.tourney = null; cur.boutWinner = null;
+      seatIds(cur).forEach(function (id) { if (cur.players[id].left || cur.players[id].boss) delete cur.players[id]; });
+      cur.bout = null; cur.tourney = null; cur.boutWinner = null; cur.raid = null; cur.duel = null; cur.preBout = null;
       cur.status = 'vote';
       cur.vote = { n: ((cur.vote && cur.vote.n) || 0) + 1, deadline: now() + VOTE_MS };
       cur.rematch = null;
@@ -1796,7 +1819,15 @@ var FIREBASE_CONFIG = {
     var t = now();
     var values, kinds, used, fresh, hall;
     var prevUsed = prev ? (typeof prev.usedNext === 'string' ? prev.usedNext : usedOf(prev)) : null;
-    if (!prev || L.needsNewBoard(prevUsed, players)) {
+    if (cur.duel) {
+      // Sudden-death duel: a tiny fresh hall, one door each.
+      var dh = L.duelHall();
+      return { n: n, phase: 'choose', values: dh.values, kinds: dh.kinds, used: L.freshUsed(9), crown: null, chest: null, map: 'hall',
+        dragon: null, ice: null, frozen: null, fresh: true, hall: ((prev && prev.hall) || 0) + 1, duel: true,
+        startAt: t + lead + 1500, deadline: t + lead + 1500 + L.ROUND_MS };
+    }
+    if (prev && prev.duel) prevUsed = null;
+    if (!prev || !prevUsed || L.needsNewBoard(prevUsed, players)) {
       var h = L.generateHall(players, null, mode.mysteries, cur.map, cur.event === 'goldmoon' ? 1 : 0);
       values = h.values; kinds = h.kinds;
       used = L.hallUsed(kinds);
@@ -1809,10 +1840,13 @@ var FIREBASE_CONFIG = {
       fresh = false;
       hall = prev.hall || 1;
     }
+    var storm = false;
+    if (cur.wx === 'storm' && !fresh && Math.random() < 0.6) { values = L.stormShuffle(values, kinds, used); storm = true; }
     var sp = L.pickSpecials(used, kinds, null, mode.chest);
     var ev = L.pickEventDoors(cur.event, used, kinds, sp);
     return {
       n: n, phase: 'choose', values: values, kinds: kinds, used: used, crown: sp.crown, chest: sp.chest,
+      wx: cur.wx || null, fog: cur.wx === 'fog' ? L.fogDoors(used) : null, storm: storm || null,
       map: fresh ? (L.MAPS[cur.map] ? cur.map : 'hall') : (prev.map || 'hall'), dragon: ev.dragon, ice: ev.ice, frozen: null,
       fresh: fresh, hall: hall, startAt: t + lead, deadline: t + lead + L.ROUND_MS
     };
@@ -1827,6 +1861,16 @@ var FIREBASE_CONFIG = {
         var climb = modeId === 'climb' && typeof cur.campaign === 'number' && (cur.status === 'lobby' || (cur.status === 'over' && cur.rematch));
         if (!climb && (nextGame ? !(cur.status === 'over' && cur.interlude) : !(cur.status === 'vote' && cur.vote && cur.vote.result === modeId))) return;
         var mode = L.MODES[modeId] || L.MODES.classic;
+        // A boss from an earlier raid goes home.
+        Object.keys(cur.players).forEach(function (id) { if (cur.players[id].boss) delete cur.players[id]; });
+        if (mode.raid && roomIds(cur).length > 4) mode = L.MODES.classic;
+        if (mode.raid) {
+          var bs = L.RAID_BOSSES[Math.floor(Math.random() * L.RAID_BOSSES.length)];
+          cur.players.boss = { name: bs.name, bot: true, boss: true, ready: true, online: true, seat: 99, joinedAt: now(),
+            hero: 'knight', level: 'hard', style: 'topTrap', color: null, crest: bs.crest, title: 'Raid Boss', icon: bs.icon };
+        }
+        cur.duel = null; cur.preBout = null;
+        cur.wx = cur.weather === 'random' ? L.WEATHER_IDS[Math.floor(Math.random() * L.WEATHER_IDS.length)] : (L.WEATHER[cur.weather] ? cur.weather : null);
         if (mode.tourney) {
           if (!nextGame || !cur.tourney) seedTourney(cur);
           var nb = runBracket(cur);
@@ -1837,6 +1881,12 @@ var FIREBASE_CONFIG = {
         if (ids.length < 2) return;
         if (mode.teams && ids.length !== 4) mode = L.MODES.classic;
         cur.teams = mode.teams ? L.makeTeams(ids) : null;
+        cur.raid = null;
+        if (mode.raid) {
+          cur.teams = {};
+          ids.forEach(function (id) { cur.teams[id] = cur.players[id].boss ? 'B' : 'A'; });
+          cur.raid = { hp: L.raidHP(ids.length - 1), target: mode.target, boss: 'boss' };
+        }
         cur.winTeam = null; cur.teamchat = null; cur.rematch = null;
         cur.status = 'playing';
         cur.mode = mode.id;
@@ -1907,7 +1957,21 @@ var FIREBASE_CONFIG = {
         var heroes = {}, pre = {};
         ids.forEach(function (id) { heroes[id] = cur.players[id].hero; pre[id] = (cur.scores && cur.scores[id]) || 0; });
         cur.abil = cur.abil || {};
-        var out = L.resolveRound(cur.round, ids, moves || {}, {
+        moves = moves || {};
+        // Rain: wet doors are slippery.
+        var slips = {};
+        if (cur.round.wx === 'rain' && !cur.round.duel) {
+          var blockedNow = L.blockedDoors(cur.round);
+          ids.forEach(function (id) {
+            var mv = moves[id];
+            if (!mv || typeof mv.claim !== 'number') return;
+            var to = L.slipClaim(mv.claim, used, cur.round.values.length, blockedNow);
+            if (to !== mv.claim && to !== mv.trap && to !== mv.trap2) { slips[id] = mv.claim; moves[id] = Object.assign({}, mv, { claim: to }); }
+          });
+        }
+        // The raid boss always holds a Double Trap.
+        if (cur.raid && cur.players.boss) cur.cards.boss = 'double';
+        var out = L.resolveRound(cur.round, ids, moves, {
           streaks: cur.streaks, cards: cur.cards, penalty: mode.penalty, heroes: heroes, abil: cur.abil, scores: pre, teams: cur.teams || null
         });
         ids.forEach(function (id) { if (out.perPlayer[id].ab) cur.abil[id] = n; });
@@ -1943,6 +2007,7 @@ var FIREBASE_CONFIG = {
         cur.chron = cur.chron || {};
         cur.chron['r' + n] = {};
         ids.forEach(function (id) { cur.chron['r' + n][id] = cur.scores[id]; });
+        Object.keys(slips).forEach(function (id) { if (out.perPlayer[id]) out.perPlayer[id].slip = slips[id]; });
         cur.round.phase = 'reveal';
         cur.round.result = out.perPlayer;
         cur.round.clashes = out.clashes.length ? out.clashes : null;
@@ -1951,12 +2016,25 @@ var FIREBASE_CONFIG = {
         cur.round.revealEnd = now() + L.REVEAL_MS;
         var sc = {};
         ids.forEach(function (id) { sc[id] = cur.scores[id]; });
-        if (cur.teams) {
+        if (cur.round.duel) {
+          // Sudden death: the best haul this round wins; another tie means another duel.
+          cur.winner = L.duelWinner(out.perPlayer, ids);
+          if (cur.winner) { cur.duel = null; cur.round.duelWon = cur.winner; cur.bout = cur.preBout || null; cur.preBout = null; }
+        } else if (cur.raid) {
+          cur.winTeam = L.raidWinner(sc, cur.teams, cur.raid.hp, cur.raid.target);
+          var heroes2 = ids.filter(function (id) { return cur.teams[id] === 'A'; });
+          heroes2.sort(function (a, b) { return (sc[b] || 0) - (sc[a] || 0); });
+          cur.winner = cur.winTeam === 'A' ? heroes2[0] : cur.winTeam === 'B' ? 'boss' : null;
+        } else if (cur.teams) {
           cur.winTeam = L.checkWinner(L.teamScores(sc, cur.teams), mode.target) || null;
           var mates = ids.filter(function (id) { return cur.teams[id] === cur.winTeam; });
           mates.sort(function (a, b) { return (sc[b] || 0) - (sc[a] || 0); });
           cur.winner = cur.winTeam ? mates[0] : null;
-        } else cur.winner = L.checkWinner(sc, mode.target) || null;
+        } else {
+          cur.winner = L.checkWinner(sc, mode.target) || null;
+          var tied = !cur.winner && L.tiedLeaders(sc, mode.target);
+          if (tied) { cur.duel = tied.join(','); cur.round.duelNext = cur.duel; }
+        }
         return cur;
       });
     }).catch(function (e) { diag('host', 'resolve failed: ' + (e && e.message)); });
@@ -2004,6 +2082,7 @@ var FIREBASE_CONFIG = {
         cur.round.phase = 'paused';
         return cur;
       }
+      if (cur.duel && !cur.round.duel) { cur.preBout = cur.bout || null; cur.bout = cur.duel; }
       cur.round = newRound(n + 1, cur.round.phase === 'paused' ? START_COUNTDOWN_MS : 0, cur.round, activeIds(cur).length, mode, cur);
       return cur;
     }).then(function () {
@@ -2280,7 +2359,9 @@ var FIREBASE_CONFIG = {
         (!gone && i === rd.chest ? ' chest' : '') + (!gone && mystery ? ' mystery' : '');
       t.setAttribute('data-v', i === rd.chest ? 10 : v);
       t.disabled = gone;
-      t.querySelector('.coin').textContent = mystery ? '?' : i === rd.chest ? '10' : v;
+      var foggy = !gone && rd.fog && rd.fog.indexOf(i) !== -1 && rd.phase === 'choose' && i !== rd.chest;
+      t.querySelector('.coin').textContent = foggy ? '' : mystery ? '?' : i === rd.chest ? '10' : v;
+      if (foggy) t.className += ' fogged';
       t.querySelector('.x2').textContent = i === rd.crown ? '×2' : '';
       if (blk) { t.querySelector('.coin').textContent = ''; t.querySelector('.x2').textContent = ''; }
       t.setAttribute('aria-label', blk ? (blk === ' wall' ? 'Stone pillar' : 'Moat') : gone ? 'Fallen door' : mystery ? 'Mystery door' : 'Door worth ' + shown + ' gold' +
@@ -2322,8 +2403,12 @@ var FIREBASE_CONFIG = {
     if (!room || !room.round || room.round.phase !== 'choose') return;
     if (sel.claim === null) coach('👆 Tap a door to CLAIM its gold');
     else if (sel.trap === null) coach('💀 Now tap another door to TRAP it. A rival who claims it loses gold!');
+    else if (myCards(room).length && !sel.card) coach('🃏 Thou hast a power-up card! Tap it below to use it this round.');
+    else if (room.round.n >= 2 && L.abilityReady(room.abil && room.abil[myId], room.round.n) && !sel.ab && isLesson(room)) coach('✨ Thy hero power is ready: tap the button at the bottom left.');
+    else if (room.round.n >= 3 && isLesson(room) && !profile.train.sticker) coach('😀 Tap the smiley to throw a tomato at Old Sir Tutor!');
     else coach('✓ All set! Change thy mind until the sand runs out.');
   }
+  function isLesson(r) { return !!(r && r.solo && r.players && Object.keys(r.players).some(function (id) { return r.players[id].name === 'Old Sir Tutor'; })); }
 
   function setMode(m) {
     mode = m;
@@ -2606,7 +2691,8 @@ var FIREBASE_CONFIG = {
     hudKey = key;
     els.players.style.setProperty('--n', ids.length);
     els.players.innerHTML = ids.map(function (id) {
-      return '<div class="hp' + (id === myId ? ' me' : '') + (r.teams ? ' team-' + r.teams[id] : '') + '" data-id="' + esc(id) + '">' +
+      return '<div class="hp' + (id === myId ? ' me' : '') + (r.teams && !r.raid ? ' team-' + r.teams[id] : '') + (r.players[id].boss ? ' boss' : '') + '" data-id="' + esc(id) + '">' +
+        (r.players[id].boss ? '<span class="boss-face">' + (r.players[id].icon || '🐲') + '</span>' : '') +
         '<span class="hp-shield">' + shieldSVG(lk[id].hex, lk[id].crest) + '<span class="hp-score">0</span></span>' +
         '<span class="hp-name">' + (L.HEROES[r.players[id].hero] ? '<i class="hero-ic">' + L.HEROES[r.players[id].hero].icon + '</i>' : '') +
         esc(shortName(r, id) === 'You' ? 'You' : playerName(r, id)) + '</span>' +
@@ -2693,8 +2779,15 @@ var FIREBASE_CONFIG = {
     var rd = r.round;
     var md = modeOf(r);
     buildHud(r);
-    els.round.textContent = (r.series ? 'Game ' + r.series.game + ' · ' : '') + 'Round ' + rd.n;
-    if (r.teams) {
+    els.round.textContent = (r.series ? 'Game ' + r.series.game + ' · ' : '') + (rd.duel ? 'Duel' : 'Round ' + rd.n) + (L.WEATHER[rd.wx] ? ' ' + L.WEATHER[rd.wx].icon : '');
+    document.body.classList.toggle('wx-fog', rd.wx === 'fog'); document.body.classList.toggle('wx-rain', rd.wx === 'rain'); document.body.classList.toggle('wx-storm', rd.wx === 'storm');
+    if (r.raid) {
+      var rs = L.teamScores(r.scores, r.teams);
+      var left = Math.max(0, r.raid.hp - rs.A);
+      els.target.innerHTML = '<span class="raid-hp"><i style="width:' + Math.round(100 * left / r.raid.hp) + '%"></i><b>' + (r.players.boss ? r.players.boss.icon || '🐲' : '🐲') + ' ' + left + '/' + r.raid.hp + ' HP</b></span>';
+    } else if (rd.duel) {
+      els.target.innerHTML = '<span class="duel-tag">⚔ SUDDEN-DEATH DUEL</span>';
+    } else if (r.teams) {
       var ts = L.teamScores(r.phase === 'reveal' ? r.scores : r.scores, r.teams);
       els.target.innerHTML = '<span class="tA">Azure ' + ts.A + '</span> · <span class="tB">' + ts.B + ' Crimson</span> /' + md.target;
     } else els.target.textContent = md.name + ' · ' + md.target;
@@ -2722,7 +2815,18 @@ var FIREBASE_CONFIG = {
       paintSelection();
       els.status.className = 'status-line locked';
       els.status.textContent = newHall && rd.n > 1 ? 'A new hall opens…' : 'Get ready…';
-      if (newHall && rd.n > 1) {
+      if (rd.duel) {
+        els.hall.textContent = '⚔ Tie! Sudden-death duel';
+        toast('One door each. The best claim wins the match!');
+        els.hall.hidden = false;
+        Sound.hall();
+        revealTimers.push(setTimeout(function () { els.hall.hidden = true; }, 2600));
+      } else if (rd.storm) {
+        document.body.classList.remove('lightning'); void document.body.offsetWidth; document.body.classList.add('lightning');
+        Sound.storm();
+        toast('⛈️ Lightning! The storm shuffled the gold.');
+        els.board.classList.remove('shuffled'); void els.board.offsetWidth; els.board.classList.add('shuffled');
+      } else if (newHall && rd.n > 1) {
         els.hall.textContent = 'A new hall opens!';
         els.hall.hidden = false;
         Sound.hall();
@@ -2795,6 +2899,24 @@ var FIREBASE_CONFIG = {
     ids.forEach(function (id) { adjust[id] = (res[id] && res[id].delta) || 0; });
     setScores(r, adjust);
  
+    if (!replay.on && amPlaying(r)) {
+      if (me.caught > 0) tut('trap');
+      if (me.card) tut('card');
+      if (me.ab) tut('ability');
+    }
+    // Fog lifts at the reveal.
+    if (rd.fog) rd.fog.forEach(function (i) {
+      var tl = tileEl(i);
+      if (!tl || !tl.classList.contains('fogged')) return;
+      tl.classList.remove('fogged'); tl.classList.add('unfog');
+      tl.querySelector('.coin').textContent = (rd.kinds || '').charAt(i) === 'm' ? '?' : rd.values[i];
+    });
+    if (typeof me.slip === 'number') {
+      revealTimers.push(setTimeout(function () {
+        toast('🌧️ Thy boot slipped on the wet stone! Thou landed on the next door.');
+        var a = tileEl(me.slip); if (a) { a.classList.add('slipped-from'); }
+      }, 300));
+    }
     sel.claim = me.claim == null ? null : me.claim;
     sel.trap = me.trap == null ? null : me.trap;
     sel.trap2 = me.trap2 == null ? null : me.trap2;
@@ -2804,7 +2926,11 @@ var FIREBASE_CONFIG = {
     els.status.className = 'status-line locked';
     els.status.textContent = 'The doors are revealed!';
     if (!profile.coached) {
-      if (rd.n === 1) coach('Every door that was claimed or trapped falls away for good. Crowns pay ×2!');
+      var tips = ['Every door that was claimed or trapped falls away for good. Crowns pay ×2!',
+        'Purple ? doors are a gamble: anything from −2 to +8 gold!',
+        'Watch the sand timer at the top. When it runs out, everyone reveals at once!',
+        'Thy rivals think too: rich doors are often trapped. Outwit them!'];
+      if (rd.n < (isLesson(r) ? 4 : 2)) coach(tips[(rd.n - 1) % tips.length]);
       else { coach('Thou knowest the way. Good luck, knight!'); profile.coached = true; saveProfile(); revealTimers.push(setTimeout(function () { $('coach').hidden = true; }, 3000)); }
     }
  
@@ -3168,6 +3294,7 @@ var FIREBASE_CONFIG = {
     setThrowAim(-1);
     if (s < 0 || !roomCode || !room) return;
     net.set('rooms/' + roomCode + '/throws/' + myId, { s: s, to: to, t: now() });
+    tut('sticker');
     els.emotes.classList.add('cooldown');
     setTimeout(function () { els.emotes.classList.remove('cooldown'); }, 2500);
   }
@@ -3342,6 +3469,9 @@ var FIREBASE_CONFIG = {
     } else if (tour) {
       tt = win ? 'CHAMPION' : inTour ? 'DEFEAT' : 'TOURNEY OVER';
       eb = win ? 'Champion of the Realm!' : playerName(r, r.winner) + ' is Champion of the Realm';
+    } else if (r.raid) {
+      tt = win ? 'BOSS SLAIN' : 'THE BOSS WINS';
+      eb = r.winTeam === 'A' ? '🏆 The knights brought down ' + playerName(r, 'boss') + '! MVP: ' + playerName(r, r.winner) : playerName(r, 'boss') + ' hoarded ' + r.raid.target + ' gold. Regroup and try again!';
     } else if (r.teams) {
       tt = !inBout ? 'BATTLE OVER' : win ? 'VICTORY' : 'DEFEAT';
       var mates = ids.filter(function (id) { return r.teams[id] === r.winTeam; }).map(function (id) { return playerName(r, id); });
@@ -3352,6 +3482,7 @@ var FIREBASE_CONFIG = {
       tt = interlude ? (win ? 'GAME WON' : 'GAME LOST') : win ? 'VICTORY' : 'DEFEAT';
       eb = win ? 'Thou hast outwitted them all' : playerName(r, r.winner) + (interlude ? ' takes this game' : ' claims the crown');
     }
+    if (r.round && r.round.duelWon && !tour) eb = (win ? '⚔ Thou won the sudden-death duel!' : '⚔ ' + playerName(r, r.winner) + ' won the sudden-death duel');
     title.textContent = tt;
     title.className = 'result-title ' + (win ? 'win' : 'lose');
     document.querySelector('.result-card').classList.toggle('lost', !win);
@@ -3361,7 +3492,8 @@ var FIREBASE_CONFIG = {
     var sl = $('series-line');
     if (r.teams) {
       var ts = L.teamScores(r.scores, r.teams);
-      sl.textContent = 'Team Battle · Azure ' + ts.A + ' – ' + ts.B + ' Crimson';
+      sl.textContent = r.raid ? 'Boss Raid · Knights dealt ' + ts.A + ' of ' + r.raid.hp + ' HP · Boss hoarded ' + ts.B + '/' + r.raid.target
+        : 'Team Battle · Azure ' + ts.A + ' – ' + ts.B + ' Crimson';
     } else if (tour) {
       var nb = interlude ? L.nextBout(tSlots(r), tWins(r)) : null;
       sl.textContent = 'Tournament' + (nb ? ' · Next: ' + playerName(r, nb.a) + ' vs ' + playerName(r, nb.b) : '');
@@ -3376,7 +3508,7 @@ var FIREBASE_CONFIG = {
       return '<li class="' + (id === myId ? 'me' : '') + '" style="--i:' + i + '"><span class="medal">' + medals[i] + '</span>' +
         '<span class="avatar">' + shieldSVG(lk[id].hex, lk[id].crest) + '</span><span class="rn">' + esc(p.name) +
         (id === myId ? ' (you)' : '') + (p.left ? ' <small>left</small>' : '') + '</span>' +
-        (r.teams ? '<span class="team-tag t' + r.teams[id] + '">' + TEAM_NAME[r.teams[id]] + '</span>' : '') + '<span class="rs">' + (r.scores[id] || 0) + '</span></li>';
+        (r.raid ? (r.players[id] && r.players[id].boss ? '<span class="team-tag tB">Boss</span>' : '') : r.teams ? '<span class="team-tag t' + r.teams[id] + '">' + TEAM_NAME[r.teams[id]] + '</span>' : '') + '<span class="rs">' + (r.scores[id] || 0) + '</span></li>';
     }).join('');
     $('res-crowns').textContent = interlude ? '' : crownsLine(r);
     var st = (r.stats && r.stats[myId]) || blankStats();
@@ -3526,6 +3658,62 @@ var FIREBASE_CONFIG = {
     return res;
   }
 
+  // ------------------------------------------------------------ squire's training (tutorial quest)
+  if (!profile.train) profile.train = {};
+  function trainCount() { return L.TRAINING.filter(function (x) { return profile.train[x.id]; }).length; }
+  function tut(id) {
+    if (profile.train[id] || !L.TRAINING.some(function (x) { return x.id === id; })) return;
+    profile.train[id] = 1;
+    profile.purse += L.TRAIN_GOLD;
+    var all = trainCount() === L.TRAINING.length;
+    if (all) profile.purse += L.TRAIN_BONUS;
+    saveProfile();
+    applyCosmetics();
+    renderTraining();
+    var x = L.TRAINING.filter(function (t) { return t.id === id; })[0];
+    setTimeout(function () {
+      toast(all ? '🎓 Training complete! +' + (L.TRAIN_GOLD + L.TRAIN_BONUS) + ' 🪙 Thou art a true knight!' : '📜 Lesson learned: ' + x.icon + ' +' + L.TRAIN_GOLD + ' 🪙 (' + trainCount() + '/' + L.TRAINING.length + ')');
+      Sound.chest();
+    }, 600);
+  }
+  function renderTraining() {
+    var n = trainCount(), all = L.TRAINING.length;
+    $('train-prog').textContent = n === all ? '✓' : n + '/' + all;
+    $('train-fill').style.transform = 'scaleX(' + (n / all).toFixed(3) + ')';
+    $('train-card').classList.toggle('done', n === all);
+    var next = L.TRAINING.filter(function (x) { return !profile.train[x.id]; })[0];
+    $('train-sub').textContent = next ? 'Next: ' + next.text : 'All lessons learned. Well done!';
+    $('train-list').innerHTML = L.TRAINING.map(function (x) {
+      var done = !!profile.train[x.id];
+      return '<li class="' + (done ? 'done' : '') + '"><span class="tl-ic">' + (done ? '✅' : x.icon) + '</span><span class="tl-t">' + esc(x.text) + '</span>' +
+        (done ? '<small>+' + L.TRAIN_GOLD + '</small>' : '<button class="btn secondary sm" data-how="' + x.how + '">Show me</button>') + '</li>';
+    }).join('');
+  }
+  $('train-card').addEventListener('click', function () { renderTraining(); $('modal-train').hidden = false; });
+  function startLesson() {
+    $('modal-train').hidden = true;
+    profile.coached = false;          // switch the on-screen tips back on
+    lessonMode = true;
+    saveProfile();
+    createRoom(true);
+    setTimeout(function () { lessonMode = false; }, 4000);
+  }
+  var lessonMode = false;
+  $('btn-lesson').addEventListener('click', startLesson);
+  $('train-list').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-how]');
+    if (!b) return;
+    var how = b.dataset.how;
+    $('modal-train').hidden = true;
+    if (how === 'lesson') startLesson();
+    else if (how === 'armory') $('btn-armory').click();
+    else if (how === 'climb') $('btn-climb').click();
+    else if (how === 'shop') $('btn-shop').click();
+    else if (how === 'friends') $('btn-friends').click();
+    else if (how === 'settings') $('btn-settings').click();
+  });
+  renderTraining();
+
   var recordedShown = null;
   function renderClimbRow(r) {
     var c = typeof r.campaign === 'number' ? r.campaign : null;
@@ -3565,6 +3753,9 @@ var FIREBASE_CONFIG = {
     var mySt = (r.stats && r.stats[myId]) || {};
     // Gold for the shop, and Castle Climb progress.
     noteRecent(r);
+    if (myWin(r) && botIds(r).length) tut('play');
+    if (r.raid) tut('raid');
+    if (r.wx) tut('weather');
     var gain = L.matchPurse(r.scores && r.scores[myId], myWin(r));
     var climbTop = false, climbNote = '';
     if (typeof r.campaign === 'number' && r.scores) {
@@ -3573,6 +3764,7 @@ var FIREBASE_CONFIG = {
       var st = L.climbStars(myWin(r), (r.scores[myId] || 0) - best, (mySt.hit || 0) + (mySt.cursed || 0));
       var had = profile.climb.stars[r.campaign] || 0;
       if (st > had) { gain += 15 * (st - had); profile.climb.stars[r.campaign] = st; }
+      if (st && r.campaign === 0) tut('climb');
       if (st && r.campaign + 1 > profile.climb.best) profile.climb.best = Math.min(L.CAMPAIGN.length - 1, r.campaign + 1);
       if (st && r.campaign === L.CAMPAIGN.length - 1) climbTop = true;
       climbNote = st ? '★★★'.slice(0, st) + ' Floor ' + L.CAMPAIGN[r.campaign].id + ' cleared! ' : '';

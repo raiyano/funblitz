@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '5.0.0';
+  var VERSION = '6.0.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -70,9 +70,103 @@
     marathon:{ id: 'marathon', name: 'Marathon', desc: 'First to 40, cards every 2 rounds', target: 40, penalty: 3, cardEvery: 2 },
     tourney: { id: 'tourney', name: 'Tournament', desc: '1v1 bracket, bouts to 15. Computer knights fill empty seats', target: 15, penalty: 3, tourney: true },
     teams:   { id: 'teams', name: 'Team Battle', desc: '2 vs 2, shared gold, first team to 40. Needs 4 knights', target: 40, penalty: 3, teams: true },
-    climb:   { id: 'climb', name: 'Castle Climb', desc: 'Story battle', target: 15, penalty: 3, hidden: true }
+    climb:   { id: 'climb', name: 'Castle Climb', desc: 'Story battle', target: 15, penalty: 3, hidden: true },
+    raid:    { id: 'raid', name: 'Boss Raid', desc: 'All knights together vs a giant boss. Drain its HP before it hoards 25 gold', target: 25, penalty: 3, raid: true }
   };
-  var MODE_IDS = ['classic', 'quick', 'sudden', 'bo3', 'chaos', 'marathon', 'teams', 'tourney'];
+  var MODE_IDS = ['classic', 'quick', 'sudden', 'bo3', 'chaos', 'marathon', 'raid', 'teams', 'tourney'];
+
+  // ---------------------------------------------------------- training quest (tutorial)
+  var TRAINING = [
+    { id: 'play',    icon: '⚔️', text: 'Win a battle against a computer knight', how: 'lesson' },
+    { id: 'trap',    icon: '💀', text: 'Catch a rival in thy trap', how: 'lesson' },
+    { id: 'card',    icon: '🃏', text: 'Use a power-up card (thou gettest one every few rounds)', how: 'lesson' },
+    { id: 'ability', icon: '✨', text: 'Use thy hero’s special power (the button bottom-left)', how: 'lesson' },
+    { id: 'sticker', icon: '🍅', text: 'Throw a sticker at a rival with the 😀 button', how: 'lesson' },
+    { id: 'armory',  icon: '🛡️', text: 'Change thy banner or crest in the Armory', how: 'armory' },
+    { id: 'climb',   icon: '🏯', text: 'Clear Castle Climb floor 1', how: 'climb' },
+    { id: 'shop',    icon: '🛒', text: 'Buy or equip something at the Merchant', how: 'shop' },
+    { id: 'music',   icon: '🎵', text: 'Pick a music piece in Settings', how: 'settings' },
+    { id: 'friend',  icon: '👥', text: 'Add a friend, or send thy friend link', how: 'friends' },
+    { id: 'weather', icon: '⛈️', text: 'Fight in fog, rain or a storm (pick Weather in the room)', how: 'lesson' },
+    { id: 'raid',    icon: '🐲', text: 'Play a Boss Raid (vote for it before a battle)', how: 'lesson' }
+  ];
+  var TRAIN_GOLD = 10, TRAIN_BONUS = 50;
+
+  // ---------------------------------------------------------- boss raids
+  var RAID_BOSSES = [
+    { name: 'The Iron Wyrm', icon: '🐲', crest: 'flame' },
+    { name: 'The Bone King', icon: '💀', crest: 'crown' },
+    { name: 'The Storm Giant', icon: '🗿', crest: 'tower' }
+  ];
+  /** The boss's health: more knights, a tougher boss. */
+  function raidHP(knights) { return 12 + 10 * Math.max(1, knights); }
+  /** 'A' when the knights drained the boss, 'B' when the boss hoarded its target, else null. */
+  function raidWinner(scores, teams, hp, bossTarget) {
+    var t = teamScores(scores, teams);
+    if (t.A >= hp && t.A - hp >= t.B - bossTarget) return 'A';
+    if (t.B >= bossTarget) return 'B';
+    return t.A >= hp ? 'A' : null;
+  }
+
+  // ---------------------------------------------------------- weather
+  var WEATHER = {
+    fog:   { id: 'fog', name: 'Fog', icon: '🌫️', desc: 'Fog hides the gold on half the doors' },
+    rain:  { id: 'rain', name: 'Rain', icon: '🌧️', desc: 'Wet doors are slippery: a claim may slide to the next door' },
+    storm: { id: 'storm', name: 'Storm', icon: '⛈️', desc: 'Lightning shuffles the gold between rounds' }
+  };
+  var WEATHER_IDS = ['fog', 'rain', 'storm'];
+  var SLIP_CHANCE = 0.25;
+  function gridNeighbors(i, size) {
+    var g = gridOf(size), r = Math.floor(i / g), c = i % g, out = [];
+    if (r > 0) out.push(i - g); if (r < g - 1) out.push(i + g);
+    if (c > 0) out.push(i - 1); if (c < g - 1) out.push(i + 1);
+    return out;
+  }
+  /** Fog: which doors hide their gold this round (about half the open ones). */
+  function fogDoors(used, rng) {
+    return activeTiles(used).filter(function () { return rngOr(rng)() < 0.5; });
+  }
+  /** Rain: maybe slide a claim onto a standing neighbour. Returns the new door, or the same one. */
+  function slipClaim(claim, used, size, blocked, rng) {
+    if (typeof claim !== 'number' || rngOr(rng)() >= SLIP_CHANCE) return claim;
+    var opts = gridNeighbors(claim, size).filter(function (j) { return !isUsed(used, j) && (blocked || []).indexOf(j) === -1; });
+    return opts.length ? opts[Math.floor(rngOr(rng)() * opts.length)] : claim;
+  }
+  /** Storm: shuffle the gold among the standing ordinary doors. */
+  function stormShuffle(values, kinds, used, rng) {
+    var idx = activeTiles(used).filter(function (i) { return (kinds || '').charAt(i) === 'n'; });
+    var vals = idx.map(function (i) { return values[i]; });
+    for (var k = vals.length - 1; k > 0; k--) { var j = Math.floor(rngOr(rng)() * (k + 1)), x = vals[k]; vals[k] = vals[j]; vals[j] = x; }
+    var out = values.slice();
+    idx.forEach(function (i, k) { out[i] = vals[k]; });
+    return out;
+  }
+
+  // ---------------------------------------------------------- tie-breaker duel
+  /** The players tied for the lead at or over the target (2+), or null. */
+  function tiedLeaders(scores, target) {
+    var ids = Object.keys(scores).filter(function (id) { return scores[id] >= target; });
+    if (ids.length < 2) return null;
+    var top = Math.max.apply(null, ids.map(function (id) { return scores[id]; }));
+    var tied = ids.filter(function (id) { return scores[id] === top; });
+    return tied.length > 1 ? tied : null;
+  }
+  /** A tiny 3x3 duel hall: gold from 1 to 9, one door each. */
+  function duelHall(rng) {
+    var v = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (var k = v.length - 1; k > 0; k--) { var j = Math.floor(rngOr(rng)() * (k + 1)), x = v[k]; v[k] = v[j]; v[j] = x; }
+    return { values: v, kinds: 'nnnnnnnnn' };
+  }
+  /** Who won the duel round: the best round haul among the duelists, or null on another tie. */
+  function duelWinner(per, ids) {
+    var best = null, tie = false;
+    ids.forEach(function (id) {
+      var d = per[id] ? per[id].delta : -99;
+      if (best === null || d > per[best].delta) { best = id; tie = false; }
+      else if (d === per[best].delta) tie = true;
+    });
+    return tie ? null : best;
+  }
 
   /** Teams by seat order: 1st and 3rd knight are Azure, 2nd and 4th are Crimson. */
   function makeTeams(ids) { var t = {}; ids.forEach(function (id, i) { t[id] = i % 2 ? 'B' : 'A'; }); return t; }
@@ -760,7 +854,11 @@
     doorValue: doorValue, shownValue: shownValue, tileValue: tileValue,
     sanitizeMove: sanitizeMove, resolveRound: resolveRound,
     checkWinner: checkWinner, tallyVotes: tallyVotes, botMove: botMove,
-    generateRoomCode: generateRoomCode, normalizeRoomCode: normalizeRoomCode
+    generateRoomCode: generateRoomCode, normalizeRoomCode: normalizeRoomCode,
+    TRAINING: TRAINING, TRAIN_GOLD: TRAIN_GOLD, TRAIN_BONUS: TRAIN_BONUS,
+    RAID_BOSSES: RAID_BOSSES, raidHP: raidHP, raidWinner: raidWinner,
+    WEATHER: WEATHER, WEATHER_IDS: WEATHER_IDS, SLIP_CHANCE: SLIP_CHANCE, gridNeighbors: gridNeighbors, fogDoors: fogDoors, slipClaim: slipClaim, stormShuffle: stormShuffle,
+    tiedLeaders: tiedLeaders, duelHall: duelHall, duelWinner: duelWinner
   };
 });
  

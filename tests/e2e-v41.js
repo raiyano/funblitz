@@ -78,7 +78,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.waitForSelector('.dragon-fly', { timeout: 2000 });
   await S.waitForTimeout(900);
   await shot(S, 'v41-05-shop');
-  assert.equal(await S.evaluate(() => window.__tb.profile.purse), 600 - 60 - 250);
+  assert.equal(await S.evaluate(() => window.__tb.profile.purse), 600 - 60 - 250 + 10);   // +10: the shop lesson
   await S.click('#modal-shop .modal-x');
   await S.click('#btn-solo');
   await S.waitForSelector('#screen-lobby.active');
