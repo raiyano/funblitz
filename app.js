@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v4.0.0)
+ * Trapdoor Blitz: Castle Edition (v4.1.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '4.0.0';
+  var APP_VERSION = '4.1.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -46,7 +46,7 @@ var FIREBASE_CONFIG = {
   var BOT_NAMES = ['Sir Botsworth', 'Lady Gearwyn', 'Sir Clank', 'Dame Cogsley', 'Sir Rivet'];
   var CARD_ICON = { shield: '🛡️', scout: '👁️', double: '☠️', rush: '✨' };
   var NEAR_WIN = 5;               // "close to victory" glow when this near the target
-  var MODE_ICON = { classic: '⚔️', quick: '⚡', sudden: '💀', bo3: '🏆', chaos: '🌀', marathon: '🏃' };
+  var MODE_ICON = { classic: '⚔️', quick: '⚡', sudden: '💀', bo3: '🏆', chaos: '🌀', marathon: '🏃', teams: '🤝', tourney: '🏟️' };
  
   function diag(kind, msg) { if (window.TB_DIAG) window.TB_DIAG.add(kind, msg); }
   function alarm(title, msg) { if (window.TB_ALERT) window.TB_ALERT(title, msg); }
@@ -137,9 +137,15 @@ var FIREBASE_CONFIG = {
     try { p = JSON.parse(store('tb-profile') || '{}') || {}; } catch (e) { p = {}; }
     return { wins: p.wins || 0, games: p.games || 0, color: p.color || 'azure', crest: p.crest || 'cross', seen: p.seen || {},
              deeds: p.deeds || {}, botLevel: p.botLevel || 'normal', quest: p.quest || null, coached: !!p.coached,
-             hero: L.HEROES[p.hero] ? p.hero : 'knight', map: p.map || 'hall' };
+             hero: L.HEROES[p.hero] ? p.hero : 'knight', map: p.map || 'hall',
+             purse: p.purse || 0, owned: p.owned || { skin: { oak: 1 }, fall: { dust: 1 }, dance: { confetti: 1 } },
+             equip: p.equip || { skin: 'oak', fall: 'dust', dance: 'confetti' },
+             climb: p.climb || { best: 0, stars: {} }, fc: p.fc || null, friends: p.friends || [] };
   })();
   function saveProfile() { store('tb-profile', JSON.stringify(profile)); }
+  if (!profile.fc) { profile.fc = L.friendCode(); saveProfile(); }
+  // Local test mode only: give this tab its own friend code (tabs share one profile).
+  if (forceLocal && params.get('fc')) profile.fc = L.normalizeFriendCode(params.get('fc'));
   function deedCount() { return Object.keys(profile.deeds).length; }
   function unlocked(item) { return profile.wins >= (item.wins || 0) && deedCount() >= (item.deeds || 0); }
   function lockText(item) { return item.deeds ? '🔒 ' + item.deeds + ' deeds' : '🔒 ' + item.wins + ' wins'; }
@@ -234,6 +240,7 @@ var FIREBASE_CONFIG = {
     keepAwake(screen !== 'home');
     if (Sound) Sound.setMood(screen === 'game' ? 'battle' : 'menu');
     document.body.setAttribute('data-screen', screen);
+    if (typeof updatePresence === 'function') updatePresence();
     document.querySelectorAll('.screen').forEach(function (s) {
       s.classList.toggle('active', s.id === 'screen-' + screen);
     });
@@ -485,6 +492,231 @@ var FIREBASE_CONFIG = {
     };
   })();
  
+  // ------------------------------------------------------------ castle climb
+  function renderFloors() {
+    var c = profile.climb;
+    $('floors').innerHTML = L.CAMPAIGN.map(function (f, i) {
+      var open = i <= c.best, st = c.stars[i] || 0;
+      return '<li class="floor' + (open ? '' : ' locked') + (st ? ' done' : '') + '"><button data-floor="' + i + '"' + (open ? '' : ' disabled') + '>' +
+        '<span class="fl-ic">' + (open ? f.icon : '🔒') + '</span><span class="fl-t"><small>Floor ' + f.id + '</small><b>' + esc(f.name) + '</b>' +
+        '<i>' + (open ? esc(f.boss.map(function (b) { return b.name; }).join(' & ')) : 'Beat floor ' + i + ' to open') + '</i></span>' +
+        '<span class="fl-st">' + (open ? '★★★'.slice(0, st) + '<em>' + '★★★'.slice(st) + '</em>' : '') + '</span></button></li>';
+    }).reverse().join('');
+  }
+  $('btn-climb').addEventListener('click', function () { renderFloors(); $('modal-climb').hidden = false; });
+  $('floors').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-floor]');
+    if (!b || b.disabled) return;
+    $('modal-climb').hidden = true;
+    createRoom(true, +b.dataset.floor);
+  });
+
+  // ------------------------------------------------------------ shop + cosmetics
+  var shopKind = 'skin';
+  function applyCosmetics() {
+    L.SHOP.skin.forEach(function (x) { document.body.classList.toggle('skin-' + x.id, profile.equip.skin === x.id); });
+    $('purse-home').textContent = profile.purse + '🪙';
+  }
+  function renderShop() {
+    $('purse-shop').textContent = profile.purse;
+    var tabs = $('shop-tabs').children;
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].dataset.k === shopKind);
+    $('shop-grid').innerHTML = L.SHOP[shopKind].map(function (x) {
+      var own = !!(profile.owned[shopKind] && profile.owned[shopKind][x.id]);
+      var on = profile.equip[shopKind] === x.id;
+      var act = on ? 'Equipped ✓' : own ? 'Equip' : x.price + ' 🪙';
+      return '<button class="ware' + (on ? ' on' : '') + (own ? ' own' : profile.purse < x.price ? ' poor' : '') + '" data-id="' + x.id + '">' +
+        '<span class="ware-pv pv-' + shopKind + ' pv-' + x.id + '">' + x.icon + '</span><b>' + esc(x.name) + '</b><small>' + act + '</small></button>';
+    }).join('');
+  }
+  $('btn-shop').addEventListener('click', function () { renderShop(); $('modal-shop').hidden = false; });
+  $('shop-tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-k]');
+    if (!b) return;
+    shopKind = b.dataset.k; renderShop(); Sound.tap('claim');
+  });
+  $('shop-grid').addEventListener('click', function (e) {
+    var b = e.target.closest('.ware');
+    if (!b) return;
+    var x = L.shopItem(shopKind, b.dataset.id);
+    profile.owned[shopKind] = profile.owned[shopKind] || {};
+    if (!profile.owned[shopKind][x.id]) {
+      if (profile.purse < x.price) { toast('Thou needest ' + (x.price - profile.purse) + ' more gold.'); Sound.tap('trap'); return; }
+      profile.purse -= x.price;
+      profile.owned[shopKind][x.id] = 1;
+      Sound.coins(8); FX.burstAt(b, 'gold', 30); buzz([20, 30, 20]);
+      toast('Bought: ' + x.icon + ' ' + x.name + '!');
+    } else Sound.tap('claim');
+    profile.equip[shopKind] = x.id;
+    saveProfile();
+    applyCosmetics();
+    renderShop();
+    if (shopKind === 'dance') celebrate(x.id, true);
+    if (shopKind === 'fall') FX.burstAt(b, fallKind(), 24);
+    if (roomCode && room && room.players && room.players[myId] && shopKind === 'dance') net.set('rooms/' + roomCode + '/players/' + myId + '/dance', x.id);
+  });
+  function fallKind() { return { embers: 'fire', sparkle: 'spark', bubbles: 'bubble' }[profile.equip.fall] || 'dust'; }
+
+  /** Victory dance: the winner's choice plays on every screen in the room. */
+  function celebrate(kind, preview) {
+    var n = preview ? 0.5 : 1;
+    if (kind === 'coins') { FX.coinrain(120 * n); Sound.coins(10); }
+    else if (kind === 'fireworks') {
+      for (var i = 0; i < (preview ? 3 : 7); i++) (function (k) {
+        setTimeout(function () {
+          var x = innerWidth * (0.15 + Math.random() * 0.7), y = innerHeight * (0.12 + Math.random() * 0.35);
+          FX.at(x, y, k % 2 ? 'gold' : 'steel', 40); FX.at(x, y, 'spark', 30);
+          Sound.explosion && k < 4 && Sound.coins(3);
+        }, k * 380);
+      })(i);
+    } else if (kind === 'dragon') {
+      var d = document.createElement('div');
+      d.className = 'dragon-fly';
+      d.textContent = '🐉';
+      document.body.appendChild(d);
+      Sound.dragon();
+      var t0 = performance.now();
+      (function trail() {
+        var k = (performance.now() - t0) / 2600;
+        if (k > 1 || !d.isConnected) return;
+        var r = d.getBoundingClientRect();
+        FX.at(r.left + r.width * 0.15, r.top + r.height * 0.55, 'fire', 6);
+        requestAnimationFrame(trail);
+      })();
+      setTimeout(function () { d.remove(); }, 2700);
+      FX.confetti(40 * n);
+    } else FX.confetti(120 * n);
+  }
+
+  // ------------------------------------------------------------ friends
+  // presence/{code}: who is online and in which room. invites/{code}/{from}: one-tap invites.
+  var friendsOk = null;          // null: not checked yet, false: database rules missing
+  var friendState = {}, friendSubs = {}, lastInvite = null, seenInvites = {};
+  var FRIEND_RULES = '"presence": { "$fc": { ".read": true, ".write": true } },\n"invites": { "$fc": { ".read": true, ".write": true } }';
+  function isFriend(fc) { return profile.friends.some(function (f) { return f.fc === fc; }); }
+  function presenceNow() {
+    var inRoom = roomCode && net === mainNet && room && room.players && room.players[myId] && !room.solo;
+    return { n: getName() || 'Knight', r: inRoom && room.status === 'lobby' ? roomCode : null, s: inRoom ? room.status : 'home', t: mainNet.serverNow() };
+  }
+  var presTimer = null;
+  function updatePresence() {
+    if (!friendsOk) return;
+    clearTimeout(presTimer);
+    presTimer = setTimeout(function () { mainNet.set('presence/' + profile.fc, presenceNow()).catch(function () {}); }, 300);
+  }
+  function startFriends() {
+    var path = 'presence/' + profile.fc;
+    mainNet.set(path, presenceNow()).then(function () {
+      friendsOk = true;
+      diag('friends', 'presence ok');
+      mainNet.onDisconnectSet(path, null);
+      mainNet.onConnectionChange(function (c) { if (c && friendsOk) { mainNet.onDisconnectSet(path, null); updatePresence(); } });
+      profile.friends.forEach(function (f) { watchFriend(f.fc); });
+      mainNet.on('invites/' + profile.fc, onInvites, function () {});
+      renderFriends();
+    }, function (e) {
+      friendsOk = false;
+      diag('friends', 'presence refused: ' + (e && e.message));
+      renderFriends();
+    });
+  }
+  mainReady.then(function () {
+    var tries = 0;
+    (function wait() {
+      if (dbConnected) return startFriends();
+      if (++tries < 40) setTimeout(wait, 500);
+    })();
+  }).catch(function () {});
+  function watchFriend(fc) {
+    if (friendSubs[fc] || !friendsOk) return;
+    friendSubs[fc] = mainNet.on('presence/' + fc, function (v) {
+      friendState[fc] = v;
+      var f = profile.friends.filter(function (x) { return x.fc === fc; })[0];
+      if (f && v && v.n && f.name !== v.n) { f.name = v.n; saveProfile(); }
+      renderFriends();
+    }, function () {});
+  }
+  function onInvites(all) {
+    var best = null;
+    Object.keys(all || {}).forEach(function (from) {
+      var x = all[from];
+      if (!x || seenInvites[from + x.t] || mainNet.serverNow() - x.t > 3 * 60 * 1000) return;
+      if (!best || x.t > best.t) best = { from: from, name: x.n, room: x.r, t: x.t };
+    });
+    if (!best) return;
+    seenInvites[best.from + best.t] = 1;
+    lastInvite = best;
+    if (roomCode === best.room) return;
+    $('invite-text').textContent = '👥 ' + best.name + ' invites thee to room ' + best.room + '!';
+    $('invite-pop').hidden = false;
+    Sound.card(); buzz([30, 60, 30]);
+    mainNet.remove('invites/' + profile.fc + '/' + best.from).catch(function () {});
+  }
+  $('invite-no').addEventListener('click', function () { $('invite-pop').hidden = true; });
+  $('invite-join').addEventListener('click', function () {
+    $('invite-pop').hidden = true;
+    if (lastInvite) joinCode(lastInvite.room);
+  });
+  function joinCode(code) {
+    if (roomCode) leaveRoom();
+    els.code.value = code;
+    $('modal-friends').hidden = true;
+    if (!getName()) { show('home'); showError('Enter thy name, then tap Join Room.'); els.name.focus(); return; }
+    joinRoom();
+  }
+  function renderFriends() {
+    $('my-fc').textContent = profile.fc;
+    var on = 0;
+    var canInvite = roomCode && net === mainNet && room && !room.solo && room.status === 'lobby';
+    $('friend-list').innerHTML = profile.friends.length ? profile.friends.map(function (f) {
+      var v = friendState[f.fc];
+      var online = !!v;
+      if (online) on++;
+      var where = !friendsOk ? '' : !online ? 'Offline' : v.r ? 'In room ' + v.r : v.s === 'playing' || v.s === 'vote' || v.s === 'over' ? 'In a battle' : 'Online';
+      var btn = !online ? '' : canInvite && v.r !== roomCode ? '<button class="btn primary sm" data-invite="' + f.fc + '">Invite</button>'
+        : v.r && v.r !== roomCode ? '<button class="btn secondary sm" data-joinroom="' + v.r + '">Join</button>' : '';
+      return '<li><span class="dot' + (online ? ' on' : '') + '"></span><span class="fn"><b>' + esc(f.name || f.fc) + '</b><small>' +
+        esc(where || f.fc) + '</small></span>' + btn + '<button class="kick" data-unfriend="' + f.fc + '" aria-label="Remove friend">✕</button></li>';
+    }).join('') : '<li class="empty">No friends yet. Share thy code, or tap ＋ next to a knight in a room.</li>';
+    $('friends-online').textContent = friendsOk && on ? on + ' online' : '';
+    $('friends-error').innerHTML = friendsOk === false ? 'Friends need a one-time database update. Paste these two rules into Firebase → Realtime Database → Rules (inside "rules"), then Publish:<pre>' + esc(FRIEND_RULES) + '</pre>' : '';
+  }
+  function addFriend(fc, name) {
+    fc = L.normalizeFriendCode(fc);
+    if (fc.length !== 6) { $('friends-error').textContent = 'Friend codes are 6 letters and numbers.'; return false; }
+    if (fc === profile.fc) { $('friends-error').textContent = 'That is thy own code!'; return false; }
+    if (isFriend(fc)) { $('friends-error').textContent = 'Already thy friend.'; return false; }
+    profile.friends.push({ fc: fc, name: name || '' });
+    saveProfile();
+    watchFriend(fc);
+    renderFriends();
+    Sound.card();
+    return true;
+  }
+  $('btn-friends').addEventListener('click', function () { renderFriends(); $('modal-friends').hidden = false; });
+  $('btn-invite').addEventListener('click', function () { renderFriends(); $('modal-friends').hidden = false; });
+  $('btn-add-friend').addEventListener('click', function () {
+    if (addFriend($('input-fc').value)) { $('input-fc').value = ''; toast('👥 Friend added!'); }
+  });
+  $('input-fc').addEventListener('input', function () { var v = L.normalizeFriendCode(this.value); if (v !== this.value) this.value = v; });
+  $('btn-copy-fc').addEventListener('click', function () {
+    copyText(profile.fc).then(function (ok) { toast(ok ? 'Friend code copied: ' + profile.fc : profile.fc); });
+  });
+  $('friend-list').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.unfriend) {
+      profile.friends = profile.friends.filter(function (f) { return f.fc !== b.dataset.unfriend; });
+      saveProfile();
+      if (friendSubs[b.dataset.unfriend]) { friendSubs[b.dataset.unfriend](); delete friendSubs[b.dataset.unfriend]; }
+      renderFriends();
+    } else if (b.dataset.invite) {
+      mainNet.set('invites/' + b.dataset.invite + '/' + profile.fc, { n: getName() || 'Knight', r: roomCode, t: mainNet.serverNow() }).then(function () {
+        b.textContent = 'Sent ✓'; b.disabled = true; Sound.card();
+      }, function () { toast('Could not send the invite.'); });
+    } else if (b.dataset.joinroom) joinCode(b.dataset.joinroom);
+  });
+
   // ------------------------------------------------------------ settings: sound, music, vibration
   var vibeOn = store('tb-vibe') !== '0';
   function buzz(pattern) { if (vibeOn && navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} } }
@@ -577,6 +809,12 @@ var FIREBASE_CONFIG = {
           s = rand(15, 70);
           p.shape = 'dust'; p.vx = Math.cos(a) * s; p.vy = Math.sin(a) * s * 0.4 + 20; p.g = 160; p.max = rand(0.6, 1.1); p.size = rand(1.2, 3);
           p.color = Math.random() < 0.5 ? '#6b5440' : '#3e3026';
+        } else if (kind === 'bubble') {
+          s = rand(20, 90);
+          p.shape = 'bubble'; p.vx = Math.cos(a) * s; p.vy = -rand(30, 110); p.g = -30; p.max = rand(0.8, 1.4); p.size = rand(2.5, 5.5); p.drag = 0.97;
+        } else if (kind === 'coinrain') {
+          p.x = rand(W); p.y = rand(-H * 0.5, -10);
+          p.shape = 'coin'; p.vx = rand(-20, 20); p.vy = rand(80, 220); p.g = 260; p.max = rand(2.4, 3.6); p.size = rand(4, 7);
         } else if (kind === 'confetti') {
           p.x = rand(W); p.y = rand(-H * 0.4, -10);
           p.shape = 'confetti'; p.vx = rand(-40, 40); p.vy = rand(60, 160); p.g = 40; p.max = rand(3, 5); p.size = rand(5, 9);
@@ -643,6 +881,11 @@ var FIREBASE_CONFIG = {
           ctx.globalAlpha = a * 0.35;
           ctx.fillStyle = '#2a2420';
           ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1.6 - a), 0, 6.283); ctx.fill();
+        } else if (p.shape === 'bubble') {
+          ctx.globalAlpha = a * 0.8;
+          ctx.strokeStyle = 'rgba(190,235,255,.9)'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 6.283); ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(p.x - p.size * 0.4, p.y - p.size * 0.5, 1.5, 1.5);
         } else if (p.shape === 'dust') {
           ctx.globalAlpha = a;
           ctx.fillStyle = p.color;
@@ -669,7 +912,9 @@ var FIREBASE_CONFIG = {
     return {
       burstAt: function (el, kind, n) { if (!el) return; var c = at(el); burst(c.x, c.y, kind, n); },
       burst: burst,
-      confetti: function (n) { burst(0, 0, 'confetti', n || 120); }
+      confetti: function (n) { burst(0, 0, 'confetti', n || 120); },
+      coinrain: function (n) { burst(0, 0, 'coinrain', n || 90); },
+      at: function (x, y, kind, n) { burst(x, y, kind, n); }
     };
   })();
  
@@ -698,7 +943,14 @@ var FIREBASE_CONFIG = {
     var ids = activeIds(r);
     return ids.length >= 2 && ids.every(function (id) { return r.players[id].bot || r.players[id].online; });
   }
-  function modeOf(r) { return L.MODES[r && r.mode] || L.MODES.classic; }
+  function modeOf(r) {
+    var m = L.MODES[r && r.mode] || L.MODES.classic;
+    var f = r && typeof r.campaign === 'number' ? L.CAMPAIGN[r.campaign] : null;
+    if (f) return { id: 'climb', name: 'Floor ' + f.id + ': ' + f.name, desc: f.story, target: f.target, penalty: 3 };
+    return m;
+  }
+  function myWin(r) { return !!r && (r.teams ? !!r.winTeam && r.teams[myId] === r.winTeam : r.winner === myId); }
+  var TEAM_NAME = { A: 'Azure', B: 'Crimson' };
   function getName() { return els.name.value.trim().replace(/\s+/g, ' ').slice(0, 14); }
   function blankStats() { return { sprung: 0, hit: 0, clash: 0, treasure: 0, best: 0, cursed: 0, haul: 0 }; }
   function usedOf(rd) { return (rd && typeof rd.used === 'string' && rd.used.length === rd.values.length) ? rd.used : L.freshUsed(rd.values.length); }
@@ -721,7 +973,7 @@ var FIREBASE_CONFIG = {
   }
  
   function myPlayerRecord(name, seat, t) {
-    return { name: name, ready: false, online: true, seat: seat, joinedAt: t, hero: profile.hero,
+    return { name: name, ready: false, online: true, seat: seat, joinedAt: t, hero: profile.hero, fc: profile.fc, dance: profile.equip.dance,
              color: profile.color, crest: profile.crest, title: L.titleFor(profile.wins) };
   }
  
@@ -771,6 +1023,7 @@ var FIREBASE_CONFIG = {
   }
   renderProfile();
   renderQuest();
+  applyCosmetics();
   els.name.addEventListener('input', renderProfile);
   $('btn-armory').addEventListener('click', function () { renderProfile(); $('modal-armory').hidden = false; });
   $('modal-armory').addEventListener('click', function (e) {
@@ -821,7 +1074,8 @@ var FIREBASE_CONFIG = {
     alarm(what + ' failed', m);
   }
  
-  function createRoom(solo) {
+  function createRoom(solo, climbIdx) {
+    var floor = typeof climbIdx === 'number' ? L.CAMPAIGN[climbIdx] : null;
     var name = requireName();
     if (!name) return;
     showError('');
@@ -842,7 +1096,17 @@ var FIREBASE_CONFIG = {
           nr.botLevel = profile.botLevel;
           nr.map = L.MAPS[profile.map] ? profile.map : 'hall';
           nr.event = L.eventFor();
-          if (solo) {
+          if (floor) {
+            nr.solo = true;
+            nr.campaign = climbIdx;
+            nr.map = floor.map;
+            nr.event = floor.event;
+            floor.boss.forEach(function (b, i) {
+              var rec = botRecord(players, i + 1, t);
+              rec.name = b.name; rec.hero = b.hero; rec.level = b.level; rec.style = b.style || null; rec.title = 'Boss';
+              players['boss' + i + Math.random().toString(36).slice(2, 6)] = rec;
+            });
+          } else if (solo) {
             nr.solo = true;
             var bid = 'bot' + Math.random().toString(36).slice(2, 7);
             players[bid] = botRecord(players, 1, t);
@@ -1009,6 +1273,8 @@ var FIREBASE_CONFIG = {
     els.banner.hidden = true;
     renderProfile();
     renderQuest();
+    applyCosmetics();
+    document.body.classList.remove('climbing', 'spectating');
     show('home');
   }
  
@@ -1035,6 +1301,7 @@ var FIREBASE_CONFIG = {
     else if (r.status === 'playing' && r.round) renderGame(r);
     else if (r.status === 'over') renderResult(r);
     renderEmotes(r);
+    renderTeamChat(r);
   }
  
   // If the host drops, the first online human takes over the timers and bots.
@@ -1072,7 +1339,8 @@ var FIREBASE_CONFIG = {
     if (r.status === 'lobby') {
       var humans = humanIds(r);
       if (ids.length >= 2 && humans.every(function (id) { return r.players[id].ready && r.players[id].online; })) {
-        schedule('vote', now() + 700, startVote);
+        if (typeof r.campaign === 'number') schedule('climb', now() + 500, function () { startMatch('climb', false); });
+        else schedule('vote', now() + 700, startVote);
       } else if (hostTimer.key === 'vote') {
         clearTimeout(hostTimer.t); hostTimer.key = null;
       }
@@ -1091,7 +1359,8 @@ var FIREBASE_CONFIG = {
     }
     if (r.status === 'over') {
       if (r.interlude) schedule('next-' + r.matchId, r.nextAt, function () { startMatch(r.mode, true); });
-      else if (r.rematch && ids.length >= 2) schedule('rematch-' + r.rematch + r.matchId, now() + 200, startVote);
+      else if (r.rematch && ids.length >= 2) schedule('rematch-' + r.rematch + r.matchId, now() + 200,
+        typeof r.campaign === 'number' ? function () { startMatch('climb', false); } : startVote);
       return;
     }
     var rd = r.round;
@@ -1129,6 +1398,8 @@ var FIREBASE_CONFIG = {
   }
   els.addBot.addEventListener('click', addBot);
   els.playerList.addEventListener('click', function (e) {
+    var f = e.target.closest('[data-addf]');
+    if (f) { if (addFriend(f.dataset.addf, f.dataset.name)) { toast('👥 ' + f.dataset.name + ' is now thy friend!'); if (room) renderLobby(room); } return; }
     var b = e.target.closest('[data-kick]');
     if (!b || !room || room.hostId !== myId || room.status !== 'lobby') return;
     net.remove('rooms/' + roomCode + '/players/' + b.dataset.kick);
@@ -1148,7 +1419,8 @@ var FIREBASE_CONFIG = {
         if (!lr || !lr.round || lr.round.n !== rd.n || lr.round.phase !== 'choose') return;
         var hero = lr.players[id] && lr.players[id].hero;
         var ready = L.abilityReady(lr.abil && lr.abil[id], rd.n);
-        var mv = L.botMove(lr.round, lr.cards && lr.cards[id], null, { level: lr.botLevel, memory: botMem, hero: hero, abilityReady: ready });
+        var bp = lr.players[id] || {};
+        var mv = L.botMove(lr.round, lr.cards && lr.cards[id], null, { level: bp.level || lr.botLevel, memory: botMem, hero: hero, abilityReady: ready, style: bp.style || null });
         net.set('moves/' + code + '/r' + rd.n + '/' + id, mv);
         if (hero === 'mage' && ready && !lr.round.frozen && Math.random() < 0.55) {
           var open = L.activeTiles(L.markUsed(usedOf(lr.round), L.blockedDoors(lr.round)))
@@ -1268,6 +1540,7 @@ var FIREBASE_CONFIG = {
     net.transaction('rooms/' + code, function (cur) {
       if (!cur || cur.status !== 'vote' || !cur.vote || cur.vote.result) return;
       var t = roomIds(cur).length > L.MAX_PLAYERS ? { mode: 'tourney', tied: ['tourney'] } : L.tallyVotes(cur.vote.picks || {});
+      if (t.mode === 'teams' && roomIds(cur).length !== 4) t = { mode: 'classic', tied: ['classic'] };
       cur.vote.result = t.mode;
       cur.vote.tied = t.tied;
       cur.vote.revealEnd = now() + (t.tied.length > 1 ? 3400 : 2200);
@@ -1311,7 +1584,8 @@ var FIREBASE_CONFIG = {
     net.remove('moves/' + code).then(function () {
       return net.transaction('rooms/' + code, function (cur) {
         if (!cur || !cur.players) return;
-        if (nextGame ? !(cur.status === 'over' && cur.interlude) : !(cur.status === 'vote' && cur.vote && cur.vote.result === modeId)) return;
+        var climb = modeId === 'climb' && typeof cur.campaign === 'number' && (cur.status === 'lobby' || (cur.status === 'over' && cur.rematch));
+        if (!climb && (nextGame ? !(cur.status === 'over' && cur.interlude) : !(cur.status === 'vote' && cur.vote && cur.vote.result === modeId))) return;
         var mode = L.MODES[modeId] || L.MODES.classic;
         if (mode.tourney) {
           if (!nextGame || !cur.tourney) seedTourney(cur);
@@ -1321,6 +1595,9 @@ var FIREBASE_CONFIG = {
         } else cur.bout = null;
         var ids = activeIds(cur);
         if (ids.length < 2) return;
+        if (mode.teams && ids.length !== 4) mode = L.MODES.classic;
+        cur.teams = mode.teams ? L.makeTeams(ids) : null;
+        cur.winTeam = null; cur.teamchat = null; cur.rematch = null;
         cur.status = 'playing';
         cur.mode = mode.id;
         cur.matchId = now();
@@ -1391,7 +1668,7 @@ var FIREBASE_CONFIG = {
         ids.forEach(function (id) { heroes[id] = cur.players[id].hero; pre[id] = (cur.scores && cur.scores[id]) || 0; });
         cur.abil = cur.abil || {};
         var out = L.resolveRound(cur.round, ids, moves || {}, {
-          streaks: cur.streaks, cards: cur.cards, penalty: mode.penalty, heroes: heroes, abil: cur.abil, scores: pre
+          streaks: cur.streaks, cards: cur.cards, penalty: mode.penalty, heroes: heroes, abil: cur.abil, scores: pre, teams: cur.teams || null
         });
         ids.forEach(function (id) { if (out.perPlayer[id].ab) cur.abil[id] = n; });
         learn(cur, out.perPlayer);
@@ -1427,7 +1704,12 @@ var FIREBASE_CONFIG = {
         cur.round.revealEnd = now() + L.REVEAL_MS;
         var sc = {};
         ids.forEach(function (id) { sc[id] = cur.scores[id]; });
-        cur.winner = L.checkWinner(sc, mode.target) || null;
+        if (cur.teams) {
+          cur.winTeam = L.checkWinner(L.teamScores(sc, cur.teams), mode.target) || null;
+          var mates = ids.filter(function (id) { return cur.teams[id] === cur.winTeam; });
+          mates.sort(function (a, b) { return (sc[b] || 0) - (sc[a] || 0); });
+          cur.winner = cur.winTeam ? mates[0] : null;
+        } else cur.winner = L.checkWinner(sc, mode.target) || null;
         return cur;
       });
     }).catch(function (e) { diag('host', 'resolve failed: ' + (e && e.message)); });
@@ -1508,7 +1790,8 @@ var FIREBASE_CONFIG = {
         : !p.online ? '<span class="tag off">Offline</span>'
         : p.ready ? '<span class="tag ready">Ready</span>'
         : '<span class="tag">Not ready</span>';
-      var kick = p.bot && isHost ? '<button class="kick" data-kick="' + esc(id) + '" aria-label="Remove ' + esc(p.name) + '">✕</button>' : '';
+      var kick = p.bot && isHost ? '<button class="kick" data-kick="' + esc(id) + '" aria-label="Remove ' + esc(p.name) + '">✕</button>'
+        : !p.bot && !mine && p.fc && !isFriend(p.fc) ? '<button class="kick addf" data-addf="' + esc(p.fc) + '" data-name="' + esc(p.name) + '" aria-label="Add ' + esc(p.name) + ' as a friend">＋</button>' : '';
       return '<li class="' + (mine ? 'me' : 'opp') + '"><span class="avatar">' + shieldSVG(lk[id].hex, lk[id].crest) + '</span>' +
         '<span class="pname">' + esc(p.name) + (mine ? ' (you)' : '') + (id === r.hostId ? ' ♛' : '') +
         '<small>' + esc(p.title || 'Squire') + (L.HEROES[p.hero] ? ' · ' + L.HEROES[p.hero].icon + ' ' + L.HEROES[p.hero].name : '') + '</small></span>' + tag + kick + '</li>';
@@ -1517,6 +1800,16 @@ var FIREBASE_CONFIG = {
     els.addBot.hidden = !isHost || ids.length >= L.ROOM_MAX;
     renderBotLevel(r);
     renderOptions(r);
+    $('btn-invite').hidden = solo || net !== mainNet;
+    updatePresence();
+    var floor = typeof r.campaign === 'number' ? L.CAMPAIGN[r.campaign] : null;
+    document.body.classList.toggle('climbing', !!floor);
+    if (floor) {
+      $('code-label').textContent = 'Castle Climb · Floor ' + floor.id + ' of ' + L.CAMPAIGN.length;
+      els.lobbyCode.textContent = floor.icon + ' ' + floor.name;
+      els.addBot.hidden = true;
+      $('bot-level').hidden = true;
+    }
  
     var me = r.players[myId];
     var w = Object.keys(r.watchers || {}).map(function (id) { return r.watchers[id].name; });
@@ -1530,8 +1823,13 @@ var FIREBASE_CONFIG = {
       return;
     }
     els.ready.disabled = false;
-    els.ready.textContent = me.ready ? 'Ready ✓ (tap to cancel)' : "I'm Ready";
+    els.ready.textContent = floor ? '⚔ Fight!' : me.ready ? 'Ready ✓ (tap to cancel)' : "I'm Ready";
     els.ready.classList.toggle('is-ready', !!me.ready);
+    if (floor) {
+      els.lobbyHint.textContent = '“' + floor.story + '” First to ' + floor.target + ' gold.';
+      els.lobbyCrowns.textContent = '';
+      return;
+    }
  
     var humans = humanIds(r);
     var waiting = humans.filter(function (id) { return id !== myId && !r.players[id].ready; });
@@ -1635,7 +1933,7 @@ var FIREBASE_CONFIG = {
         return '<i style="background:' + lk[id].hex + '">' + esc(shortName(r, id).charAt(0)) + '</i>';
       }).join('');
       var big = roomIds(r).length > L.MAX_PLAYERS;
-      var off = big && k !== 'tourney';
+      var off = (big && k !== 'tourney') || (k === 'teams' && roomIds(r).length !== 4);
       cards[i].classList.toggle('off', off);
       cards[i].disabled = !!v.result || off || isWatcher(r);
     }
@@ -1842,6 +2140,12 @@ var FIREBASE_CONFIG = {
     if (!tile || isLocked()) return;
     var i = +tile.dataset.i;
     if (L.isUsed(usedOf(room.round), i)) return;
+    if (pingAim) {
+      pingAim = false;
+      sendTeam({ i: i });
+      tile.classList.add('pinged'); setTimeout(function () { tile.classList.remove('pinged'); }, 1500);
+      return;
+    }
     if (aiming) {
       aiming = false;
       var n = room.round.n;
@@ -2050,12 +2354,12 @@ var FIREBASE_CONFIG = {
   function buildHud(r) {
     var ids = activeIds(r);
     var lk = looks(r);
-    var key = ids.join(',') + '|' + ids.map(function (id) { return lk[id].hex + lk[id].crest + (r.players[id].hero || ''); }).join('');
+    var key = ids.join(',') + '|' + ids.map(function (id) { return lk[id].hex + lk[id].crest + (r.players[id].hero || '') + (r.teams ? r.teams[id] : ''); }).join('');
     if (key === hudKey) return;
     hudKey = key;
     els.players.style.setProperty('--n', ids.length);
     els.players.innerHTML = ids.map(function (id) {
-      return '<div class="hp' + (id === myId ? ' me' : '') + '" data-id="' + esc(id) + '">' +
+      return '<div class="hp' + (id === myId ? ' me' : '') + (r.teams ? ' team-' + r.teams[id] : '') + '" data-id="' + esc(id) + '">' +
         '<span class="hp-shield">' + shieldSVG(lk[id].hex, lk[id].crest) + '<span class="hp-score">0</span></span>' +
         '<span class="hp-name">' + (L.HEROES[r.players[id].hero] ? '<i class="hero-ic">' + L.HEROES[r.players[id].hero].icon + '</i>' : '') +
         esc(shortName(r, id) === 'You' ? 'You' : playerName(r, id)) + '</span>' +
@@ -2112,7 +2416,7 @@ var FIREBASE_CONFIG = {
       hp.classList.toggle('offline', !p.bot && !p.online);
       // Close to victory: the shield glows, and everyone hears about it once.
       var sc = (r.scores && r.scores[id]) || 0, target = modeOf(r).target;
-      var near = r.status === 'playing' && sc >= target - NEAR_WIN && sc < target;
+      var near = !r.teams && r.status === 'playing' && sc >= target - NEAR_WIN && sc < target;
       hp.classList.toggle('near', near);
       if (near && matchTrack.id === r.matchId && !matchTrack.nearSeen[id]) {
         matchTrack.nearSeen[id] = 1;
@@ -2143,7 +2447,10 @@ var FIREBASE_CONFIG = {
     var md = modeOf(r);
     buildHud(r);
     els.round.textContent = (r.series ? 'Game ' + r.series.game + ' · ' : '') + 'Round ' + rd.n;
-    els.target.textContent = md.name + ' · ' + md.target;
+    if (r.teams) {
+      var ts = L.teamScores(r.phase === 'reveal' ? r.scores : r.scores, r.teams);
+      els.target.innerHTML = '<span class="tA">Azure ' + ts.A + '</span> · <span class="tB">' + ts.B + ' Crimson</span> /' + md.target;
+    } else els.target.textContent = md.name + ' · ' + md.target;
  
     if (matchTrack.id !== r.matchId) matchTrack = { id: r.matchId, worstGap: 0, nearSeen: {} };
     if (r.matchId !== shownMatch) {
@@ -2365,7 +2672,7 @@ var FIREBASE_CONFIG = {
           t.classList.add('falling');
           t.disabled = true;
           buzz(12);
-          FX.burstAt(t, 'dust', 10);
+          FX.burstAt(t, fallKind(), fallKind() === 'dust' ? 10 : 16);
         });
         Sound.collapse();
       }, FALL_AT_MS));
@@ -2551,6 +2858,43 @@ var FIREBASE_CONFIG = {
     copyText(url).then(function (ok) { toast(ok ? '🔗 Replay link ready to share!' : 'Could not copy the link.'); });
   });
 
+  // ------------------------------------------------------------ team chat (only thy teammate sees it)
+  var TEAM_MSG = ['⬅ I take the left', '➡ I take the right', '👑 Trap the crown!', '⚠ Careful!'];
+  var pingAim = false, seenTeamMsg = 0;
+  function myTeam(r) { return r && r.teams && r.teams[myId]; }
+  els.teamToggle = $('team-toggle'); els.teamChat = $('team-chat');
+  els.teamToggle.addEventListener('click', function () { els.teamChat.hidden = !els.teamChat.hidden; els.emotes.hidden = true; });
+  els.teamChat.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-t]');
+    if (!b || !room || !myTeam(room)) return;
+    els.teamChat.hidden = true;
+    if (b.dataset.t === 'ping') { pingAim = true; toast('📍 Tap a door to point at it for thy teammate.'); return; }
+    sendTeam({ m: +b.dataset.t });
+  });
+  function sendTeam(x) {
+    x.by = myId; x.t = now();
+    net.set('rooms/' + roomCode + '/teamchat/' + myTeam(room), x);
+    Sound.emote();
+    toast('📣 Sent to thy teammate');
+  }
+  function renderTeamChat(r) {
+    var t = myTeam(r);
+    els.teamToggle.hidden = !t || r.status !== 'playing' || replay.on;
+    if (!t) return;
+    var x = r.teamchat && r.teamchat[t];
+    if (!x || x.t === seenTeamMsg || x.by === myId || now() - x.t > 8000) return;
+    seenTeamMsg = x.t;
+    var who = playerName(r, x.by);
+    if (typeof x.i === 'number' && tileEl(x.i)) {
+      var tl = tileEl(x.i);
+      tl.classList.remove('pinged'); void tl.offsetWidth; tl.classList.add('pinged');
+      setTimeout(function () { tl.classList.remove('pinged'); }, 4000);
+      toast('📍 ' + who + ' points at a door');
+    } else if (TEAM_MSG[x.m]) toast('📣 ' + who + ': ' + TEAM_MSG[x.m]);
+    Sound.emote();
+    buzz([15, 40, 15]);
+  }
+
   // ------------------------------------------------------------ emotes
   els.emoteToggle.addEventListener('click', function () {
     els.emotes.hidden = !els.emotes.hidden;
@@ -2664,7 +3008,7 @@ var FIREBASE_CONFIG = {
     els.hall.hidden = true;
     var ids = seatIds(r).filter(function (id) { return r.scores && r.scores[id] !== undefined; });
     var lk = looks(r);
-    var win = r.winner === myId;
+    var win = myWin(r);
     var md = modeOf(r);
     var interlude = !!r.interlude;
     var tour = !!(md.tourney && r.tourney);
@@ -2678,6 +3022,10 @@ var FIREBASE_CONFIG = {
     } else if (tour) {
       tt = win ? 'CHAMPION' : inTour ? 'DEFEAT' : 'TOURNEY OVER';
       eb = win ? 'Champion of the Realm!' : playerName(r, r.winner) + ' is Champion of the Realm';
+    } else if (r.teams) {
+      tt = !inBout ? 'BATTLE OVER' : win ? 'VICTORY' : 'DEFEAT';
+      var mates = ids.filter(function (id) { return r.teams[id] === r.winTeam; }).map(function (id) { return playerName(r, id); });
+      eb = 'Team ' + TEAM_NAME[r.winTeam] + ' wins! (' + mates.join(' & ') + ')';
     } else if (!inBout) {
       tt = 'BATTLE OVER'; eb = playerName(r, r.winner) + ' claims the crown';
     } else {
@@ -2691,7 +3039,10 @@ var FIREBASE_CONFIG = {
     $('bracket').innerHTML = tour ? bracketHTML(r) : '';
     document.querySelector('.result-card .stats').hidden = !inBout;
     var sl = $('series-line');
-    if (tour) {
+    if (r.teams) {
+      var ts = L.teamScores(r.scores, r.teams);
+      sl.textContent = 'Team Battle · Azure ' + ts.A + ' – ' + ts.B + ' Crimson';
+    } else if (tour) {
       var nb = interlude ? L.nextBout(tSlots(r), tWins(r)) : null;
       sl.textContent = 'Tournament' + (nb ? ' · Next: ' + playerName(r, nb.a) + ' vs ' + playerName(r, nb.b) : '');
     } else if (r.series) {
@@ -2704,7 +3055,8 @@ var FIREBASE_CONFIG = {
       var p = r.players[id];
       return '<li class="' + (id === myId ? 'me' : '') + '" style="--i:' + i + '"><span class="medal">' + medals[i] + '</span>' +
         '<span class="avatar">' + shieldSVG(lk[id].hex, lk[id].crest) + '</span><span class="rn">' + esc(p.name) +
-        (id === myId ? ' (you)' : '') + (p.left ? ' <small>left</small>' : '') + '</span><span class="rs">' + (r.scores[id] || 0) + '</span></li>';
+        (id === myId ? ' (you)' : '') + (p.left ? ' <small>left</small>' : '') + '</span>' +
+        (r.teams ? '<span class="team-tag t' + r.teams[id] + '">' + TEAM_NAME[r.teams[id]] + '</span>' : '') + '<span class="rs">' + (r.scores[id] || 0) + '</span></li>';
     }).join('');
     $('res-crowns').textContent = interlude ? '' : crownsLine(r);
     var st = (r.stats && r.stats[myId]) || blankStats();
@@ -2717,6 +3069,8 @@ var FIREBASE_CONFIG = {
     $('highlights').innerHTML = highlights(r, ids, lk);
     $('chronicle').innerHTML = chronicle(r, ids, lk);
     $('replay-row').hidden = !myReplay(r);
+    if (r.matchId !== recordedShown) { $('purse-note').hidden = true; recordedShown = r.matchId; }
+    renderClimbRow(r);
  
     var rb = $('btn-rematch');
     var others = roomIds(r).filter(function (id) { return id !== myId && !r.players[id].bot && r.players[id].online; });
@@ -2733,7 +3087,8 @@ var FIREBASE_CONFIG = {
       nextGameTimer = setInterval(tickBtn, 250);
     } else {
       rb.disabled = !canGo || !!r.rematch;
-      rb.textContent = !canGo ? 'Thy rivals have left' : r.rematch ? 'To the vote…' : 'Rematch';
+      rb.textContent = !canGo ? 'Thy rivals have left' : r.rematch ? 'To battle…' :
+        typeof r.campaign === 'number' ? (win ? 'Fight again' : 'Try again') : 'Rematch';
     }
  
     var key = 'end-' + r.matchId;
@@ -2741,8 +3096,10 @@ var FIREBASE_CONFIG = {
       shownMatch = key;
       (win ? Sound.win : Sound.lose)();
       buzz(win ? [80, 60, 80, 60, 220] : [180]);
+      var wp = r.players && r.players[r.winner];
+      var dance = wp && !wp.bot && wp.dance && L.shopItem('dance', wp.dance) ? wp.dance : 'confetti';
+      if (win || dance !== 'confetti') celebrate(dance, !!interlude);
       if (win) {
-        FX.confetti(interlude ? 60 : 120);
         setTimeout(function () { FX.burstAt($('result-crown'), 'gold', 50); }, 500);
       }
       recordResult(r);
@@ -2841,13 +3198,30 @@ var FIREBASE_CONFIG = {
     questDone[r.matchId] = 1;
     var st = (r.stats && r.stats[myId]) || {};
     var res = questState({
-      wins: r.winner === myId ? 1 : 0, matches: 1, gold: Math.max(0, (r.scores && r.scores[myId]) || 0),
+      wins: myWin(r) ? 1 : 0, matches: 1, gold: Math.max(0, (r.scores && r.scores[myId]) || 0),
       sprung: st.sprung || 0, treasure: st.treasure || 0, safe: st.safe || 0, cards: st.cards || 0
     });
     if (!res.just) return null;
     if (res.q.streak >= 3) earnDeeds(['devoted'], true);
     return res;
   }
+
+  var recordedShown = null;
+  function renderClimbRow(r) {
+    var c = typeof r.campaign === 'number' ? r.campaign : null;
+    $('climb-row').hidden = c === null;
+    if (c === null) return;
+    var next = c + 1 < L.CAMPAIGN.length && myWin(r) && profile.climb.best > c;
+    $('btn-climb-next').hidden = !next;
+    $('btn-rematch').textContent = myWin(r) ? 'Fight again' : 'Try again';
+  }
+  $('btn-climb-next').addEventListener('click', function () {
+    var c = room && room.campaign;
+    if (typeof c !== 'number') return;
+    leaveRoom();
+    createRoom(true, c + 1);
+  });
+  $('btn-climb-map').addEventListener('click', function () { leaveRoom(); renderFloors(); $('modal-climb').hidden = false; });
 
   function recordResult(r) {
     var note = $('unlock-note');
@@ -2867,15 +3241,35 @@ var FIREBASE_CONFIG = {
     var beforeDeeds = deedCount();
     var oldTitle = L.titleFor(before);
     profile.games++;
-    if (r.winner === myId) profile.wins++;
-    saveProfile();
+    if (myWin(r)) profile.wins++;
     var mySt = (r.stats && r.stats[myId]) || {};
+    // Gold for the shop, and Castle Climb progress.
+    var gain = L.matchPurse(r.scores && r.scores[myId], myWin(r));
+    var climbTop = false, climbNote = '';
+    if (typeof r.campaign === 'number' && r.scores) {
+      var best = 0;
+      activeIds(r).forEach(function (id) { if (id !== myId) best = Math.max(best, r.scores[id] || 0); });
+      var st = L.climbStars(myWin(r), (r.scores[myId] || 0) - best, (mySt.hit || 0) + (mySt.cursed || 0));
+      var had = profile.climb.stars[r.campaign] || 0;
+      if (st > had) { gain += 15 * (st - had); profile.climb.stars[r.campaign] = st; }
+      if (st && r.campaign + 1 > profile.climb.best) profile.climb.best = Math.min(L.CAMPAIGN.length - 1, r.campaign + 1);
+      if (st && r.campaign === L.CAMPAIGN.length - 1) climbTop = true;
+      climbNote = st ? '★★★'.slice(0, st) + ' Floor ' + L.CAMPAIGN[r.campaign].id + ' cleared! ' : '';
+    }
+    profile.purse += gain;
+    saveProfile();
+    applyCosmetics();
+    var pn = $('purse-note');
+    pn.textContent = climbNote + '+' + gain + ' 🪙 gold for the Merchant (purse: ' + profile.purse + ')';
+    pn.hidden = !gain && !climbNote;
+    if (gain) setTimeout(function () { Sound.coins(Math.min(10, 2 + gain / 5)); }, 900);
+    renderClimbRow(r);
     var newDeeds = earnDeeds(L.matchDeeds({
-      won: r.winner === myId, mode: r.mode, rounds: r.round ? r.round.n : 0, players: activeIds(r).length,
+      won: myWin(r), mode: r.mode, rounds: r.round ? r.round.n : 0, players: activeIds(r).length,
       hardBot: r.botLevel === 'hard' && botIds(r).length > 0, humans: humanIds(r).length, solo: !!r.solo,
       hit: mySt.hit || 0, cursed: mySt.cursed || 0,
       worstGap: matchTrack.id === r.matchId ? matchTrack.worstGap : 0,
-      series: !!(modeOf(r).bestOf && r.winner === myId), games: profile.games, tourney: tourMode
+      series: !!(modeOf(r).bestOf && myWin(r)), games: profile.games, tourney: tourMode && myWin(r), climbTop: climbTop
     }), true);
     var news = [];
     L.CRESTS.forEach(function (c) {
@@ -2915,9 +3309,12 @@ var FIREBASE_CONFIG = {
   wireModal(diagModal);
   wireModal($('modal-armory'));
   wireModal($('modal-settings'));
+  wireModal($('modal-climb'));
+  wireModal($('modal-shop'));
+  wireModal($('modal-friends'));
   $('btn-help').addEventListener('click', function () { helpModal.hidden = false; });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { helpModal.hidden = true; diagModal.hidden = true; $('modal-armory').hidden = true; $('modal-settings').hidden = true; }
+    if (e.key === 'Escape') { helpModal.hidden = true; diagModal.hidden = true; $('modal-armory').hidden = true; $('modal-settings').hidden = true; ['modal-climb', 'modal-shop', 'modal-friends'].forEach(function (m) { $(m).hidden = true; }); }
   });
  
   // ------------------------------------------------------------ connection check

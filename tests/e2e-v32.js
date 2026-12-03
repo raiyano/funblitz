@@ -36,7 +36,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.click('#btn-ready');
   await S.waitForSelector('#screen-vote.active', { timeout: 6000 });
   await S.waitForTimeout(800);
-  assert.equal(await S.locator('.mode-card').count(), 7);
+  assert.equal(await S.locator('.mode-card').count(), 8);
   await shot(S, 'v32-02-vote-6');
   const fit = await S.evaluate(() => { const s = document.getElementById('screen-vote'); return [s.scrollHeight, s.clientHeight]; });
   console.log('vote screen fit (SE)', fit);

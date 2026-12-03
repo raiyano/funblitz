@@ -1,6 +1,12 @@
-# Trapdoor Blitz: Castle Edition (v4.0.0)
+# Trapdoor Blitz: Castle Edition (v4.1.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 4.1:
+- **Team Battle** (exactly 4 knights): 2 vs 2, Azure vs Crimson by seat order, shared gold, first team to 40. Your teammate's traps never spring on you, Pickpocket never robs a teammate, and a private 🛡 team chat has quick calls plus "ping a door".
+- **Castle Climb**: a single-player story campaign of 8 floors, each with a boss who has its own trap habits (the Gatekeeper always traps his richest door, the Rat King only claims cheap ones, and so on) and its own hall and event. Win to unlock the next floor and earn 1 to 3 stars.
+- **The Merchant (shop)**: every match pays gold (thy score, plus 10 for a win, plus 15 per new Castle Climb star). Spend it on door skins, trapdoor effects (embers, sparkles, bubbles) and victory dances (coin rain, fireworks, a dragon flight) that everyone sees when you win.
+- **Friends**: each knight has a 6-letter friend code. Add friends by code (or tap ＋ beside a player in the lobby), see who is online and in which room, join them with one tap, or invite them into your room. Needs the two extra Firebase rules below (presence and invites).
 
 New in 4.0:
 - **Music and sound**: a looping lute tune (faster with war drums in battle), creaking trapdoors, clinking coins, a crowd cheer on wins. ⚙️ Settings toggles sound effects, music and vibration.
@@ -98,10 +104,18 @@ Open `http://localhost:8080` in two tabs. Create a room in one tab, then join it
         },
         ".write": "!newData.exists()"
       }
+    },
+    "presence": {
+      "$fc": { ".read": true, ".write": true }
+    },
+    "invites": {
+      "$fc": { ".read": true, ".write": true }
     }
   }
 }
 ```
+
+`presence` and `invites` (added in 4.1) power the friends list. Without them the rest of the game still works, and the Friends window shows these rules.
 
 The moves rule makes the database itself reject a move written after the round's deadline, using Firebase server time with a small allowance for network delay. This means a lagging or tampered client can't sneak in a late pick.
 
@@ -172,6 +186,7 @@ node --test tests/logic.test.js         # rules: scoring, traps, clash, win, roo
 # Two-player browser run (local mode): needs Playwright + Chrome
 npx http-server -p 8766 -s -c-1 . &
 node tests/e2e.js                       # (uses ?local=1) 2 players, solo vs 3 bots, Best of 3, landscape
+node tests/e2e-v41.js                   # 4.1: Castle Climb, shop + skins, friends + invites, Team Battle
 node tests/e2e-v40.js                   # 4.0: heroes, halls, events, replays, 8-seat tournament, watchers
 node tests/e2e-v32.js                   # 3.2: 6-mode vote, Chaos Hall, tips, chronicle, daily quest
 node tests/e2e-v31.js                   # 3.1: skill levels, Gold Rush, deeds, highlights (iPhone SE + Pixel 7)

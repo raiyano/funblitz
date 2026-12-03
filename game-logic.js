@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '4.0.0';
+  var VERSION = '4.1.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -68,9 +68,82 @@
     bo3:     { id: 'bo3', name: 'Best of 3', desc: 'Win 2 games to 15 gold', target: 15, penalty: 3, bestOf: 3 },
     chaos:   { id: 'chaos', name: 'Chaos Hall', desc: 'Mystery doors galore, a chest every round', target: 25, penalty: 3, mysteries: 8, chest: 1 },
     marathon:{ id: 'marathon', name: 'Marathon', desc: 'First to 40, cards every 2 rounds', target: 40, penalty: 3, cardEvery: 2 },
-    tourney: { id: 'tourney', name: 'Tournament', desc: '1v1 bracket, bouts to 15. Computer knights fill empty seats', target: 15, penalty: 3, tourney: true }
+    tourney: { id: 'tourney', name: 'Tournament', desc: '1v1 bracket, bouts to 15. Computer knights fill empty seats', target: 15, penalty: 3, tourney: true },
+    teams:   { id: 'teams', name: 'Team Battle', desc: '2 vs 2, shared gold, first team to 40. Needs 4 knights', target: 40, penalty: 3, teams: true },
+    climb:   { id: 'climb', name: 'Castle Climb', desc: 'Story battle', target: 15, penalty: 3, hidden: true }
   };
-  var MODE_IDS = ['classic', 'quick', 'sudden', 'bo3', 'chaos', 'marathon', 'tourney'];
+  var MODE_IDS = ['classic', 'quick', 'sudden', 'bo3', 'chaos', 'marathon', 'teams', 'tourney'];
+
+  /** Teams by seat order: 1st and 3rd knight are Azure, 2nd and 4th are Crimson. */
+  function makeTeams(ids) { var t = {}; ids.forEach(function (id, i) { t[id] = i % 2 ? 'B' : 'A'; }); return t; }
+  function teamScores(scores, teams) {
+    var out = { A: 0, B: 0 };
+    Object.keys(teams || {}).forEach(function (id) { out[teams[id]] += (scores && scores[id]) || 0; });
+    return out;
+  }
+
+  // ---------------------------------------------------------- story campaign
+  // Bosses: { name, level, hero, style }. style: 'topTrap' always traps the richest door,
+  // 'cheap' claims small doors and traps the crown and chest.
+  var CAMPAIGN = [
+    { id: 1, name: 'The Gate', icon: '🚪', target: 15, map: 'hall', event: null,
+      boss: [{ name: 'The Gatekeeper', level: 'easy', hero: 'knight', style: 'topTrap' }],
+      story: 'A grumbling old guard blocks the castle gate. He always guards his richest door. Claim the others!' },
+    { id: 2, name: 'The Cellar', icon: '🐀', target: 15, map: 'dungeon', event: null,
+      boss: [{ name: 'The Rat King', level: 'normal', hero: 'thief', style: 'cheap' }],
+      story: 'The Rat King nibbles at small doors and sets his traps on crowns and chests. Greed will cost thee here.' },
+    { id: 3, name: 'The Jesters’ Court', icon: '🃏', target: 20, map: 'hall', event: null,
+      boss: [{ name: 'Jester Pip', level: 'easy', hero: 'thief' }, { name: 'Jester Pop', level: 'normal', hero: 'knight' }],
+      story: 'Two jesters tumble out at once. They are silly, but there are two of them.' },
+    { id: 4, name: 'The Well', icon: '🧙', target: 20, map: 'moat', event: 'frost',
+      boss: [{ name: 'Witch of the Well', level: 'normal', hero: 'mage' }],
+      story: 'Ice creeps over the moat. The Witch freezes the very doors thou wantest most.' },
+    { id: 5, name: 'The Armory', icon: '🤖', target: 25, map: 'dungeon', event: null,
+      boss: [{ name: 'The Iron Golem', level: 'hard', hero: 'knight', style: 'topTrap' }],
+      story: 'The Iron Golem never forgets. It traps the richest door every single round.' },
+    { id: 6, name: 'The Gallery', icon: '🥷', target: 25, map: 'tower', event: 'goldmoon',
+      boss: [{ name: 'The Shadow Thief', level: 'hard', hero: 'thief' }],
+      story: 'Gold glitters on every door, and the Shadow Thief wants all of it. Keep thy purse close.' },
+    { id: 7, name: 'The Throne Room', icon: '👑', target: 25, map: 'hall', event: null,
+      boss: [{ name: 'Sir Valor', level: 'hard', hero: 'knight' }, { name: 'Dame Vex', level: 'hard', hero: 'thief' }, { name: 'Lord Rime', level: 'normal', hero: 'mage' }],
+      story: 'The King’s three champions stand before the throne. Outwit all three.' },
+    { id: 8, name: 'The Tower Top', icon: '🐲', target: 30, map: 'tower', event: 'dragon',
+      boss: [{ name: 'The Dragon Lord', level: 'hard', hero: 'mage', style: 'topTrap' }],
+      story: 'At the top of the tower waits the Dragon Lord, with his dragon curled on a door. Win, and the castle is thine.' }
+  ];
+  /** Stars for a won floor: 1 win, 2 win by 10+, 3 win without hitting a trap or curse. */
+  function climbStars(won, margin, hit) { return !won ? 0 : hit === 0 ? 3 : margin >= 10 ? 2 : 1; }
+
+  // ---------------------------------------------------------- cosmetics shop
+  var SHOP = {
+    skin: [
+      { id: 'oak', name: 'Oak Doors', price: 0, icon: '🪵' },
+      { id: 'iron', name: 'Iron Doors', price: 60, icon: '⚙️' },
+      { id: 'ice', name: 'Ice Doors', price: 120, icon: '🧊' },
+      { id: 'gold', name: 'Gilded Doors', price: 150, icon: '🏅' },
+      { id: 'obsidian', name: 'Obsidian Doors', price: 220, icon: '🌑' }
+    ],
+    fall: [
+      { id: 'dust', name: 'Dust', price: 0, icon: '💨' },
+      { id: 'embers', name: 'Embers', price: 80, icon: '🔥' },
+      { id: 'sparkle', name: 'Sparkles', price: 80, icon: '✨' },
+      { id: 'bubbles', name: 'Bubbles', price: 100, icon: '🫧' }
+    ],
+    dance: [
+      { id: 'confetti', name: 'Confetti', price: 0, icon: '🎉' },
+      { id: 'coins', name: 'Coin Rain', price: 100, icon: '🪙' },
+      { id: 'fireworks', name: 'Fireworks', price: 140, icon: '🎆' },
+      { id: 'dragon', name: 'Dragon Flight', price: 250, icon: '🐉' }
+    ]
+  };
+  function shopItem(kind, id) { return (SHOP[kind] || []).filter(function (x) { return x.id === id; })[0] || null; }
+  /** Gold earned for a finished match: thy positive score, +10 for a win. */
+  function matchPurse(score, won) { return Math.max(0, score || 0) + (won ? 10 : 0); }
+
+  // ---------------------------------------------------------- friends
+  var FRIEND_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function friendCode(rng) { var s = ''; for (var i = 0; i < 6; i++) s += FRIEND_ALPHABET[Math.floor(rngOr(rng)() * FRIEND_ALPHABET.length)]; return s; }
+  function normalizeFriendCode(raw) { return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[01IO]/g, '').slice(0, 6); }
  
   var CARDS = {
     shield: { id: 'shield', name: 'Shield', desc: 'Traps can’t hurt thy claim this round' },
@@ -293,7 +366,8 @@
       var r = res[id];
       if (c === null) return;
       if (claimCount[c] > 1) { r.outcome = 'clash'; return; }
-      var trappers = ids.filter(function (o) { return o !== id && (m[o].trap === c || m[o].trap2 === c); });
+      var teams = opts.teams || null;
+      var trappers = ids.filter(function (o) { return o !== id && (!teams || teams[o] !== teams[id]) && (m[o].trap === c || m[o].trap2 === c); });
       if (trappers.length && m[id].card === 'shield') {
         r.shielded = true;
       } else if (trappers.length) {
@@ -341,7 +415,10 @@
       var r = res[id];
       if (r.ab !== 'steal' || r.outcome !== 'claim' || r.delta <= 0) return;
       var rich = null;
-      ids.forEach(function (o) { if (o !== id && (rich === null || (before[o] || 0) > (before[rich] || 0))) rich = o; });
+      ids.forEach(function (o) {
+        if (o === id || (opts.teams && opts.teams[o] === opts.teams[id])) return;
+        if (rich === null || (before[o] || 0) > (before[rich] || 0)) rich = o;
+      });
       if (rich === null) return;
       var amt = Math.min(STEAL, Math.max(0, (before[rich] || 0) + res[rich].delta));
       if (!amt) return;
@@ -406,6 +483,7 @@
     if (!open.length) return {};
     var owned = cardList(cards);
     var mv0 = botPlan();
+    if (opts.style) applyStyle(mv0);
     // Brave knights go after the dragon.
     if (typeof rd.dragon === 'number' && level !== 'easy' && mv0.claim !== rd.dragon && rng() < (level === 'hard' ? 0.6 : 0.35) &&
         !isUsed(used, rd.dragon)) { if (mv0.trap2 === rd.dragon) mv0.trap2 = null; mv0.trap = rd.dragon; }
@@ -413,6 +491,21 @@
     if (opts.hero === 'knight' && opts.abilityReady && rng() < 0.5) mv0.ab = 'vigil';
     return mv0;
 
+    function applyStyle(mv) {
+      function w(i) { var v = shownValue(rd, i); return v === null ? 3 : v; }
+      var rich = open.slice().sort(function (a, b) { return w(b) - w(a); });
+      if (opts.style === 'topTrap') {
+        var t = rich.filter(function (i) { return i !== mv.claim; })[0];
+        if (t != null) mv.trap = t;
+      } else if (opts.style === 'cheap') {
+        var cheap = rich.slice(Math.floor(rich.length / 2));
+        if (cheap.length) mv.claim = cheap[Math.floor(rng() * cheap.length)];
+        var bait = [rd.crown, rd.chest].filter(function (i) { return typeof i === 'number' && i !== mv.claim && open.indexOf(i) !== -1; });
+        mv.trap = bait.length ? bait[Math.floor(rng() * bait.length)] : rich.filter(function (i) { return i !== mv.claim; })[0];
+      }
+      if (mv.trap === mv.claim) mv.trap = null;
+      if (mv.trap2 === mv.trap || mv.trap2 === mv.claim) { mv.trap2 = null; if (mv.card === 'double') mv.card = null; }
+    }
     function botPlan() {
     function worth(i) {
       if (i === rd.chest) return CHEST_VALUE;
@@ -540,7 +633,9 @@
     { id: 'devoted', icon: '📅', name: 'Devoted', desc: 'Finish daily quests 3 days in a row' },
     { id: 'grand', icon: '🏆', name: 'Grand Champion', desc: 'Win a Tournament' },
     { id: 'slayer2', icon: '🗡️', name: 'Dragonslayer', desc: 'Slay the dragon' },
-    { id: 'thief', icon: '💰', name: 'Light Fingers', desc: 'Steal gold as a Thief' }
+    { id: 'thief', icon: '💰', name: 'Light Fingers', desc: 'Steal gold as a Thief' },
+    { id: 'team', icon: '🤜', name: 'Brothers in Arms', desc: 'Win a Team Battle' },
+    { id: 'climb', icon: '🏯', name: 'Lord of the Castle', desc: 'Beat the Dragon Lord at the tower top' }
   ];
 
   // Daily quests: one a day, the same for everyone, picked from the date.
@@ -622,6 +717,8 @@
     if (ctx.mode === 'chaos') out.push('chaos');
     if (ctx.mode === 'marathon') out.push('marathon');
     if (ctx.tourney) out.push('grand');
+    if (ctx.mode === 'teams') out.push('team');
+    if (ctx.climbTop) out.push('climb');
     return out;
   }
   function titleFor(wins) {
@@ -650,6 +747,8 @@
     MAPS: MAPS, MAP_IDS: MAP_IDS, HEROES: HEROES, HERO_IDS: HERO_IDS, abilityReady: abilityReady,
     EVENTS: EVENTS, EVENT_IDS: EVENT_IDS, eventFor: eventFor, pickEventDoors: pickEventDoors, blockedDoors: blockedDoors,
     hallUsed: hallUsed, isBlock: isBlock, bracket: bracket, nextBout: nextBout, champion: champion,
+    makeTeams: makeTeams, teamScores: teamScores, CAMPAIGN: CAMPAIGN, climbStars: climbStars,
+    SHOP: SHOP, shopItem: shopItem, matchPurse: matchPurse, friendCode: friendCode, normalizeFriendCode: normalizeFriendCode,
     DEEDS: DEEDS, QUESTS: QUESTS, dayKey: dayKey, questFor: questFor, dayGap: dayGap, questProgress: questProgress, roundDeeds: roundDeeds, matchDeeds: matchDeeds,
     BOT_LEVELS: BOT_LEVELS, BOT_LEVEL_IDS: BOT_LEVEL_IDS, RUSH_MULT: RUSH_MULT, worthRank: worthRank,
     sizeFor: sizeFor, gridOf: gridOf,

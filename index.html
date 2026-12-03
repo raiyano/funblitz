@@ -18,7 +18,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '4.0.0';
+    var BUILD = '4.1.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -113,7 +113,7 @@
             return a && a.message ? a.message : typeof a === 'object' ? JSON.stringify(a) : String(a);
           }).join(' ');
           add('console.' + k, m);
-          if (/FIREBASE (FATAL|WARNING)|permission_denied|different region/i.test(m)) {
+          if (/FIREBASE (FATAL|WARNING)|permission_denied|different region/i.test(m) && !/\/(presence|invites)\//.test(m)) {
             alertBox('Database problem', m.replace(/^@firebase\/database: /, '').slice(0, 300));
           }
         } catch (err) {}
@@ -146,7 +146,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4.0.0">
+  <link rel="stylesheet" href="style.css?v=4.1.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -222,6 +222,12 @@
           <span class="pc-arrow">›</span>
         </button>
 
+        <div class="home-row">
+          <button class="home-tile" id="btn-climb"><span>🏯</span>Castle Climb</button>
+          <button class="home-tile" id="btn-shop"><span>🛒</span>Shop <small id="purse-home">0🪙</small></button>
+          <button class="home-tile" id="btn-friends"><span>👥</span>Friends <small id="friends-online"></small></button>
+        </div>
+
         <div class="quest-card" id="quest-card">
           <div class="quest-top"><span class="quest-label">Daily quest</span><span class="quest-streak" id="quest-streak"></span></div>
           <div class="quest-row"><b id="quest-text">…</b><span id="quest-prog">0/1</span></div>
@@ -252,7 +258,7 @@
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v4.0.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v4.1.0</span></p>
       </div>
     </section>
 
@@ -286,6 +292,7 @@
             <p class="opt-desc" id="opt-desc"></p>
           </div>
           <button class="btn primary" id="btn-ready">I'm Ready</button>
+          <button class="btn ghost" id="btn-invite"><span>👥</span> Invite friends</button>
           <p class="lobby-hint" id="lobby-hint">Waiting for a challenger…</p>
           <p class="lobby-crowns" id="lobby-crowns"></p>
           <p class="lobby-hint" id="lobby-watchers"></p>
@@ -339,6 +346,14 @@
       <div class="tray">
         <button class="abil-btn" id="btn-ability" hidden></button>
         <div class="cards" id="cards" aria-label="Power-up cards"></div>
+        <button class="emote-toggle team-toggle" id="team-toggle" aria-label="Talk to thy teammate" hidden>📣</button>
+        <div class="emotes team-chat" id="team-chat" hidden>
+          <button data-t="0">⬅ I take the left</button>
+          <button data-t="1">➡ I take the right</button>
+          <button data-t="2">👑 Trap the crown!</button>
+          <button data-t="3">⚠ Careful!</button>
+          <button data-t="ping">📍 Point at a door</button>
+        </div>
         <button class="emote-toggle" id="emote-toggle" aria-label="Send an emote">😀</button>
         <div class="emotes" id="emotes" hidden>
           <button data-e="0" aria-label="Huzzah">👑</button>
@@ -382,6 +397,11 @@
             <div class="stat"><span class="stat-val" id="stat-streak">0</span><span class="stat-label">Best Streak</span></div>
             <div class="stat"><span class="stat-val" id="stat-rounds">0</span><span class="stat-label">Rounds</span></div>
           </div>
+          <div class="replay-row" id="climb-row" hidden>
+            <button class="btn ghost" id="btn-climb-map">🏯 Castle map</button>
+            <button class="btn primary" id="btn-climb-next">Next floor ▶</button>
+          </div>
+          <p class="purse-note" id="purse-note" hidden></p>
           <div class="replay-row" id="replay-row" hidden>
             <button class="btn ghost" id="btn-watch-replay">▶ Watch replay</button>
             <button class="btn ghost" id="btn-share-replay">🔗 Share replay</button>
@@ -409,6 +429,9 @@
         <li>Claim safely 3 rounds in a row and every safe claim after that earns <b>+1</b> 🔥.</li>
         <li>Every 3rd round each knight draws a <b>power-up card</b> (hold up to 3, play one per round): <b>Shield</b> blocks traps on thy claim, <b>Scout</b> reveals a rival's trap and the cursed door, <b>Double Trap</b> sets a second trap, <b>Gold Rush</b> doubles a safe claim.</li>
         <li>When everyone is ready, <b>vote for the mode</b>: Classic (25 gold), Quick Skirmish (15), Sudden Death (traps cost 6), Best of 3, <b>Chaos Hall</b> (mystery doors everywhere and a chest every round) or <b>Marathon</b> (first to 40, cards every 2 rounds).</li>
+        <li><b>Team Battle</b> (4 knights): two teams of two share their gold; first team to 40 wins. Thy traps never catch thy teammate. Tap 📣 to send thy teammate a private message or point at a door.</li>
+        <li><b>Castle Climb</b>: a story climb through 8 floors of bosses, each with its own trap tricks.</li>
+        <li><b>Shop</b>: spend the gold thou earnest on door skins, trapdoor effects and victory dances. <b>Friends</b>: add friends by code, see who is online, and invite them with one tap.</li>
         <li>Pick thy <b>hero</b> in the room. 🛡️ <b>Knight</b> (Vigil): see a rival's trap. 🗡️ <b>Thief</b> (Pickpocket): a safe claim also steals 3 gold from the richest rival. 🔮 <b>Mage</b> (Frost): freeze a door so nobody can use it this round. Each ability is ready again 4 rounds after use.</li>
         <li>The host picks the <b>hall</b>: Great Hall, Dungeon (stone pillars), Tower Ring, or Moat &amp; Bridges.</li>
         <li><b>Weekly events</b> change every Monday: 🐉 Dragon's Lair (claim the dragon's door: −5, trap it: +3), 🌕 Gold Moon (+1 on every door), ❄️ Winterfest (two doors freeze each round). The host can switch it off.</li>
@@ -439,6 +462,54 @@
       <p class="eyebrow">Deeds <span id="deeds-count" class="deeds-count">0/16</span></p>
       <ul class="deeds" id="deeds"></ul>
     </div>
+  </div>
+
+  <!-- Castle Climb -->
+  <div class="modal" id="modal-climb" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="climb-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="climb-title">Castle Climb</h3>
+      <p class="modal-sub">Fight thy way up the castle, floor by floor. Each boss has its own tricks. Win flawlessly for 3 stars.</p>
+      <ol class="floors" id="floors"></ol>
+    </div>
+  </div>
+
+  <!-- Shop -->
+  <div class="modal" id="modal-shop" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="shop-title">The Merchant</h3>
+      <p class="modal-sub">Thy purse: <b id="purse-shop">0</b> 🪙 gold. Earn gold by playing: thy score plus 10 for a win, and more for Castle Climb stars.</p>
+      <div class="shop-tabs" id="shop-tabs">
+        <button data-k="skin" class="on">Doors</button><button data-k="fall">Trapdoors</button><button data-k="dance">Victory</button>
+      </div>
+      <div class="shop-grid" id="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- Friends -->
+  <div class="modal" id="modal-friends" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="friends-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="friends-title">Friends</h3>
+      <p class="modal-sub">Thy friend code: <b class="fc" id="my-fc">------</b> <button class="link-btn" id="btn-copy-fc">copy</button></p>
+      <div class="join-row">
+        <input id="input-fc" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FRIEND CODE" aria-label="Friend code">
+        <button class="btn secondary" id="btn-add-friend">Add</button>
+      </div>
+      <p class="error" id="friends-error"></p>
+      <ul class="friend-list" id="friend-list"></ul>
+    </div>
+  </div>
+
+  <!-- Invite popup -->
+  <div class="invite-pop" id="invite-pop" hidden>
+    <span id="invite-text">A friend invites thee!</span>
+    <button class="btn primary" id="invite-join">Join</button>
+    <button class="icon-btn" id="invite-no" aria-label="Dismiss">✕</button>
   </div>
 
   <!-- Settings -->
@@ -485,8 +556,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=4.0.0"></script>
-  <script src="net.js?v=4.0.0"></script>
-  <script src="app.js?v=4.0.0"></script>
+  <script src="game-logic.js?v=4.1.0"></script>
+  <script src="net.js?v=4.1.0"></script>
+  <script src="app.js?v=4.1.0"></script>
 </body>
 </html>

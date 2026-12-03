@@ -54,9 +54,9 @@
   FirebaseNet.prototype.set = function (p, v) { return this.ref(p).set(v); };
   FirebaseNet.prototype.update = function (p, v) { return this.ref(p).update(v); };
   FirebaseNet.prototype.remove = function (p) { return this.ref(p).remove(); };
-  FirebaseNet.prototype.on = function (p, cb) {
+  FirebaseNet.prototype.on = function (p, cb, onErr) {
     var r = this.ref(p);
-    var h = r.on('value', function (s) { cb(s.val()); });
+    var h = r.on('value', function (s) { cb(s.val()); }, onErr || undefined);
     return function () { r.off('value', h); };
   };
   FirebaseNet.prototype.transaction = function (p, fn) {
@@ -201,7 +201,7 @@
   LocalNet.prototype.onConnectionChange = function (cb) { setTimeout(function () { cb(true); }, 0); };
  
   root.TrapdoorNet = {
-    VERSION: '4.0.0',
+    VERSION: '4.1.0',
     FirebaseNet: FirebaseNet,
     LocalNet: LocalNet
   };

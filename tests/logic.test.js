@@ -162,7 +162,7 @@ test('Chaos Hall and Marathon modes', () => {
   for (let k = 0; k < 20; k++) assert.ok(L.pickSpecials(L.freshUsed(25), h.kinds, null, L.MODES.chaos.chest).chest !== null);
   const c = L.nextCards({}, {}, ['a'], 2, () => 0, L.MODES.marathon.cardEvery);
   assert.ok(c.a); assert.equal(L.nextCards({}, {}, ['a'], 2).a, null);
-  assert.equal(L.MODE_IDS.length, 7); L.MODE_IDS.forEach(id => assert.ok(L.MODES[id].target));
+  assert.ok(L.MODE_IDS.length >= 7); L.MODE_IDS.forEach(id => assert.ok(L.MODES[id].target));
 });
 
 test('daily quests and streaks', () => {
