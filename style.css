@@ -2341,3 +2341,82 @@ html.winter body[data-screen="game"] .castle-bg::before { content: ''; position:
   .castle-bg .sky i, .logo-anim, .logo-anim .t1, .logo-anim .t2, .emblem .em-lid, html.winter body .castle-bg::before { animation: none !important; }
   .screen.active { animation: none !important; }
 }
+
+/* ================================= 8.13: look and sound, part 2 */
+/* animated portraits: every hero has their own idle */
+.hero-ic[data-h], .hc-ic[data-h] { display: inline-block; }
+[data-h="knight"] { animation: idleKnight 2.8s ease-in-out infinite !important; }
+[data-h="thief"] { animation: idleThief 2.2s ease-in-out infinite !important; }
+[data-h="mage"] { animation: idleMage 3.2s ease-in-out infinite !important; }
+[data-h="archer"] { animation: idleArcher 2.6s ease-in-out infinite !important; }
+[data-h="alchemist"] { animation: idleBubble 2.4s ease-in-out infinite !important; }
+[data-h="necro"] { animation: idleNecro 3.6s ease-in-out infinite !important; }
+[data-h="paladin"] { animation: idlePaladin 3s ease-in-out infinite !important; }
+[data-h="druid"] { animation: idleDruid 3.4s ease-in-out infinite !important; }
+[data-h="assassin"] { animation: idleAssassin 4s ease-in-out infinite !important; }
+[data-h="engineer"] { animation: idleEngineer 2.4s ease-in-out infinite !important; }
+@keyframes idleKnight { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px) scale(1.04); } }
+@keyframes idleThief { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-2px) rotate(-6deg); } 75% { transform: translateX(2px) rotate(6deg); } }
+@keyframes idleMage { 0%, 100% { transform: translateY(0); filter: drop-shadow(0 0 0 #c779db); } 50% { transform: translateY(-4px); filter: drop-shadow(0 0 6px #c779db); } }
+@keyframes idleArcher { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-12deg) translateX(-2px); } 92% { transform: rotate(4deg); } }
+@keyframes idleBubble { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.08, .94); } 60% { transform: scale(.95, 1.06); } }
+@keyframes idleNecro { 0%, 100% { opacity: 1; transform: translateY(0); } 50% { opacity: .65; transform: translateY(-3px); } }
+@keyframes idlePaladin { 0%, 100% { filter: drop-shadow(0 0 0 gold); } 50% { filter: drop-shadow(0 0 7px gold); } }
+@keyframes idleDruid { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes idleAssassin { 0%, 70%, 100% { opacity: 1; } 78% { opacity: .15; } 86% { opacity: 1; } }
+@keyframes idleEngineer { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(18deg); } }
+/* reactions in the HUD */
+.hp.react-hurt .hp-shield { animation: hpHurt .6s ease-out; }
+.hp.react-hurt .hp-name { color: #ff8a7a; }
+.hp.react-cheer .hp-shield { animation: hpCheer .7s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes hpHurt { 0% { transform: none; filter: none; } 20% { transform: translateX(-6px) rotate(-8deg); filter: brightness(1.6) sepia(1) hue-rotate(-30deg); } 50% { transform: translateX(5px) rotate(5deg); } 100% { transform: none; filter: none; } }
+@keyframes hpCheer { 0% { transform: none; } 40% { transform: translateY(-10px) scale(1.15); } 100% { transform: none; } }
+
+/* each hero's trapdoor fall */
+.hero-fall { position: absolute; left: 50%; top: 30%; z-index: 6; width: 54%; aspect-ratio: 1; margin-left: -27%; display: grid; place-items: center; font-size: 30px; pointer-events: none;
+  filter: drop-shadow(0 4px 4px rgba(0,0,0,.6)); animation: fallTumble 1.6s cubic-bezier(.5, 0, .9, .6) forwards; }
+.hero-fall svg { width: 100%; height: 100%; }
+@keyframes fallTumble { 0% { transform: translateY(-40%) scale(1.1); opacity: 0; } 15% { opacity: 1; transform: translateY(-50%) scale(1.15); } 100% { transform: translateY(40%) scale(.1) rotate(540deg); opacity: 0; } }
+.hf-thief { animation-name: fallWobble; }
+@keyframes fallWobble { 0% { opacity: 0; transform: translateY(-40%); } 15% { opacity: 1; } 30% { transform: translateY(-50%) rotate(-25deg); } 50% { transform: translateY(-45%) rotate(25deg); } 100% { transform: translateY(40%) scale(.1) rotate(-30deg); opacity: 0; } }
+.hf-mage, .hf-necro { animation-name: fallSwirl; }
+@keyframes fallSwirl { 0% { opacity: 0; transform: scale(1.2); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(0) rotate(-900deg); filter: hue-rotate(120deg) drop-shadow(0 0 10px #c779db); } }
+.hf-archer, .hf-knight { animation-name: fallTumble; }
+.hf-alchemist { animation-name: fallPop; }
+@keyframes fallPop { 0% { opacity: 0; transform: scale(.6); } 30% { opacity: 1; transform: scale(1.3, .8); } 50% { transform: scale(.85, 1.2); } 100% { opacity: 0; transform: translateY(40%) scale(.1); } }
+.hf-paladin { animation-name: fallFloat; animation-timing-function: ease-in; }
+@keyframes fallFloat { 0% { opacity: 0; } 20% { opacity: 1; filter: drop-shadow(0 0 12px gold); } 100% { opacity: 0; transform: translateY(35%) scale(.3); filter: drop-shadow(0 0 2px gold); } }
+.hf-druid { animation-name: fallLeaf; }
+@keyframes fallLeaf { 0% { opacity: 0; } 20% { opacity: 1; transform: translateX(-20%) rotate(-30deg); } 45% { transform: translateX(20%) translateY(10%) rotate(30deg); } 70% { transform: translateX(-15%) translateY(25%) rotate(-20deg) scale(.6); } 100% { opacity: 0; transform: translateY(45%) scale(.1); } }
+.hf-assassin { animation-name: fallVanish; }
+@keyframes fallVanish { 0% { opacity: 0; } 20% { opacity: 1; } 45% { opacity: 1; transform: none; } 55% { opacity: 0; transform: scale(1.4); filter: blur(4px); } 100% { opacity: 0; } }
+.hf-engineer { animation-name: fallGear; }
+@keyframes fallGear { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(40%) scale(.1) rotate(1080deg); } }
+.board-frame.slowmo .hero-fall { animation-duration: 2.6s; }
+
+/* slow-motion camera on a trap that involved you */
+.board-frame.slowmo { animation: slowZoom 1.7s cubic-bezier(.3, 0, .2, 1); }
+@keyframes slowZoom { 0% { transform: none; } 25%, 70% { transform: scale(1.28); } 100% { transform: none; } }
+body.slowmo-on .castle-bg .vignette { opacity: 1; background: radial-gradient(70% 55% at 50% 50%, transparent 35%, rgba(0, 0, 0, .9) 100%); transition: background .3s; }
+.slowmo-tag { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 20; padding: 4px 12px; border-radius: 99px; font: 900 12px var(--ui); letter-spacing: .15em;
+  background: rgba(0, 0, 0, .7); color: var(--gold-l); border: 1px solid var(--gold-d); animation: fadeIn .2s; pointer-events: none; }
+
+/* match overlays */
+.match-ov { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(10,6,3,.88), rgba(10,6,3,.6) 70%, rgba(10,6,3,.3)); border-radius: 12px; animation: ovIn .35s ease-out; }
+.match-ov[hidden] { display: none; }
+@keyframes ovIn { from { opacity: 0; transform: scale(1.1); } to { opacity: 1; transform: none; } }
+.mo-vs { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.mo-p { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--text); font-family: var(--ui); animation: moIn .5s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: var(--d); }
+@keyframes moIn { from { opacity: 0; transform: translateY(20px) scale(.6); } }
+.mo-sh svg { width: 54px; height: 60px; }
+.mo-p .hero-ic { font-size: 22px; margin: -14px 0 0; }
+.mo-p .hero-ic svg { width: 26px; height: 26px; }
+.mo-p small { font-size: 13px; font-weight: 700; max-width: 90px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-x { font-family: var(--display); font-size: 26px; color: var(--blood); text-shadow: 0 0 10px #ff6a3a, 0 2px 0 #000; animation: vsPulse .8s ease-in-out infinite alternate; }
+@keyframes vsPulse { to { transform: scale(1.2); } }
+.mo-mode { margin: 0; font-family: var(--ui); font-size: 14px; letter-spacing: .08em; color: var(--gold-l); text-shadow: 0 2px 4px #000; }
+.mo-big { margin: 0; font-family: var(--display); font-size: 38px; color: var(--gold); text-shadow: 0 0 18px #ff9a3a, 0 3px 0 #000; animation: vsPulse .5s ease-in-out 3 alternate; }
+/* the hall's torches burn brighter at match point */
+body.heat-2 .castle-bg .light { animation-duration: 1.2s; filter: saturate(1.4) brightness(1.2); }
+@media (prefers-reduced-motion: reduce) { [data-h], .hero-fall, .board-frame.slowmo, .mo-p, .mo-x, .mo-big { animation: none !important; } }

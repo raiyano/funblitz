@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.12.0)
+ * Trapdoor Blitz: Castle Edition (v8.13.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.12.0';
+  var APP_VERSION = '8.13.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -426,6 +426,7 @@ var FIREBASE_CONFIG = {
       var c = get();
       if (!c) return;
       startMusic();
+      if (ambKind !== 'off' && !amb) startAmb();
       var s = c.createBufferSource();
       s.buffer = c.createBuffer(1, 1, 22050); s.connect(master); s.start(0);
     }
@@ -578,10 +579,39 @@ var FIREBASE_CONFIG = {
       else if (v === 'lute') { tone('triangle', f, null, len * 1.6, 0.08 * accent, d, 1800); }
       else { tone('sine', f, null, len * 1.8, 0.06 * accent, d, 0, 0.06); tone('sine', f * 2, null, len, 0.008, d, 0, 0.06); }
     }
+    var heat = 0;
+    // Ambience: soft rain or castle wind under everything (Settings).
+    var ambKind = store('tb-amb') || 'off', amb = null;
+    function stopAmb() { if (!amb) return; try { amb.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.4); var a = amb; setTimeout(function () { try { a.src.stop(); } catch (e) {} }, 1500); } catch (e) {} clearInterval(amb.iv); amb = null; }
+    function startAmb() {
+      stopAmb();
+      if (ambKind === 'off') return;
+      var c = get(); if (!c) return;
+      noise(0.01, 0.0001, 100);   // makes the shared noise buffer
+      var src = c.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      var f = c.createBiquadFilter(), g = c.createGain();
+      if (ambKind === 'rain') { f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.6; }
+      else { f.type = 'lowpass'; f.frequency.value = 320; }
+      g.gain.value = 0.0001; g.gain.setTargetAtTime(ambKind === 'rain' ? 0.05 : 0.06, c.currentTime, 1.2);
+      src.connect(f); f.connect(g); g.connect(master); src.start();
+      var iv = setInterval(function () {
+        if (muted || !ctx) return;
+        var keep = bus; bus = sfxBus;
+        if (ambKind === 'rain') { if (Math.random() < 0.7) tone('sine', 1800 + Math.random() * 1600, 900, 0.05, 0.008, Math.random() * 0.8, 0, 0.002); }
+        else {
+          // wind swells, a torch crackles, now and then a far-off door creaks
+          g.gain.setTargetAtTime(0.03 + Math.random() * 0.05, ctx.currentTime, 1.5);
+          if (Math.random() < 0.5) noise(0.05, 0.012, 3000, 1800, Math.random(), 'highpass');
+          if (Math.random() < 0.06) creak(Math.random(), 0.03);
+        }
+        bus = keep;
+      }, 900);
+      amb = { src: src, g: g, iv: iv };
+    }
     function schedule() {
       var c = get();
       if (!c || !musicOn) return;
-      var beat = cur.beat * (mood === 'battle' ? 0.88 : 1);
+      var beat = cur.beat * (mood === 'battle' ? 0.88 : 1) * (mood === 'battle' ? [1, 0.92, 0.82][heat] : 1);
       if (nextAt < c.currentTime) nextAt = c.currentTime + 0.05;
       bus = musicBus;
       while (nextAt < c.currentTime + 0.5) {
@@ -594,6 +624,12 @@ var FIREBASE_CONFIG = {
           var arp = bar.chord[k % bar.chord.length];
           if (cur.voice !== 'lute' || k % 3) tone('triangle', arp, null, beat * 2.2, 0.03, d, 1400);
           else tone('triangle', bar.bass * 2, null, beat * 1.5, 0.05, d, 600);
+        }
+        // Dynamic music: drums join in as the battle gets close, and get busier at the end.
+        if (mood === 'battle' && heat) {
+          if (k % 2 === 0) noise(0.09, 0.05 + heat * 0.02, 220, 50, d);
+          if (heat === 2 && k % 2 === 1) noise(0.04, 0.02, 4000, 2500, d, 'highpass');
+          if (heat === 2 && k === 0) tone('sawtooth', bar.bass, null, beat * n, 0.018, d, 500, 0.3);
         }
         var m = bar.mel[k];
         // Every other pass the melody rests, so it never nags.
@@ -684,6 +720,11 @@ var FIREBASE_CONFIG = {
         if (musicOn) startMusic(); else stopMusic();
         return musicOn;
       },
+      setHeat: function (h) { heat = Math.max(0, Math.min(2, h | 0)); },
+      get heat() { return heat; },
+      get ambience() { return ambKind; },
+      setAmbience: function (k) { ambKind = k; store('tb-amb', k); if (k === 'off') stopAmb(); else startAmb(); },
+      startAmbience: function () { if (ambKind !== 'off' && !amb) startAmb(); },
       setMood: function (m) {
         if (m === mood) return;
         mood = m;
@@ -2207,7 +2248,7 @@ var FIREBASE_CONFIG = {
     $('hero-list').innerHTML = L.HERO_IDS.map(function (id) {
       var h = L.HEROES[id], open = L.heroOpen(id, lv), pick = id === 'knight' || open, on = profile.hero === id;
       return '<button class="hero-card' + (on ? ' on' : '') + (pick ? '' : ' locked') + '" data-pick-hero="' + id + '">' +
-        '<span class="hc-ic">' + (pick ? h.icon : '🔒') + '</span>' +
+        '<span class="hc-ic"' + (pick ? ' data-h="' + id + '"' : '') + '>' + (pick ? h.icon : '🔒') + '</span>' +
         '<span class="hc-t"><b>' + h.name + (pick ? ' <small>Lv ' + heroLv(id) + '</small>' : '') + (profile.prestige[id] ? ' <i class="hc-stars">' + Array(profile.prestige[id] + 1).join('⭐') + '</i>' : '') + '</b>' +
         (pick && L.canPrestige(profile.heroXp[id] || 0) ? '<span class="hc-prestige" data-prestige="' + id + '">⭐ Prestige: start again at Lv 1 for a star and ' + L.PRESTIGE_GEMS + ' 💎</span>' : '') +
         '<span class="hc-pow">' + ic(h.abIcon) + ' <b>' + h.abName + '</b>: ' + h.desc + '</span>' +
@@ -3683,7 +3724,7 @@ var FIREBASE_CONFIG = {
       return '<div class="hp' + (id === myId ? ' me' : '') + (r.teams && !r.raid ? ' team-' + r.teams[id] : '') + (r.players[id].boss ? ' boss' : '') + '" data-id="' + esc(id) + '">' +
         (r.players[id].boss ? '<span class="boss-face">' + (r.players[id].icon || '🐲') + '</span>' : '') +
         '<span class="hp-shield">' + shieldSVG(lk[id].hex, lk[id].crest) + '<span class="hp-score">0</span></span>' +
-        '<span class="hp-name">' + skinIc(r.players[id].sk) + (L.HEROES[r.players[id].hero] ? '<i class="hero-ic' + (r.players[id].hl ? ' look-' + r.players[id].hl : '') + '">' + L.HEROES[r.players[id].hero].icon + '</i>' : '') +
+        '<span class="hp-name">' + skinIc(r.players[id].sk) + (L.HEROES[r.players[id].hero] ? '<i class="hero-ic' + (r.players[id].hl ? ' look-' + r.players[id].hl : '') + '" data-h="' + r.players[id].hero + '">' + L.HEROES[r.players[id].hero].icon + '</i>' : '') +
         esc(shortName(r, id) === 'You' ? 'You' : playerName(r, id)) + '</span>' +
         '<span class="hp-hearts" hidden></span><span class="hp-tags"><span class="streak" hidden></span><span class="hp-cards" hidden></span><span class="hp-off" hidden>offline</span></span>' +
         '<span class="emote-bubble" hidden></span></div>';
@@ -3793,6 +3834,7 @@ var FIREBASE_CONFIG = {
       var ts = L.teamScores(r.phase === 'reveal' ? r.scores : r.scores, r.teams);
       els.target.innerHTML = '<span class="tA">Azure ' + ts.A + '</span> · <span class="tB">' + ts.B + ' Crimson</span> /' + md.target;
     } else els.target.textContent = md.name + ' · ' + md.target;
+    battleFx(r, rd, md);
  
     if (matchTrack.id !== r.matchId) matchTrack = { id: r.matchId, worstGap: 0, nearSeen: {} };
     if (r.matchId !== shownMatch) {
@@ -4035,6 +4077,8 @@ var FIREBASE_CONFIG = {
         if (p.outcome === 'trapped') {
           boom = true;
           t.classList.add('boom');
+          heroFall(t, r.players[id] && r.players[id].hero);
+          if (id === myId || (p.trappedBy || []).indexOf(myId) !== -1) slowMo(t);
           floatText(t, String(p.delta), 'minus');
           FX.burstAt(t, 'fire', 40);
           FX.burstAt(t, 'smoke', 10);
@@ -4063,6 +4107,14 @@ var FIREBASE_CONFIG = {
             FX.burstAt(t, 'curse', 16);
           }
         }
+      });
+      ids.forEach(function (id) {
+        var p = res[id], h = hpEl(id);
+        if (!p || !h) return;
+        var cls = ['trapped', 'dragon', 'cursed'].indexOf(p.outcome) !== -1 ? 'react-hurt' : p.outcome === 'claim' && p.delta > 0 ? 'react-cheer' : '';
+        if (!cls) return;
+        h.classList.remove('react-hurt', 'react-cheer'); void h.offsetWidth; h.classList.add(cls);
+        setTimeout(function () { h.classList.remove(cls); }, 1300);
       });
       (rd.clashes || []).forEach(function (i) {
         var t = tileEl(i);
@@ -5947,11 +5999,82 @@ var FIREBASE_CONFIG = {
   var winterOn = new Date().getMonth() === 11 || /[?&]winter=1/.test(location.search);
   document.documentElement.classList.toggle('winter', winterOn);
 
+  // ------------------------------------------------------------ 8.13: look and sound, part 2
+  // Each hero falls into a trapdoor in their own way.
+  var HERO_FALL = { knight: 'steel', thief: 'gold', mage: 'spark', archer: 'dust', alchemist: 'bubble', necro: 'curse', paladin: 'spark', druid: 'dust', assassin: 'smoke', engineer: 'steel' };
+  function heroFall(t, hero) {
+    var h = L.HEROES[hero] || L.HEROES.knight;
+    var f = document.createElement('span');
+    f.className = 'hero-fall hf-' + h.id;
+    f.innerHTML = ic(h.icon);
+    t.appendChild(f);
+    setTimeout(function () { FX.burstAt(t, HERO_FALL[h.id] || 'dust', 18); }, 350);
+    setTimeout(function () { if (f.parentNode) f.parentNode.removeChild(f); }, 2200);
+  }
+  // Slow-motion trap replay: the camera leans in on the trap that involved you.
+  var slowBusy = false;
+  function slowMo(t) {
+    if (slowBusy || replay.on || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    slowBusy = true;
+    var fr = els.boardFrame, b = fr.getBoundingClientRect(), tb = t.getBoundingClientRect();
+    fr.style.transformOrigin = ((tb.left + tb.width / 2 - b.left) / b.width * 100).toFixed(1) + '% ' + ((tb.top + tb.height / 2 - b.top) / b.height * 100).toFixed(1) + '%';
+    fr.classList.add('slowmo');
+    document.body.classList.add('slowmo-on');
+    var tag = document.createElement('span'); tag.className = 'slowmo-tag'; tag.textContent = '🎬 SLOW-MO';
+    $('board-wrap').appendChild(tag);
+    setTimeout(function () { fr.classList.remove('slowmo'); document.body.classList.remove('slowmo-on'); if (tag.parentNode) tag.parentNode.removeChild(tag); slowBusy = false; }, 1700);
+  }
+  // Match overlays (a VS card at the start, "Match point!" near the end) and music that heats up.
+  var ovMatch = null, mpMatch = null;
+  function matchOverlay(html, cls, ms) {
+    var o = $('match-ov');
+    o.className = 'match-ov ' + (cls || '');
+    o.innerHTML = html;
+    o.hidden = false;
+    clearTimeout(o._t);
+    o._t = setTimeout(function () { o.hidden = true; }, ms || 1800);
+  }
+  function battleFx(r, rd, md) {
+    if (replay.on || r.status !== 'playing') { Sound.setHeat(0); return; }
+    var ids = activeIds(r), target = md.target || (r.raid ? r.raid.target : 0), top = 0;
+    ids.forEach(function (id) { top = Math.max(top, r.scores ? r.scores[id] || 0 : 0); });
+    var frac = target ? top / target : 0;
+    var heat = rd.duel || frac >= 0.8 ? 2 : frac >= 0.5 ? 1 : 0;
+    Sound.setHeat(heat);
+    document.body.classList.toggle('heat-2', heat === 2);
+    if (r.matchId !== ovMatch && rd.n === 1 && rd.phase === 'choose' && now() < rd.startAt) {
+      ovMatch = r.matchId;
+      var lk = looks(r);
+      matchOverlay('<div class="mo-vs">' + ids.slice(0, 4).map(function (id, i) {
+        var hh = L.HEROES[r.players[id].hero];
+        return (i ? '<b class="mo-x">VS</b>' : '') + '<span class="mo-p" style="--d:' + (i * 0.12) + 's"><span class="mo-sh">' + shieldSVG(lk[id].hex, lk[id].crest) + '</span>' +
+          '<i class="hero-ic" data-h="' + (hh ? hh.id : '') + '">' + (hh ? ic(hh.icon) : '') + '</i><small>' + esc(playerName(r, id)) + '</small></span>';
+      }).join('') + '</div><p class="mo-mode">' + esc(md.name) + (md.target ? ' · first to ' + md.target : '') + '</p>', 'vs', 2100);
+    } else if (heat === 2 && !rd.duel && mpMatch !== r.matchId && rd.phase === 'choose' && ids.length) {
+      mpMatch = r.matchId;
+      matchOverlay('<p class="mo-big">⚡ Match point!</p><p class="mo-mode">One good door could end it.</p>', 'mp', 1500);
+      Sound.hall();
+    }
+  }
+  // Ambience setting.
+  function paintAmb() {
+    var k = Sound.ambience;
+    $('set-amb').querySelector('b').textContent = { off: 'Off', rain: '🌧️ Rain', castle: '🏰 Castle' }[k] || 'Off';
+    $('set-amb').classList.toggle('on', k !== 'off');
+  }
+  $('set-amb').addEventListener('click', function () {
+    var order = ['off', 'castle', 'rain'], k = order[(order.indexOf(Sound.ambience) + 1) % order.length];
+    Sound.setAmbience(k); paintAmb();
+    toast(k === 'off' ? 'Ambience off.' : k === 'rain' ? '🌧️ Soft rain on the castle roof.' : '🏰 Castle wind and crackling torches.');
+  });
+  paintAmb();
+
   // Shared hooks for the Arcade mini-games (arcade.js).
   window.TB_API = { profile: function () { return profile; }, ic: ic, sound: function (n) { if (Sound[n]) Sound[n](); },
     addGold: function (n) { profile.purse += n; saveProfile(); applyCosmetics(); }, burst: function (el) { FX.burstAt(el, 'gold', 40); } };
   // Exposed for automated tests only.
   window.__tb = { get net() { return net; }, get room() { return room; }, get liveRoom() { return liveRoom; }, get myId() { return myId; }, get sel() { return sel; }, profile: profile,
+    fx: { heroFall: heroFall, slowMo: slowMo, get heat() { return Sound.heat; } },
     replayLink: function () { var log = myReplay(room); return log ? location.origin + location.pathname + '?local=1#replay=' + packReplay(log, room.winner) : null; } };
 })();
  

@@ -1,6 +1,14 @@
-# Trapdoor Blitz: Castle Edition (v8.12.0)
+# Trapdoor Blitz: Castle Edition (v8.13.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.13 (look and sound, part 2):
+- **Animated portraits**: every hero has their own idle (the Mage glows, the Thief sways, the Engineer's wrench turns…), and the scoreboard shields flinch when trapped and jump when scoring.
+- **Trapdoor falls per hero**: each hero tumbles, swirls, floats or vanishes into the pit in their own way.
+- **Slow-motion trap camera**: when a trap catches you, or yours catches someone, the camera leans in, in slow motion.
+- **Match overlays**: a VS card at the start of each battle and a "Match point!" card near the end.
+- **Dynamic music**: drums join in as a battle gets close, and the tempo rises at match point.
+- **Ambience** (Settings): soft rain or castle wind with crackling torches.
 
 New in 8.12 (look and sound, part 1):
 - **Animated logo**: the title shimmers, settles in, and the trapdoor lid flaps.
@@ -348,6 +356,7 @@ node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no wea
 node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers in Classic, level-up window
 node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic doors
 node tests/e2e-v82.js                   # 8.2: new heroes, talents, ultimate, Hardcore, Duel Arena
+node tests/e2e-v813.js                  # 8.13: portraits, hero falls, slow-mo, overlays, music, ambience
 node tests/e2e-v812.js                  # 8.12: logo, seals, soft clicks, piano, parallax, skies, winter
 node tests/e2e-v811.js                  # 8.11: pause, shortcuts, one-thumb, compact, breadcrumbs, next unlock
 node tests/e2e-v810.js                  # 8.10: the Arcade (Treasure Hunt, Dragon's Hoard, Memory Duel)
