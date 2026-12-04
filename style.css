@@ -2044,3 +2044,27 @@ html.slow-net body { --display: Georgia, 'Times New Roman', serif; }
 .phase-banner span { font-size: 16px; }
 body.quake .screen.active { animation: quake .6s; }
 @keyframes quake { 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -2px); } }
+
+/* ---------- 8.6: new heroes, cooldown ring, loadouts, prestige, hero animations */
+.abil-btn::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg, #ffd34a calc(var(--cd, 1) * 100%), rgba(255,255,255,.15) 0); }
+.abil-btn.ready::after { background: #7dff8a; box-shadow: 0 0 6px #7dff8a; }
+.loadouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+.loadout { display: flex; flex-direction: column; gap: 4px; }
+.lo-use { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 4px; border-radius: 12px; border: 0; color: var(--ink);
+  background: rgba(255,250,230,.6); box-shadow: inset 0 0 0 1px rgba(110,70,25,.45); }
+.loadout.empty .lo-use { opacity: .55; }
+.lo-ic { font-size: 28px; line-height: 1; }
+.lo-use b { font-size: 13px; } .lo-use small { font-size: 11px; color: var(--ink-soft); }
+.lo-save { border: 0; border-radius: 8px; padding: 5px 0; font: 700 12px var(--ui); background: #5e3714; color: #ffe9c7; }
+.hc-stars { font-style: normal; font-size: 12px; letter-spacing: -2px; }
+.hc-prestige { display: block; margin: 4px 0; padding: 5px 8px; border-radius: 8px; font: 700 12px var(--ui); background: linear-gradient(90deg, #6b3fc2, #b35ad6); color: #fff; }
+.hc-ic, #char-ic, .lo-ic, #lobby-hero .lh-ic { animation: heroIdle 3s ease-in-out infinite; transform-origin: 50% 90%; display: inline-block; }
+.hero-card:nth-child(2n) .hc-ic { animation-delay: -1.2s; }
+.hero-card:nth-child(3n) .hc-ic { animation-delay: -2.1s; }
+@keyframes heroIdle { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-3px) rotate(-3deg); } 60% { transform: translateY(0) rotate(2deg); } }
+.hp { animation: heroIn .55s cubic-bezier(.2,1.5,.4,1) both; }
+.hp:nth-child(2) { animation-delay: .12s; } .hp:nth-child(3) { animation-delay: .24s; } .hp:nth-child(4) { animation-delay: .36s; }
+.hp .hero-ic { display: inline-block; animation: heroIdle 3s ease-in-out infinite; }
+@keyframes heroIn { from { transform: translateY(-30px) scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hc-ic, #char-ic, .lo-ic, .hp, .hp .hero-ic { animation: none !important; } }

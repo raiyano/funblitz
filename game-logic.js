@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.5.0';
+  var VERSION = '8.6.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -33,9 +33,13 @@
     archer: { id: 'archer', name: 'Archer', icon: '🏹', abIcon: '🎯', ab: 'arrow', abName: 'Long Shot', desc: 'Claim a second door from afar this round' },
     alchemist: { id: 'alchemist', name: 'Alchemist', icon: '⚗️', abIcon: '🧪', ab: 'transmute', abName: 'Transmute', desc: 'Caught in a trap? Turn it into gold instead' },
     necro: { id: 'necro', name: 'Necromancer', icon: '🦇', abIcon: '🪦', ab: 'drain', abName: 'Soul Drain', desc: 'If your trap catches a rival this round, you take the gold they lose' },
-    paladin: { id: 'paladin', name: 'Paladin', icon: '🦁', abIcon: '🌟', ab: 'aegis', abName: 'Holy Aegis', desc: 'A holy shield: traps can’t hurt your claim this round' }
+    paladin: { id: 'paladin', name: 'Paladin', icon: '🦁', abIcon: '🌟', ab: 'aegis', abName: 'Holy Aegis', desc: 'A holy shield: traps can’t hurt your claim this round' },
+    druid: { id: 'druid', name: 'Druid', icon: '🌿', abIcon: '🍃', ab: 'vines', abName: 'Creeping Vines', desc: 'Vines grow around your claim: rivals who claim a door next to yours lose 2 gold to you' },
+    assassin: { id: 'assassin', name: 'Assassin', icon: '🥷', abIcon: '🌑', ab: 'shadow', abName: 'Shadow Trap', desc: 'Your traps are hidden from Vigil and Scout, and a rival you catch loses 2 more gold to you' },
+    engineer: { id: 'engineer', name: 'Engineer', icon: '🔧', abIcon: '🗼', ab: 'turret', abName: 'Trap Turret', desc: 'Your trap also covers one door right next to it' }
   };
-  var HERO_IDS = ['knight', 'thief', 'mage', 'archer', 'alchemist', 'necro', 'paladin'];
+  var SHADOW_CUT = 2, VINE_CUT = 2;
+  var HERO_IDS = ['knight', 'thief', 'mage', 'archer', 'alchemist', 'necro', 'paladin', 'druid', 'assassin', 'engineer'];
   // A short story for each hero (shown on the My Hero page).
   var HERO_STORY = {
     knight: 'Sir Brannock guarded the castle gate for twenty winters. He sleeps with one eye open and has never missed a trap.',
@@ -44,11 +48,15 @@
     archer: 'Raised in the forest beyond the moat, the Archer can hit a coin across the great hall.',
     alchemist: 'The Alchemist’s workshop smells of smoke and sulphur. He once turned a trap into a pile of gold, and he’s been doing it ever since.',
     necro: 'The Necromancer lives in the crypt under the chapel. When a rival falls into a trap, the bats bring their gold to her.',
-    paladin: 'The Paladin swore an oath to protect the realm. Her shining shield has turned away a thousand traps.'
+    paladin: 'The Paladin swore an oath to protect the realm. Her shining shield has turned away a thousand traps.',
+    druid: 'The Druid tends the wild garden behind the castle walls. Step too close to his doors and the vines will empty your pockets.',
+    assassin: 'Nobody has ever seen the Assassin set a trap. Not even Wren. You only know she was there when your gold is gone.',
+    engineer: 'The Engineer builds clever machines in the old clock tower. Her little turrets guard two doors at once.'
   };
   // One extra emote per hero.
   var HERO_EMOTE = { knight: ['🤺', 'For honour!'], thief: ['🗡️', 'Mine now!'], mage: ['🔮', 'Freeze!'], archer: ['🏹', 'Bullseye!'],
-    alchemist: ['⚗️', 'Eureka!'], necro: ['🦇', 'Rise!'], paladin: ['🦁', 'By the light!'] };
+    alchemist: ['⚗️', 'Eureka!'], necro: ['🦇', 'Rise!'], paladin: ['🦁', 'By the light!'],
+    druid: ['🌿', 'Grow!'], assassin: ['🥷', '...'], engineer: ['🔧', 'Built it!'] };
   // Talents: two upgrades per hero, bought with gold once the hero is levelled up.
   var TALENTS = {
     swift: { id: 'swift', name: 'Swift Power', icon: '⏩', desc: 'Your hero power is ready every 3 rounds instead of 4', heroLv: 3, price: 150 },
@@ -119,7 +127,7 @@
   var MODE_LEVEL = { classic: 1, quick: 2, speed: 2, sudden: 3, bo3: 3, chaos: 4, ctf: 4, marathon: 5, royale: 5, raid: 6, teams: 6, arena: 6, tourney: 7, hardcore: 7 };
   // Powers open with levels too (never in Classic).
   var CARD_LEVEL = { shield: 2, scout: 3, double: 4, rush: 5 };
-  var HERO_LEVEL = { knight: 2, thief: 3, mage: 4, archer: 5, alchemist: 6, necro: 7, paladin: 8 };
+  var HERO_LEVEL = { knight: 2, thief: 3, mage: 4, archer: 5, alchemist: 6, necro: 7, paladin: 8, druid: 9, assassin: 10, engineer: 11 };
   var ULT_LEVEL = 8;
   // Card upgrades (bought with gold): each card gets stronger.
   var CARD_UP = {
@@ -233,6 +241,9 @@
 
   // ---------------------------------------------------------- hero levels
   var HERO_XP = [0, 40, 100, 180, 280, 400, 550, 720, 920, 1150];
+  var PRESTIGE_GEMS = 50;
+  /** A hero at the top level can start again from level 1 for a prestige star and gems. */
+  function canPrestige(xp) { return heroLevel(xp) >= HERO_XP.length; }
   function heroLevel(xp) { var l = 1; for (var i = 1; i < HERO_XP.length; i++) if ((xp || 0) >= HERO_XP[i]) l = i + 1; return l; }
   function heroNext(xp) { var l = heroLevel(xp); return l >= HERO_XP.length ? null : HERO_XP[l]; }
   var HERO_LOOKS = [
@@ -872,6 +883,15 @@
                   slay: 0, stole: 0, stoleFrom: null, robbed: 0 };
     });
     if (frost && !res[frost.by] && ids.indexOf(frost.by) === -1) frost = null;
+    // Engineer's Trap Turret: the trap also covers one open door next to it.
+    ids.forEach(function (id) {
+      var mv = m[id];
+      if (mv.ab !== 'turret') return;
+      if (mv.trap === null || mv.trap2 !== null) { mv.ab = res[id].ab = null; return; }
+      var near = gridNeighbors(mv.trap, size).filter(function (j) { return !isUsed(used, j) && blocked.indexOf(j) === -1 && j !== mv.claim; });
+      if (!near.length) { mv.ab = res[id].ab = null; return; }
+      mv.trap2 = res[id].trap2 = near[0]; res[id].turret = near[0];
+    });
  
     var fallen = [], claimCount = {};
     function fall(i) { if (i !== null && fallen.indexOf(i) === -1) fallen.push(i); }
@@ -959,6 +979,28 @@
       ids.forEach(function (o) { if (res[o].trappedBy.indexOf(id) !== -1) got += penalty; });
       if (!got) { r.ab = null; return; }
       r.drained = got; r.delta += got;
+    });
+    // Assassin's Shadow Trap: a caught rival loses 2 more gold to the assassin.
+    ids.forEach(function (id) {
+      var r = res[id];
+      if (r.ab !== 'shadow') return;
+      var got = 0;
+      ids.forEach(function (o) { if (res[o].trappedBy.indexOf(id) !== -1) { res[o].delta -= SHADOW_CUT; res[o].shadowCut = (res[o].shadowCut || 0) + SHADOW_CUT; got += SHADOW_CUT; } });
+      if (!got) { r.ab = null; return; }
+      r.shadowed = got; r.delta += got;
+    });
+    // Druid's Creeping Vines: rivals who claim right next to the druid's claim lose 2 gold to the druid.
+    ids.forEach(function (id) {
+      var r = res[id];
+      if (r.ab !== 'vines') return;
+      if (r.claim === null) { r.ab = null; return; }
+      var near = gridNeighbors(r.claim, size), got = 0;
+      ids.forEach(function (o) {
+        if (o === id || (opts.teams && opts.teams[o] === opts.teams[id])) return;
+        if (res[o].claim !== null && near.indexOf(res[o].claim) !== -1 && res[o].outcome === 'claim') { res[o].delta -= VINE_CUT; res[o].vined = VINE_CUT; got += VINE_CUT; }
+      });
+      if (!got) { r.ab = null; return; }
+      r.vines = got; r.delta += got;
     });
     // Paladin's aegis only counts as used when it blocked something.
     ids.forEach(function (id) { if (res[id].ab === 'aegis' && !res[id].shielded) res[id].ab = null; });
@@ -1132,6 +1174,9 @@
     if (opts.hero === 'alchemist' && opts.abilityReady) mv0.ab = 'transmute';
     if (opts.hero === 'necro' && opts.abilityReady && mv0.trap != null && rng() < 0.6) mv0.ab = 'drain';
     if (opts.hero === 'paladin' && opts.abilityReady && rng() < 0.5) mv0.ab = 'aegis';
+    if (opts.hero === 'druid' && opts.abilityReady && mv0.claim != null && rng() < 0.5) mv0.ab = 'vines';
+    if (opts.hero === 'assassin' && opts.abilityReady && mv0.trap != null && rng() < 0.6) mv0.ab = 'shadow';
+    if (opts.hero === 'engineer' && opts.abilityReady && mv0.trap != null && mv0.trap2 == null && rng() < 0.6) mv0.ab = 'turret';
     if (opts.hero === 'archer' && opts.abilityReady && rng() < 0.6) {
       var far = open.filter(function (i) { return i !== mv0.claim && i !== mv0.trap && i !== mv0.trap2 && i !== rd.ghost; });
       if (far.length) { mv0.ab = 'arrow'; mv0.claim2 = far[Math.floor(rng() * far.length)]; }
@@ -1394,7 +1439,7 @@
     MAPS: MAPS, MAP_IDS: MAP_IDS, HEROES: HEROES, HERO_IDS: HERO_IDS, abilityReady: abilityReady,
     EVENTS: EVENTS, EVENT_IDS: EVENT_IDS, eventFor: eventFor, pickEventDoors: pickEventDoors, blockedDoors: blockedDoors,
     hallUsed: hallUsed, isBlock: isBlock, bracket: bracket, nextBout: nextBout, champion: champion,
-    makeTeams: makeTeams, teamScores: teamScores, CAMPAIGN: CAMPAIGN, CAST: CAST, CHAPTERS: CHAPTERS, storyEnding: storyEnding, bossPhase: bossPhase, climbStars: climbStars,
+    makeTeams: makeTeams, teamScores: teamScores, CAMPAIGN: CAMPAIGN, CAST: CAST, canPrestige: canPrestige, PRESTIGE_GEMS: PRESTIGE_GEMS, SHADOW_CUT: SHADOW_CUT, VINE_CUT: VINE_CUT, CHAPTERS: CHAPTERS, storyEnding: storyEnding, bossPhase: bossPhase, climbStars: climbStars,
     SHOP: SHOP, shopItem: shopItem, matchPurse: matchPurse, friendCode: friendCode, normalizeFriendCode: normalizeFriendCode,
     DEEDS: DEEDS, QUESTS: QUESTS, dayKey: dayKey, questFor: questFor, dayGap: dayGap, questProgress: questProgress, roundDeeds: roundDeeds, matchDeeds: matchDeeds,
     BOT_LEVELS: BOT_LEVELS, BOT_LEVEL_IDS: BOT_LEVEL_IDS, RUSH_MULT: RUSH_MULT, worthRank: worthRank,

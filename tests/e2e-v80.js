@@ -21,8 +21,8 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   // My Hero page
   await S.click('[data-tab="kingdom"]');
   await S.click('#btn-character');
-  assert.equal(await S.locator('.hero-card').count(), 7);
-  assert.equal(await S.locator('.hero-card.locked').count(), 5, 'mage, archer, alchemist, necromancer, paladin locked at level 3');
+  assert.equal(await S.locator('.hero-card').count(), 10);
+  assert.equal(await S.locator('.hero-card.locked').count(), 8, 'mage, archer, alchemist, necromancer, paladin locked at level 3');
   await S.click('[data-pick-hero="mage"]');                     // locked: refused
   assert.equal(await S.evaluate(() => window.__tb.profile.hero), 'knight');
   await S.click('[data-pick-hero="thief"]');

@@ -295,5 +295,24 @@ test('8.2 new heroes, ultimate, card upgrades, modes, chapter 2', () => {
   assert.equal(L.MODE_IDS.length, 14); assert.ok(L.MODES.hardcore.hardcore && L.MODES.arena.arena);
   assert.equal(L.CAMPAIGN.length, 23); assert.equal(L.CAMPAIGN[22].chapter, 4); assert.equal(L.storyEnding({ a: "mercy", b: "mercy", c: "iron" }), "mercy"); assert.equal(L.storyEnding({ a: "iron", b: "iron", c: "mercy" }), "iron"); assert.equal(L.CAMPAIGN[12].chapter, 2); assert.equal(L.CAMPAIGN[17].chapter, 3);
   L.CAMPAIGN.forEach(function (f) { assert.ok(f.intro && f.intro.length && f.outro && f.outro.length, "story for floor " + f.id); f.intro.concat(f.outro).forEach(function (l) { assert.ok(l[0] === "you" || l[0] === "choice" || l[0] === "ending" || l[0] === "boss" || (l[0] === "boss2" && f.boss.length > 1) || L.CAST[l[0]], "speaker " + l[0]); }); });
-  assert.equal(L.HERO_IDS.length, 7); L.HERO_IDS.forEach(id => assert.ok(L.HERO_STORY[id] && L.HERO_EMOTE[id]));
+  assert.equal(L.HERO_IDS.length, 10); L.HERO_IDS.forEach(id => assert.ok(L.HERO_STORY[id] && L.HERO_EMOTE[id]));
+});
+
+test('8.6 Druid, Assassin, Engineer and prestige', () => {
+  const rd = { n: 5, values: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: 'nnnnnnnnn', used: '000000000' };
+  const heroes = { d: 'druid', a: 'assassin', e: 'engineer', x: 'knight' };
+  // vines: x claims 1 (next to the druid's 0) and pays 2
+  let out = L.resolveRound(rd, ['d', 'x'], { d: { claim: 0, ab: 'vines' }, x: { claim: 1 } }, { heroes });
+  assert.equal(out.perPlayer.d.vines, 2); assert.equal(out.perPlayer.x.delta, 2 - 2); assert.equal(out.perPlayer.d.delta, 1 + 2);
+  // shadow: the caught rival loses 2 more
+  out = L.resolveRound(rd, ['a', 'x'], { a: { claim: 8, trap: 4, ab: 'shadow' }, x: { claim: 4 } }, { heroes, penalty: 3 });
+  assert.equal(out.perPlayer.x.delta, -5); assert.equal(out.perPlayer.a.shadowed, 2);
+  // turret: trapping 4 also covers a neighbour
+  out = L.resolveRound(rd, ['e', 'x'], { e: { claim: 8, trap: 4, ab: 'turret' }, x: { claim: 1 } }, { heroes, penalty: 3 });
+  assert.equal(out.perPlayer.e.turret, 1); assert.equal(out.perPlayer.x.outcome, 'trapped');
+  // unused powers aren't spent
+  out = L.resolveRound(rd, ['d', 'x'], { d: { claim: 0, ab: 'vines' }, x: { claim: 8 } }, { heroes });
+  assert.equal(out.perPlayer.d.ab, null);
+  assert.ok(L.canPrestige(L.HERO_XP[L.HERO_XP.length - 1])); assert.ok(!L.canPrestige(0));
+  ['druid', 'assassin', 'engineer'].forEach(h => assert.ok(L.HERO_STORY[h] && L.HERO_EMOTE[h] && L.HERO_LEVEL[h]));
 });

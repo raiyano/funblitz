@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.5.0)
+ * Trapdoor Blitz: Castle Edition (v8.6.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.5.0';
+  var APP_VERSION = '8.6.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -181,6 +181,8 @@ var FIREBASE_CONFIG = {
   profile.unlocks = profile.unlocks || { map: {}, event: {}, hz: {} };
   profile.talents = profile.talents || {};      // { hero: { swift: 1, mighty: 1 } }
   profile.cardUp = profile.cardUp || {};        // { shield: 1, ... }
+  profile.loadouts = profile.loadouts || [];    // up to 3 saved { hero, look, dance, fall }
+  profile.prestige = profile.prestige || {};    // { hero: stars }
   function talentsOf(hero) { return Object.keys((profile.talents || {})[hero] || {}).join(',') || null; }
   function cardUpList() { return Object.keys(profile.cardUp || {}).join(',') || null; }
   var unlockAll = forceLocal && /[?&]all=1/.test(location.search);   // test hook: everything open
@@ -353,7 +355,7 @@ var FIREBASE_CONFIG = {
     return id ? '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-' + id + '"/></svg>' : esc(e);
   }
   // Icon spots: wherever one of these holds just an emoji we have a drawing for, the drawing replaces it.
-  var ICO_SEL = '.tab > span, .sp-face, .wt-ic, .bc-ic, .hc-ic, .mc-icon, .tl-ic, .pw-ic, .hl-ic, .fl-ic, .story-face, .hero-ic, .lc-ic, .boss-face, #lu-list li > span, ' +
+  var ICO_SEL = '.tab > span, .sp-face, .lo-ic, .wt-ic, .bc-ic, .hc-ic, .mc-icon, .tl-ic, .pw-ic, .hl-ic, .fl-ic, .story-face, .hero-ic, .lc-ic, .boss-face, #lu-list li > span, ' +
     '#btn-ability > span, #cards button > span, #btn-settings, .lp-ic, .rw-ic';
   function paintIcon(el) {
     if (!el || el.nodeType !== 1 || el.children.length) return;
@@ -2143,7 +2145,8 @@ var FIREBASE_CONFIG = {
       var h = L.HEROES[id], open = L.heroOpen(id, lv), pick = id === 'knight' || open, on = profile.hero === id;
       return '<button class="hero-card' + (on ? ' on' : '') + (pick ? '' : ' locked') + '" data-pick-hero="' + id + '">' +
         '<span class="hc-ic">' + (pick ? h.icon : '🔒') + '</span>' +
-        '<span class="hc-t"><b>' + h.name + (pick ? ' <small>Lv ' + heroLv(id) + '</small>' : '') + '</b>' +
+        '<span class="hc-t"><b>' + h.name + (pick ? ' <small>Lv ' + heroLv(id) + '</small>' : '') + (profile.prestige[id] ? ' <i class="hc-stars">' + Array(profile.prestige[id] + 1).join('⭐') + '</i>' : '') + '</b>' +
+        (pick && L.canPrestige(profile.heroXp[id] || 0) ? '<span class="hc-prestige" data-prestige="' + id + '">⭐ Prestige: start again at Lv 1 for a star and ' + L.PRESTIGE_GEMS + ' 💎</span>' : '') +
         '<span class="hc-pow">' + ic(h.abIcon) + ' <b>' + h.abName + '</b>: ' + h.desc + '</span>' +
         (open ? '' : '<em>' + (id === 'knight' ? 'Power opens' : 'Opens') + ' at level ' + L.HERO_LEVEL[id] + '</em>') +
         '<span class="hc-story" data-story="' + id + '">📜 Story</span><span class="hc-story-t" hidden>' + esc(L.HERO_STORY[id]) + '</span></span>' +
@@ -2161,6 +2164,13 @@ var FIREBASE_CONFIG = {
       return '<button class="talent' + (has ? ' own' : can ? '' : ' locked') + '" data-cardup="' + c + '"><span class="tl-ic">' + CARD_ICON[c] + '</span>' +
         '<span class="tl-t"><b>' + u.name + '</b><small>' + u.desc + '</small></span><span class="tl-go">' +
         (has ? 'Upgraded ✓' : can ? u.price + ' 🪙' : '🔒 Lv ' + L.CARD_LEVEL[c]) + '</span></button>';
+    }).join('');
+    $('loadouts').innerHTML = [0, 1, 2].map(function (i) {
+      var lo = profile.loadouts[i], h = lo && L.HEROES[lo.hero];
+      return '<div class="loadout' + (lo ? '' : ' empty') + '">' +
+        '<button class="lo-use" data-lo-use="' + i + '"' + (lo ? '' : ' disabled') + '><span class="lo-ic">' + (h ? h.icon : '➕') + '</span><b>' + (h ? h.name : 'Slot ' + (i + 1)) + '</b>' +
+        '<small>' + (lo ? esc(lookName(lo.look)) : 'Empty') + '</small></button>' +
+        '<button class="lo-save" data-lo-save="' + i + '" aria-label="Save to slot ' + (i + 1) + '">💾 Save</button></div>';
     }).join('');
     $('look-chips').innerHTML = L.HERO_SKINS.filter(function (x) { return x.id === 'none' || (profile.owned.look && profile.owned.look[x.id]); }).map(function (x) {
       return '<button class="chip' + ((profile.equip.look || 'none') === x.id ? ' on' : '') + '" data-look="' + x.id + '"><span>' + x.icon + '</span>' + x.name + '</button>';
@@ -2194,6 +2204,19 @@ var FIREBASE_CONFIG = {
     renderCharacter();
   });
   $('hero-list').addEventListener('click', function (e) {
+    var pr = e.target.closest('[data-prestige]');
+    if (pr) {
+      e.stopPropagation();
+      var hid = pr.dataset.prestige;
+      if (prestigeAsk !== hid) { prestigeAsk = hid; pr.textContent = '⭐ Tap again to confirm: ' + L.HEROES[hid].name + ' goes back to Lv 1'; Sound.tap('claim'); return; }
+      prestigeAsk = null;
+      profile.prestige[hid] = (profile.prestige[hid] || 0) + 1;
+      profile.heroXp[hid] = 0;
+      profile.gems = (profile.gems || 0) + L.PRESTIGE_GEMS;
+      saveProfile(); applyCosmetics(); renderCharacter(); Sound.chest(); FX.coinrain && FX.coinrain(30);
+      toast('⭐ Prestige ' + profile.prestige[hid] + '! +' + L.PRESTIGE_GEMS + ' 💎');
+      return;
+    }
     var st = e.target.closest('[data-story]');
     if (st) { var tx = st.nextElementSibling; tx.hidden = !tx.hidden; e.stopPropagation(); Sound.tap('claim'); return; }
     var b = e.target.closest('[data-pick-hero]');
@@ -2201,6 +2224,27 @@ var FIREBASE_CONFIG = {
     if (b.classList.contains('locked')) { toast('🔒 ' + L.HEROES[b.dataset.pickHero].name + ' opens at level ' + L.HERO_LEVEL[b.dataset.pickHero] + '. You’re level ' + myLevel() + '.'); Sound.tap('trap'); return; }
     setHero(b.dataset.pickHero); Sound.card(); FX.burstAt(b, 'spark', 16);
   });
+  function lookName(id) { var x = L.HERO_SKINS.filter(function (k) { return k.id === (id || 'none'); })[0]; return x ? x.name : 'Plain'; }
+  // Saved loadouts: hero + look + dance + trap effect, swapped in one tap before a match.
+  $('loadouts').addEventListener('click', function (e) {
+    var sv = e.target.closest('[data-lo-save]'), us = e.target.closest('[data-lo-use]');
+    if (sv) {
+      profile.loadouts[+sv.dataset.loSave] = { hero: profile.hero, look: profile.equip.look || 'none', dance: profile.equip.dance || null, fall: profile.equip.fall || null };
+      saveProfile(); renderCharacter(); Sound.chest(); toast('💾 Loadout saved: ' + L.HEROES[profile.hero].name);
+      return;
+    }
+    if (!us || us.disabled) return;
+    var lo = profile.loadouts[+us.dataset.loUse];
+    if (!lo || !L.HEROES[lo.hero]) return;
+    if (lo.hero !== 'knight' && !L.heroOpen(lo.hero, myLevel())) { toast('🔒 That hero isn’t open yet.'); return; }
+    if (lo.look) profile.equip.look = lo.look;
+    if (lo.dance) profile.equip.dance = lo.dance;
+    if (lo.fall) profile.equip.fall = lo.fall;
+    if (inLobby()) { net.set('rooms/' + roomCode + '/players/' + myId + '/sk', mySkin()); net.set('rooms/' + roomCode + '/players/' + myId + '/dance', profile.equip.dance || null); }
+    setHero(lo.hero); renderProfile(); Sound.card(); FX.burstAt(us, 'spark', 16);
+    toast('✅ Loadout ready: ' + L.HEROES[lo.hero].name);
+  });
+  var prestigeAsk = null;
   $('look-chips').addEventListener('click', function (e) {
     var b = e.target.closest('[data-look]');
     if (!b) return;
@@ -2210,7 +2254,7 @@ var FIREBASE_CONFIG = {
   });
   function renderKingdom() {
     var h = L.HEROES[profile.hero] || L.HEROES.knight;
-    $('char-ic').innerHTML = skinIc(mySkin()) + h.icon;
+    $('char-ic').innerHTML = skinIc(mySkin()) + ic(h.icon);
     $('char-sub').textContent = h.name + (L.heroOpen(h.id, myLevel()) ? ' · ' + h.abIcon + ' ' + h.abName : ' · power at level ' + L.HERO_LEVEL[h.id]);
     var all = powerEntries(), open = all.filter(function (x) { return !x.lv || myLevel() >= x.lv; }).length;
     $('powers-count').textContent = open + '/' + all.length;
@@ -3223,7 +3267,7 @@ var FIREBASE_CONFIG = {
     if (!roomCode || !room || !room.round) return;
     var path = 'moves/' + roomCode + '/r' + room.round.n + '/' + myId;
     var mv = { claim: sel.claim, trap: sel.trap, trap2: sel.card === 'double' ? sel.trap2 : null, card: sel.card,
-               ab: ['steal', 'vigil', 'arrow', 'drain', 'aegis'].indexOf(sel.ab) !== -1 ? sel.ab : null, ult: sel.ult || null,
+               ab: ['steal', 'vigil', 'arrow', 'drain', 'aegis', 'vines', 'shadow', 'turret'].indexOf(sel.ab) !== -1 ? sel.ab : null, ult: sel.ult || null,
                claim2: sel.ab === 'arrow' ? sel.claim2 : null };
     var h0 = myHero(room);
     if (!mv.ab && h0 && h0.ab === 'transmute' && powerOn(room, myId) && L.abilityReady(room.abil && room.abil[myId], room.round.n)) mv.ab = 'transmute';
@@ -3297,13 +3341,15 @@ var FIREBASE_CONFIG = {
     var myP = room.players[myId] || {};
     var ready = L.abilityReady(room.abil && room.abil[myId], rd.n, String(myP.tal || '').indexOf('swift') !== -1 ? 3 : 0);
     var used = sel.ab === h.ab || (h.ab === 'freeze' && rd.frozen && rd.frozen.by === myId);
-    var wait = ready ? 0 : L.ABILITY_EVERY - (rd.n - room.abil[myId]);
+    var every = String(myP.tal || '').indexOf('swift') !== -1 ? 3 : L.ABILITY_EVERY;
+    var wait = ready ? 0 : Math.max(1, every - (rd.n - room.abil[myId]));
+    b.style.setProperty('--cd', ready ? 1 : Math.max(0, Math.min(1, 1 - wait / every)));
     var html = '<span>' + (h.abIcon || h.icon) + '</span><b>' + h.abName + '</b><small>' +
-      (h.ab === 'transmute' && ready ? 'on guard' : used ? 'used ✓' : aiming ? 'tap a door' : ready ? 'ready' : 'in ' + wait) + '</small>';
+      (h.ab === 'transmute' && ready ? 'on guard' : used ? 'used ✓' : aiming ? 'tap a door' : ready ? 'ready' : '⏳ ' + wait + (wait > 1 ? ' rounds' : ' round')) + '</small>';
     if (b._h !== html) { b._h = html; b.innerHTML = html; }
     b.classList.toggle('ready', ready && !used);
     b.classList.toggle('on', !!used || aiming);
-    b.disabled = !ready || (used && ['steal', 'arrow', 'drain', 'aegis'].indexOf(h.ab) === -1);
+    b.disabled = !ready || (used && ['steal', 'arrow', 'drain', 'aegis', 'vines', 'shadow', 'turret'].indexOf(h.ab) === -1);
     renderUlt(); syncHeroEmote();
     b.setAttribute('aria-label', h.abName + ': ' + h.desc);
   }
@@ -3338,7 +3384,7 @@ var FIREBASE_CONFIG = {
     var h = myHero(room);
     var rd = room && room.round;
     if (!h || !rd || isLocked() || !L.abilityReady(room.abil && room.abil[myId], rd.n)) return;
-    if (h.ab === 'drain' || h.ab === 'aegis') {
+    if (['drain', 'aegis', 'vines', 'shadow', 'turret'].indexOf(h.ab) !== -1) {
       sel.ab = sel.ab === h.ab ? null : h.ab;
       if (sel.ab) { Sound.vigil(); toast(h.abIcon + ' ' + h.abName + ' ready: ' + h.desc.charAt(0).toLowerCase() + h.desc.slice(1) + '.'); }
       sendMove(); renderAbility();
@@ -3352,7 +3398,7 @@ var FIREBASE_CONFIG = {
         if (!room || !room.round || room.round.n !== rd.n || isLocked()) return;
         var traps = [];
         Object.keys(moves || {}).forEach(function (id) {
-          if (id === myId || activeIds(room).indexOf(id) === -1) return;
+          if (id === myId || activeIds(room).indexOf(id) === -1 || moves[id].ab === 'shadow') return;
           [moves[id].trap, moves[id].trap2].forEach(function (i) { if (typeof i === 'number' && !L.isUsed(usedOf(rd), i)) traps.push(i); });
         });
         if (!traps.length) { toast('🛡 No rival traps set yet. Keep watch and try again.'); return; }
@@ -3420,7 +3466,7 @@ var FIREBASE_CONFIG = {
       if (!room || !room.round || room.round.n !== rd.n || isLocked()) return;
       var traps = [];
       Object.keys(moves || {}).forEach(function (id) {
-        if (id === myId) return;
+        if (id === myId || moves[id].ab === 'shadow') return;   // the Assassin's shadow traps stay hidden
         [moves[id].trap, moves[id].trap2].forEach(function (i) {
           if (typeof i === 'number' && !L.isUsed(usedOf(rd), i)) traps.push(i);
         });
@@ -3902,6 +3948,11 @@ var FIREBASE_CONFIG = {
     if (me.flag) mine += ' · 🚩 flag captured!';
     if (me.tele != null) mine += ' · 💫 teleported';
     if (me.drained) mine += ' · 🪦 drained ' + me.drained;
+    if (me.vines) mine += ' · 🍃 vines +' + me.vines;
+    if (me.vined) mine += ' · 🍃 tangled in vines −' + me.vined;
+    if (me.shadowed) mine += ' · 🌑 shadow strike +' + me.shadowed;
+    if (me.shadowCut) mine += ' · 🌑 shadow strike −' + me.shadowCut;
+    if (me.turret != null) mine += ' · 🗼 turret built';
     if (me.ultGain) mine += ' · 🌩️ triple gold!';
     if (me.knockedOut) mine = '❤️ Trapped! You’re out of the battle';
     else if (me.heartLost) mine = '💔 Trapped! You lost a heart';

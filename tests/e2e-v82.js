@@ -23,7 +23,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   // My Hero: paladin, story, talents, card upgrades
   await S.click('[data-tab="kingdom"]');
   await S.click('#btn-character');
-  assert.equal(await S.locator('.hero-card.locked').count(), 0);
+  assert.equal(await S.locator('.hero-card.locked').count(), 3);
   await S.click('[data-pick-hero="paladin"] .hc-story');
   assert.ok(await S.locator('[data-pick-hero="paladin"] .hc-story-t').isVisible());
   assert.equal(await S.evaluate(() => window.__tb.profile.hero), 'knight', 'opening a story does not pick the hero');

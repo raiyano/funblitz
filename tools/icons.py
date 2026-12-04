@@ -79,6 +79,12 @@ I['ghost'] = f'<g {O}><path d="M12 56V28a20 20 0 0 1 40 0v28l-7-5-6 5-7-5-7 5-6-
 I['pick'] = f'<g {O}><path d="M8 20c10-12 30-14 46-6-14-2-28 2-38 12z" {f("steel")}/><path d="M30 18l6 4-20 36-6-4z" {f("wood")}/></g>'
 I['wyvern'] = f'<g {O}><path d="M32 30C22 14 8 12 4 16c6 2 10 8 10 14 4-2 10-2 14 2zM32 30c10-16 24-18 28-14-6 2-10 8-10 14-4-2-10-2-14 2z" {f("teal")}/><path d="M26 30c0-6 3-10 6-10s6 4 6 10l-2 18-4 10-4-10z" {f("green")}/></g><circle cx="30" cy="26" r="1.8" fill="#ffd34a"/><circle cx="34" cy="26" r="1.8" fill="#ffd34a"/>'
 I['think'] = f'<g {O}><circle cx="32" cy="34" r="24" {f("gold")}/></g><circle cx="24" cy="30" r="3" fill="#24160b"/><circle cx="40" cy="28" r="3" fill="#24160b"/><path d="M24 44h14" stroke="#24160b" stroke-width="3" stroke-linecap="round"/><path d="M38 20l8-3" stroke="#24160b" stroke-width="3" stroke-linecap="round"/>'
+I['druid'] = f'<g {O}><path d="M32 4c14 8 22 22 18 38-4 10-12 16-18 16s-14-6-18-16C10 26 18 12 32 4z" {f("green")}/><path d="M32 12v46M32 26l-10-6M32 34l12-8M32 44l-12-6" fill="none" stroke-width="2.5"/></g><path d="M24 16c-2 4-4 10-3 16" stroke="#fff" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round"/>'
+I['leaf'] = f'<g {O}><path d="M8 56C8 28 24 10 56 8c0 30-18 48-48 48z" {f("green")}/><path d="M8 56L40 24" fill="none"/></g><path d="M8 40c10 0 14 4 14 14M20 30c8 0 12 2 14 10" stroke="#24160b" stroke-width="2" fill="none"/>'
+I['ninja'] = f'<g {O}><circle cx="32" cy="32" r="24" {f("dark")}/><path d="M10 28h44v10H10z" {f("bone")}/><path d="M54 30l8-6-2 10" {f("red")}/></g><path d="M20 33l8-2M44 33l-8-2" stroke="#24160b" stroke-width="3.5" stroke-linecap="round"/>'
+I['moon'] = f'<g {O}><path d="M40 6a26 26 0 1 0 18 40A22 22 0 0 1 40 6z" {f("dark")}/></g><circle cx="22" cy="28" r="3" fill="#8c7aa6"/><circle cx="30" cy="44" r="2" fill="#8c7aa6"/><path d="M50 12l2 4 4 1-4 2-2 4-2-4-4-2 4-1z" fill="#ffd34a"/>'
+I['wrench'] = f'<g {O}><path d="M44 6a14 14 0 0 0-12 20L8 50a5 5 0 0 0 0 6 5 5 0 0 0 6 0l24-24a14 14 0 0 0 20-12l-8 4-6-6 4-8z" {f("steel")}/></g><circle cx="12" cy="52" r="2.5" fill="#24160b"/>'
+I['turret'] = f'<g {O}><path d="M14 58l4-24h28l4 24z" {f("steel")}/><rect x="16" y="20" width="32" height="16" rx="6" {f("gold")}/><path d="M44 26h16v6H44z" {f("dark")}/><path d="M24 20v-6h16v6" {f("steel")}/></g><circle cx="28" cy="28" r="3" fill="#e0393b" stroke="#24160b" stroke-width="2"/>'
 
 EMOJI = {
  '⚔️': 'swords', '🏰': 'castle', '🏆': 'trophy', '👥': 'friends', '🤖': 'robot', '🏯': 'tower', '📖': 'book', '🛒': 'cart', '🛡️': 'shield',
@@ -90,7 +96,7 @@ EMOJI = {
  '🚩': 'flag', '❤️': 'heart', '🥊': 'glove',
  '🧚': 'wren', '👸': 'queen', '🕷️': 'spider', '🕸️': 'spider',
  '🔰': 'ward', '💫': 'tele', '⛓️': 'chain', '🥶': 'chill', '🎭': 'masks', '💣': 'bomb', '🌋': 'volcano', '👻': 'ghost',
- '⛏️': 'pick', '🦅': 'wyvern', '🐉': 'dragon', '🤔': 'think',
+ '⛏️': 'pick', '🦅': 'wyvern', '🐉': 'dragon', '🤔': 'think', '🌿': 'druid', '🍃': 'leaf', '🥷': 'ninja', '🌑': 'moon', '🔧': 'wrench', '🗼': 'turret',
 }
 sprite = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + defs + '</defs>' + \
   ''.join('<symbol id="i-%s" viewBox="0 0 64 64">%s</symbol>' % (k, v) for k, v in I.items()) + '</svg>'
