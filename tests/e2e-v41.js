@@ -71,7 +71,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   // shop
   await S.evaluate(() => { window.__tb.profile.purse = 600; });
   await S.click('[data-tab="kingdom"]');
-  await S.click('#btn-shop');
+  await S.click('#btn-shop'); await S.click('#shop-tabs [data-k="skin"]');
   await S.click('.ware[data-id="iron"]');
   assert.ok(await S.evaluate(() => document.body.classList.contains('skin-iron')));
   await S.click('#shop-tabs button[data-k="dance"]');

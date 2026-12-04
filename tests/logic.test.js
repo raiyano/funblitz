@@ -261,3 +261,21 @@ test('7.1 hazards: bomb, ghost; flags; royale rings', () => {
   assert.equal(lv.perPlayer.a.claim, null, 'lava doors cannot be claimed');
   assert.equal(L.MODE_IDS.length, 12); assert.equal(L.HERO_IDS.length, 5);
 });
+
+test('8.1 magic doors, levels, gems and daily deals', () => {
+  const w = r2({ a: { claim: 3 }, b: { claim: 0, trap: 3 } }, { magic: { 3: 'ward' } });
+  assert.ok(w.perPlayer.a.warded); assert.equal(w.perPlayer.a.delta, 4);
+  const ch = r2({ a: { claim: 3 }, b: { claim: 0 } }, { magic: { 3: 'chain', 8: 'chain' }, chainPair: [3, 8] });
+  assert.equal(ch.perPlayer.a.delta, 4 + 4); assert.ok(ch.fallen.includes(8));
+  const sw = r2({ a: { claim: 3 }, b: { claim: 0 } }, { magic: { 3: 'swap' } }, { scores: { a: 1, b: 9 } });
+  assert.equal(sw.perPlayer.a.swapWith, 'b');
+  const tp = r2({ a: { claim: 3 }, b: { claim: 0 } }, { magic: { 3: 'tele' } });
+  assert.ok(typeof tp.perPlayer.a.tele === 'number' && tp.fallen.includes(tp.perPlayer.a.tele));
+  assert.deepEqual(L.levelRewards(3).magic, ['ward']);
+  assert.ok(L.MODES.classic.noPowers);
+  assert.deepEqual(L.cardsOpen(1), []); assert.deepEqual(L.cardsOpen(3), ['shield', 'scout']);
+  const deals = L.dailyDeals(new Date(2026, 11, 4));
+  assert.equal(deals.length, 4); assert.deepEqual(deals, L.dailyDeals(new Date(2026, 11, 4)));
+  assert.equal(L.dealPrice({ gems: 100 }, 0.3).gems, 70);
+  assert.equal(L.rarityOf(L.shopItem('dance', 'phoenix')), 'legendary');
+});

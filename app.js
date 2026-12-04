@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.0.0)
+ * Trapdoor Blitz: Castle Edition (v8.1.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.0.0';
+  var APP_VERSION = '8.1.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -676,22 +676,34 @@ var FIREBASE_CONFIG = {
   });
 
   // ------------------------------------------------------------ shop + cosmetics
-  var shopKind = 'skin';
+  var shopKind = 'daily';
   function applyCosmetics() {
     L.SHOP.skin.forEach(function (x) { document.body.classList.toggle('skin-' + x.id, profile.equip.skin === x.id); });
     $('purse-home').textContent = profile.purse + '🪙';
-    $('purse-top').textContent = profile.purse + ' 🪙';
+    $('purse-top').textContent = profile.purse + ' 🪙 · ' + (profile.gems || 0) + ' 💎';
   }
+  function priceOf(kind, x) {
+    var d = shopKind === 'daily' ? dealFor(kind, x.id) : null;
+    return d ? L.dealPrice(x, d.off) : x.gems ? { gems: x.gems } : { price: x.price || 0 };
+  }
+  function dealFor(kind, id) { return L.dailyDeals().filter(function (d) { return d.kind === kind && d.id === id; })[0] || null; }
+  function canPay(p) { return p.gems ? (profile.gems || 0) >= p.gems : profile.purse >= (p.price || 0); }
+  function priceTag(p) { return p.gems ? p.gems + ' 💎' : (p.price || 0) + ' 🪙'; }
   function renderShop() {
-    $('purse-shop').textContent = profile.purse;
+    $('purse-shop').textContent = profile.purse + ' 🪙 · ' + (profile.gems || 0) + ' 💎';
     var tabs = $('shop-tabs').children;
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].dataset.k === shopKind);
-    $('shop-grid').innerHTML = L.SHOP[shopKind].map(function (x) {
-      var own = !!(profile.owned[shopKind] && profile.owned[shopKind][x.id]);
-      var on = profile.equip[shopKind] === x.id;
-      var act = on ? 'Equipped ✓' : own ? 'Equip' : x.price + ' 🪙';
-      return '<button class="ware' + (on ? ' on' : '') + (own ? ' own' : profile.purse < x.price ? ' poor' : '') + '" data-id="' + x.id + '">' +
-        '<span class="ware-pv pv-' + shopKind + ' pv-' + x.id + '">' + x.icon + '</span><b>' + esc(x.name) + '</b><small>' + act + '</small></button>';
+    var list = shopKind === 'daily' ? L.dailyDeals().map(function (d) { return { kind: d.kind, x: L.shopItem(d.kind, d.id) }; })
+      : L.SHOP[shopKind].map(function (x) { return { kind: shopKind, x: x }; });
+    $('shop-sub').textContent = shopKind === 'daily' ? '⭐ Today’s deals: 30% off. New deals every day.' : 'Epic, Mythic and Legendary items cost 💎 gems. Earn gems by levelling up, daily quests and the season pass.';
+    $('shop-grid').innerHTML = list.map(function (o) {
+      var x = o.x, k = o.kind, rar = L.rarityOf(x), p = priceOf(k, x);
+      var own = !!(profile.owned[k] && profile.owned[k][x.id]);
+      var on = (profile.equip[k] || (k === 'look' ? 'none' : '')) === x.id;
+      var act = on ? 'Equipped ✓' : own ? 'Equip' : (shopKind === 'daily' ? '<s>' + priceTag(x.gems ? { gems: x.gems } : { price: x.price }) + '</s> ' : '') + priceTag(p);
+      return '<button class="ware rar-' + rar + (on ? ' on' : '') + (own ? ' own' : canPay(p) ? '' : ' poor') + '" data-id="' + x.id + '" data-kind="' + k + '">' +
+        (rar !== 'common' ? '<i class="rar-tag">' + L.RARITY[rar].name + '</i>' : '') +
+        '<span class="ware-pv pv-' + k + ' pv-' + x.id + '">' + x.icon + '</span><b>' + esc(x.name) + '</b><small>' + act + '</small></button>';
     }).join('');
   }
   $('btn-shop').addEventListener('click', function () { renderShop(); $('modal-shop').hidden = false; });
@@ -703,27 +715,29 @@ var FIREBASE_CONFIG = {
   $('shop-grid').addEventListener('click', function (e) {
     var b = e.target.closest('.ware');
     if (!b) return;
-    var x = L.shopItem(shopKind, b.dataset.id);
-    profile.owned[shopKind] = profile.owned[shopKind] || {};
-    if (!profile.owned[shopKind][x.id]) {
-      if (profile.purse < x.price) { toast('You need ' + (x.price - profile.purse) + ' more gold.'); Sound.tap('trap'); return; }
-      profile.purse -= x.price;
-      profile.owned[shopKind][x.id] = 1;
-      Sound.coins(8); FX.burstAt(b, 'gold', 30); buzz([20, 30, 20]);
-      toast('Bought: ' + x.icon + ' ' + x.name + '!');
+    var kind = b.dataset.kind;
+    var x = L.shopItem(kind, b.dataset.id), p = priceOf(kind, x);
+    profile.owned[kind] = profile.owned[kind] || {};
+    if (!profile.owned[kind][x.id]) {
+      if (!canPay(p)) { toast(p.gems ? 'You need ' + (p.gems - (profile.gems || 0)) + ' more 💎 gems.' : 'You need ' + (p.price - profile.purse) + ' more gold.'); Sound.tap('trap'); return; }
+      if (p.gems) profile.gems -= p.gems; else profile.purse -= p.price || 0;
+      profile.owned[kind][x.id] = 1;
+      var rar = L.rarityOf(x);
+      Sound.coins(8); FX.burstAt(b, rar === 'legendary' ? 'gold' : 'spark', rar === 'common' ? 30 : 60); buzz([20, 30, 20]);
+      toast((rar !== 'common' ? L.RARITY[rar].name + '! ' : 'Bought: ') + x.icon + ' ' + x.name + '!');
     } else Sound.tap('claim');
-    profile.equip[shopKind] = x.id;
+    profile.equip[kind] = x.id;
     saveProfile();
     tut('shop');
     applyCosmetics();
     renderShop();
-    if (shopKind === 'dance') celebrate(x.id, true);
-    if (shopKind === 'fall') FX.burstAt(b, fallKind(), 24);
-    if (roomCode && room && room.players && room.players[myId] && shopKind === 'dance') net.set('rooms/' + roomCode + '/players/' + myId + '/dance', x.id);
-    if (roomCode && room && room.players && room.players[myId] && shopKind === 'look') net.set('rooms/' + roomCode + '/players/' + myId + '/sk', mySkin());
-    if (shopKind === 'look') { renderProfile(); updatePresence(); }
+    if (kind === 'dance') celebrate(x.id, true);
+    if (kind === 'fall') FX.burstAt(b, fallKind(), 24);
+    if (roomCode && room && room.players && room.players[myId] && kind === 'dance') net.set('rooms/' + roomCode + '/players/' + myId + '/dance', x.id);
+    if (roomCode && room && room.players && room.players[myId] && kind === 'look') net.set('rooms/' + roomCode + '/players/' + myId + '/sk', mySkin());
+    if (kind === 'look') { renderProfile(); updatePresence(); renderKingdom(); }
   });
-  function fallKind() { return { embers: 'fire', sparkle: 'spark', bubbles: 'bubble' }[profile.equip.fall] || 'dust'; }
+  function fallKind() { return { embers: 'fire', sparkle: 'spark', bubbles: 'bubble', goldburst: 'gold', shadow: 'curse', starfall: 'steel' }[profile.equip.fall] || 'dust'; }
 
   /** Victory dance: the winner's choice plays on every screen in the room. */
   function celebrate(kind, preview) {
@@ -753,6 +767,38 @@ var FIREBASE_CONFIG = {
       })();
       setTimeout(function () { d.remove(); }, 2700);
       FX.confetti(40 * n);
+    } else if (kind === 'balloons' || kind === 'lanterns' || kind === 'meteor') {
+      var em = { balloons: ['🎈', '🎈', '🎈', '🎉'], lanterns: ['🏮', '🏮', '✨'], meteor: ['☄️', '☄️', '💫'] }[kind];
+      var count = preview ? 8 : 18;
+      for (var j = 0; j < count; j++) (function (q) {
+        var f = document.createElement('div');
+        f.className = 'fly-emoji ' + (kind === 'meteor' ? 'down' : 'up');
+        f.textContent = em[q % em.length];
+        f.style.left = (Math.random() * 92) + 'vw';
+        f.style.animationDelay = (Math.random() * 1.2) + 's';
+        f.style.fontSize = (28 + Math.random() * 26) + 'px';
+        document.body.appendChild(f);
+        setTimeout(function () { f.remove(); }, 4200);
+      })(j);
+      if (kind === 'meteor') { Sound.explosion(); setTimeout(function () { FX.burstAt(document.body, 'fire', 40); }, 900); }
+      else Sound.chest();
+      FX.confetti(30 * n);
+    } else if (kind === 'phoenix') {
+      var ph = document.createElement('div');
+      ph.className = 'dragon-fly phoenix';
+      ph.textContent = '🐦‍🔥';
+      document.body.appendChild(ph);
+      Sound.win && Sound.chest();
+      var t1 = performance.now();
+      (function trail2() {
+        var k = (performance.now() - t1) / 2600;
+        if (k > 1 || !ph.isConnected) return;
+        var r = ph.getBoundingClientRect();
+        FX.at(r.left + r.width * 0.2, r.top + r.height * 0.6, 'gold', 5); FX.at(r.left + r.width * 0.2, r.top + r.height * 0.6, 'fire', 4);
+        requestAnimationFrame(trail2);
+      })();
+      setTimeout(function () { ph.remove(); }, 2700);
+      FX.coinrain(60 * n);
     } else FX.confetti(120 * n);
   }
 
@@ -1922,6 +1968,7 @@ var FIREBASE_CONFIG = {
     var out = [];
     L.CARD_IDS.forEach(function (c) { out.push({ sec: 'Power cards (one every few rounds, not in Classic)', icon: CARD_ICON[c], name: L.CARDS[c].name, desc: L.CARDS[c].desc, lv: L.CARD_LEVEL[c] }); });
     L.HERO_IDS.forEach(function (id) { var h = L.HEROES[id]; out.push({ sec: 'Hero powers (not in Classic)', icon: h.abIcon, name: h.abName + ' · ' + h.icon + ' ' + h.name, desc: h.desc + '. Ready every ' + L.ABILITY_EVERY + ' rounds', lv: L.HERO_LEVEL[id] }); });
+    L.MAGIC_IDS.forEach(function (k) { var g = L.MAGIC[k]; out.push({ sec: 'Magic doors (not in Classic)', icon: g.icon, name: g.name, desc: g.desc, lv: L.MAGIC_LEVEL[k] }); });
     [['👑', 'Crown door', 'Pays double gold'], ['🧰', 'Treasure chest', 'Worth 10 gold'], ['❓', 'Mystery door', 'Anything from −2 to +8 gold'],
      ['🕸️', 'Cursed door', 'Looks normal but takes gold. One per hall'], ['🔥', 'Streak', '3 safe claims in a row: +1 bonus each'],
      ['⚔️', 'Clash', 'Two knights claim the same door: nobody scores']].forEach(function (x) { out.push({ sec: 'Special doors', icon: x[0], name: x[1], desc: x[2] }); });
@@ -1949,8 +1996,9 @@ var FIREBASE_CONFIG = {
       rw.modes.forEach(function (k) { items.push([MODE_ICON[k], 'New mode: ' + L.MODES[k].name, MODE_SHORT[k] || L.MODES[k].desc]); });
       rw.heroes.forEach(function (id) { var h = L.HEROES[id]; items.push([h.abIcon, 'Hero power: ' + h.abName + ' (' + h.icon + ' ' + h.name + ')', h.desc]); });
       rw.cards.forEach(function (c) { items.push([CARD_ICON[c], 'Power card: ' + L.CARDS[c].name, L.CARDS[c].desc]); });
+      rw.magic.forEach(function (k) { var g = L.MAGIC[k]; items.push([g.icon, 'Magic door: ' + g.name, g.desc]); });
     }
-    if (!items.length) items.push(['⭐', 'Keep going!', 'More rewards wait at the next levels.']);
+    items.push(['💎', '+' + (to - from) * L.GEMS_PER_LEVEL + ' gems', 'Spend them on Epic, Mythic and Legendary items in the Shop']);
     $('lu-num').textContent = to;
     $('lu-title').textContent = to - from > 1 ? 'You reached level ' + to + '!' : 'Level up!';
     $('lu-list').innerHTML = items.map(function (x) { return '<li><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></li>'; }).join('');
@@ -2107,11 +2155,27 @@ var FIREBASE_CONFIG = {
       if (ghost !== null) taken.push(ghost);
     }
     if (hz.bomb) bomb = spot();
+    // Magic doors: not in Classic; which ones depends on the host's level.
+    var magic = null, chainPair = null;
+    if (!mode.noPowers && cur.players && !unlockAll) {   // (the all-open test hook keeps boards predictable)
+      var mk = L.magicOpen(klOf(cur.players[cur.hostId])).sort(function () { return Math.random() - 0.5; }).slice(0, 2);
+      mk.forEach(function (k) {
+        var a = spot();
+        if (a === null) return;
+        if (k === 'chain') {
+          var nb = L.gridNeighbors(a, size).filter(function (j) { return !L.isUsed(used, j) && (kinds || '').charAt(j) === 'n' && taken.indexOf(j) === -1; });
+          if (!nb.length) return;
+          var b2 = nb[Math.floor(Math.random() * nb.length)];
+          taken.push(b2);
+          magic = magic || {}; magic[a] = 'chain'; magic[b2] = 'chain'; chainPair = [a, b2];
+        } else { magic = magic || {}; magic[a] = k; }
+      });
+    }
     var flags = null;
     if (mode.ctf) flags = L.placeFlags(activeIds(cur), L.markUsed(used, lava || []), kinds, taken);
     var ms = mode.roundMs || L.ROUND_MS;
     return {
-      lava: lava, ghost: ghost, bomb: bomb, flags: flags, ms: ms !== L.ROUND_MS ? ms : null,
+      lava: lava, ghost: ghost, bomb: bomb, flags: flags, magic: magic, chainPair: chainPair, ms: ms !== L.ROUND_MS ? ms : null,
       n: n, phase: 'choose', values: values, kinds: kinds, used: used, crown: sp.crown, chest: sp.chest,
       wx: cur.wx || null, fog: cur.wx === 'fog' ? L.fogDoors(used) : null, storm: storm || null,
       map: fresh ? (L.MAPS[cur.map] ? cur.map : 'hall') : (prev.map || 'hall'), dragon: ev.dragon, ice: ev.ice, frozen: null,
@@ -2246,6 +2310,8 @@ var FIREBASE_CONFIG = {
             if (to !== mv.claim && to !== mv.trap && to !== mv.trap2) { slips[id] = mv.claim; moves[id] = Object.assign({}, mv, { claim: to }); }
           });
         }
+        // Frostbite: knights who claimed it last round sit this one out.
+        if (cur.chill) ids.forEach(function (id) { if (cur.chill[id] === n) moves[id] = null; });
         // The raid boss always holds a Double Trap.
         if (cur.raid && cur.players.boss) cur.cards.boss = 'double';
         var out = L.resolveRound(cur.round, ids, moves, {
@@ -2276,6 +2342,15 @@ var FIREBASE_CONFIG = {
           cur.streaks[id] = p.outcome === 'claim' ? p.streak : 0;
           st.best = Math.max(st.best || 0, cur.streaks[id]);
           cur.stats[id] = st;
+        });
+        // Trickster door swaps gold with the leader; Frostbite makes you sit out next round.
+        cur.chill = null;
+        ids.forEach(function (id) {
+          var p = out.perPlayer[id];
+          if (p.swapWith && !cur.raid && !cur.teams && cur.scores[p.swapWith] > cur.scores[id]) {
+            var mine = cur.scores[id]; cur.scores[id] = cur.scores[p.swapWith]; cur.scores[p.swapWith] = mine;
+          }
+          if (p.chilled) { cur.chill = cur.chill || {}; cur.chill[id] = n + 1; }
         });
         // Computer knights get cross when trapped, and sometimes throw a tomato back.
         ids.forEach(function (id) {
@@ -2735,6 +2810,7 @@ var FIREBASE_CONFIG = {
     if (!room || room.status !== 'playing' || !room.round || replay.on || !amPlaying(room)) return true;
     var rd = room.round;
     var t = now();
+    if (room.chill && room.chill[myId] === rd.n) return true;
     return rd.phase !== 'choose' || t < rd.startAt || t >= rd.deadline;
   }
  
@@ -2867,7 +2943,10 @@ var FIREBASE_CONFIG = {
       if (tiles[i].classList.contains('dragon') !== dr) tiles[i].classList.toggle('dragon', dr);
       var lv = !!(rd.lava && rd.lava.indexOf(i) !== -1);
       if (tiles[i].classList.contains('lava') !== lv) tiles[i].classList.toggle('lava', lv);
-      var hz = L.isUsed(usedOf(rd), i) ? '' : lv ? '🌋' : rd.bomb === i ? '💣' : rd.ghost === i ? '👻' : '';
+      var mg = rd.magic && rd.magic[i] && L.MAGIC[rd.magic[i]];
+      var hz = L.isUsed(usedOf(rd), i) ? '' : lv ? '🌋' : rd.bomb === i ? '💣' : rd.ghost === i ? '👻' : mg ? mg.icon : '';
+      var isMg = !!mg && !L.isUsed(usedOf(rd), i);
+      if (tiles[i].classList.contains('magic') !== isMg) tiles[i].classList.toggle('magic', isMg);
       var fo = flagOwner(rd, i);
       if (fo && !hz) hz = '🚩';
       if ((tiles[i].dataset.hz || '') !== hz) { if (hz) tiles[i].dataset.hz = hz; else delete tiles[i].dataset.hz; }
@@ -3144,6 +3223,7 @@ var FIREBASE_CONFIG = {
       shownRound = rd.n;
       clearReveal();
       sel = { round: rd.n, claim: null, trap: null, trap2: null, card: null, ab: null, claim2: null };
+      if (r.chill && r.chill[myId] === rd.n && amPlaying(r)) toast('🥶 Frostbite! You sit out this round.');
       aiming = false;
       setModeQuiet('claim');
       lastTick = null;
@@ -3308,6 +3388,11 @@ var FIREBASE_CONFIG = {
         }
         if (p.blasted && tileEl(p.claim)) floatText(tileEl(p.claim), '💥 −' + L.BOMB_HURT, 'minus', 0.6);
         if (p.haunted && tileEl(p.claim)) floatText(tileEl(p.claim), '👻 spooked!', 'minus', 0.3);
+        if (p.tele != null && tileEl(p.tele)) { floatText(tileEl(p.tele), '💫 teleport!', 'plus', 0.5); FX.burstAt(tileEl(p.tele), 'spark', 30); }
+        if (p.chained != null && tileEl(p.chained)) { floatText(tileEl(p.chained), '⛓️ chained!', 'plus', 0.5); FX.burstAt(tileEl(p.chained), 'gold', 20); }
+        if (p.warded && tileEl(p.claim)) floatText(tileEl(p.claim), '🔰 warded!', 'plus', 0.3);
+        if (p.chilled && tileEl(p.claim)) floatText(tileEl(p.claim), '🥶 frozen next round', 'minus', 0.6);
+        if (p.swapWith && tileEl(p.claim)) { floatText(tileEl(p.claim), '🎭 gold swapped!', 'plus', 0.6); FX.burstAt(tileEl(p.claim), 'curse', 30); }
         if (p.flag && tileEl(p.claim)) { floatText(tileEl(p.claim), '🚩 flag! +' + L.FLAG_BONUS, 'plus', 0.5); FX.burstAt(tileEl(p.claim), 'spark', 30); setTimeout(Sound.chest, 500); }
         if (p.stole && p.claim != null && tileEl(p.claim)) {
           stolen = true;
@@ -3422,6 +3507,11 @@ var FIREBASE_CONFIG = {
     if (me.blasted) mine += ' · caught in a blast';
     if (me.haunted) mine += ' · 👻 the ghost took it';
     if (me.flag) mine += ' · 🚩 flag captured!';
+    if (me.tele != null) mine += ' · 💫 teleported';
+    if (me.chained != null) mine += ' · ⛓️ chain bonus';
+    if (me.warded) mine += ' · 🔰 the trap fizzled';
+    if (me.chilled) mine += ' · 🥶 you sit out next round';
+    if (me.swapWith) mine += ' · 🎭 swapped gold with ' + playerName(r, me.swapWith) + '!';
     if (ids.length === 2) {
       var o = ids.filter(function (id) { return id !== myId; })[0];
       var p = res[o] || {};
@@ -4011,6 +4101,7 @@ var FIREBASE_CONFIG = {
       sprung: st.sprung || 0, treasure: st.treasure || 0, safe: st.safe || 0, cards: st.cards || 0
     });
     if (!res.just) return null;
+    profile.gems = (profile.gems || 0) + L.GEMS_QUEST; saveProfile(); applyCosmetics();
     if (res.q.streak >= 3) earnDeeds(['devoted'], true);
     return res;
   }
@@ -4098,6 +4189,7 @@ var FIREBASE_CONFIG = {
       var opened = L.modesAt(lv).map(function (k) { return MODE_ICON[k] + ' ' + L.MODES[k].name; });
       notes.push('⭐ Level ' + lv + '!' + (opened.length ? ' New mode' + (opened.length > 1 ? 's' : '') + ': ' + opened.join(', ') : ''));
     }
+    if (lvA > lvB) { profile.gems = (profile.gems || 0) + (lvA - lvB) * L.GEMS_PER_LEVEL; notes.push('💎 +' + (lvA - lvB) * L.GEMS_PER_LEVEL + ' gems for levelling up'); }
     if (lvA > lvB && !unlockAll) setTimeout(function () { showLevelUp(lvB, lvA); }, 2200);
     var beforeTier = L.tierOf(profile.season.xp);
     profile.season.xp += xp;
@@ -4174,11 +4266,14 @@ var FIREBASE_CONFIG = {
         else gold += rw.gold;
       } else gold += rw.gold;
     }
+    var gemsGot = 0;
+    for (var g = (profile.season.got || 0) + 1; g <= tier; g++) if (g % 5 === 0) gemsGot += 5;
+    profile.gems = (profile.gems || 0) + gemsGot;
     profile.season.got = tier;
     profile.purse += gold;
     saveProfile(); applyCosmetics(); renderPass(); renderKeepTiles();
     Sound.coins(8); FX.burstAt(this, 'gold', 40); buzz([20, 40, 20]);
-    toast('🎁 +' + gold + ' 🪙' + (items.length ? ' and ' + items.join(', ') + '!' : ''));
+    toast('🎁 +' + gold + ' 🪙' + (gemsGot ? ' +' + gemsGot + ' 💎' : '') + (items.length ? ' and ' + items.join(', ') + '!' : ''));
   });
 
   // ---- castle
@@ -4469,7 +4564,7 @@ var FIREBASE_CONFIG = {
       el.hidden = true;
       document.body.classList.remove('tutoring');
       if (!profile.tutDone) {
-        profile.tutDone = true; profile.purse += 50; profile.xp = Math.max(profile.xp || 0, 25);
+        profile.tutDone = true; profile.purse += 50; profile.xp = Math.max(profile.xp || 0, 25); profile.gems = (profile.gems || 0) + L.GEMS_PER_LEVEL;
         saveProfile(); applyCosmetics(); renderProfile(); renderKeepTiles();
         toast('🎓 Tutorial done! +50 🪙'); Sound.chest();
         var lvUp = true;

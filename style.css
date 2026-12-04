@@ -1898,3 +1898,27 @@ body.tutoring .tabbar { display: none; }
 .lu-badge { flex: 0 0 auto; aspect-ratio: 1; }
 .lu-list { max-height: 46vh; overflow-y: auto; }
 .levelup-card { max-height: 92vh; }
+
+/* ===================================================== v8.0 stage 2: rarity, gems, daily shop, new looks */
+.shop-tabs { flex-wrap: wrap; }
+.shop-tabs button { flex: 1 1 28%; min-width: 0; padding: 0 4px; }
+.ware { position: relative; }
+.ware .rar-tag { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); font: 800 10px var(--ui); font-style: normal; letter-spacing: 0.06em; text-transform: uppercase; padding: 1px 8px; border-radius: 99px; color: #fff; white-space: nowrap; }
+.ware small s { opacity: 0.6; }
+.ware.rar-rare { box-shadow: inset 0 0 0 2px #3a8ad8; } .ware.rar-rare .rar-tag { background: #3a8ad8; }
+.ware.rar-epic { box-shadow: inset 0 0 0 2px #9a4ad8, 0 0 10px rgba(154, 74, 216, 0.45); background: linear-gradient(180deg, rgba(230, 210, 255, 0.7), rgba(255, 250, 230, 0.5)); } .ware.rar-epic .rar-tag { background: #9a4ad8; }
+.ware.rar-mythic { box-shadow: inset 0 0 0 2px #d83a6a, 0 0 12px rgba(216, 58, 106, 0.5); background: linear-gradient(180deg, rgba(255, 210, 225, 0.75), rgba(255, 250, 230, 0.5)); } .ware.rar-mythic .rar-tag { background: #d83a6a; }
+.ware.rar-legendary { box-shadow: inset 0 0 0 2px #e8a020, 0 0 16px rgba(232, 160, 32, 0.7); background: linear-gradient(180deg, rgba(255, 236, 170, 0.9), rgba(255, 250, 230, 0.5)); animation: legendGlow 2.4s ease-in-out infinite; }
+.ware.rar-legendary .rar-tag { background: linear-gradient(90deg, #e8a020, #ffd85a, #e8a020); color: #4a2a00; }
+@keyframes legendGlow { 50% { box-shadow: inset 0 0 0 2px #ffd85a, 0 0 24px rgba(255, 200, 60, 0.95); } }
+body.skin-jade .door { background: radial-gradient(circle at 25% 20%, rgba(220, 255, 230, 0.6), transparent 40%), repeating-linear-gradient(90deg, transparent 0 calc(33% - 1px), rgba(0, 40, 20, 0.35) calc(33% - 1px) 33%), linear-gradient(160deg, #7fd6a0 0%, #2f9a62 50%, #145a36 100%); }
+body.skin-crystal .door { background: conic-gradient(from 30deg at 50% 50%, #e6f4ff, #9ad2ff, #d8b8ff, #9ae6ff, #e6f4ff); box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.8); }
+body.skin-sunforged .door { background: radial-gradient(circle at 50% 40%, #fff6c8 0%, #ffcf4a 30%, #e07a10 70%, #8a3a08 100%); box-shadow: inset 0 0 14px rgba(255, 240, 180, 0.9), 0 0 10px rgba(255, 170, 40, 0.6); }
+.fly-emoji { position: fixed; z-index: 60; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); }
+.fly-emoji.up { bottom: -60px; animation: flyUp 3.2s ease-in forwards; }
+.fly-emoji.down { top: -60px; animation: flyDown 1.6s ease-in forwards; }
+@keyframes flyUp { to { transform: translate(20px, -115vh) rotate(8deg); opacity: 0.9; } }
+@keyframes flyDown { to { transform: translate(-40vw, 110vh) rotate(-20deg); } }
+.dragon-fly.phoenix { filter: drop-shadow(0 0 18px rgba(255, 170, 40, 0.95)); }
+.tile.magic .door { box-shadow: inset 0 0 0 2px #c9a4ff, 0 0 12px rgba(183, 140, 255, 0.7); }
+.tile.magic::before { font-size: clamp(16px, 5.4cqmin, 28px); }

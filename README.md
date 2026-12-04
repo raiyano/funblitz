@@ -1,6 +1,13 @@
-# Trapdoor Blitz: Castle Edition (v8.0.0)
+# Trapdoor Blitz: Castle Edition (v8.1.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.1:
+- **💎 Gems**: a second currency for rare items. Earn 10 per level-up (and 10 for the tutorial), 3 per finished daily quest, and 5 every 5 season-pass tiers.
+- **Rarities**: Common, Rare, Epic, Mythic and Legendary items with coloured frames. New: Jade, Crystal and Sunforged doors; Gold Burst, Shadow Smoke and Starfall trapdoor effects; Ninja, Vampire Lord and High King hero looks.
+- **Daily shop**: the Shop opens on ⭐ Daily: 4 deals (one per shelf), 30% off, new every day.
+- **New victory dances**: Balloons, Sky Lanterns, Meteor Shower and Phoenix Rising.
+- **Magic doors** (not in Classic; they open with your level, and the host's level decides which appear): 🔰 Ward (traps don't work), 💫 Teleport (jump to a random door), ⛓️ Chain (two linked doors, claim one and get both), 🥶 Frostbite (pays, but you sit out next round), 🎭 Trickster (claim it while behind to swap gold with the leader).
 
 New in 8.0 (stage 1):
 - **Classic is pure skill**: no power cards and no hero powers. The battle screen then shows only the board, CLAIM/TRAP and the emoji button.
@@ -260,6 +267,7 @@ node tests/e2e-v70.js                   # 7.0: tab menu, tutorial, help topics
 node tests/e2e-v71.js                   # 7.1: new modes, hazards, Archer, hero skins, leaderboard
 node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no weather
 node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers in Classic, level-up window
+node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic doors
 node tests/e2e-v61.js                   # 6.1: castle, season pass, hero levels, trophies, profile card, themes
 node tests/e2e-v60.js                   # 6.0: Boss Raid, duel, weather, training quest
 node tests/e2e-v50.js                   # 5.0: music tracks, stickers, friend links, link preview

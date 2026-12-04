@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.0.0';
+  var VERSION = '8.1.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -96,12 +96,23 @@
   // Powers open with levels too (never in Classic).
   var CARD_LEVEL = { shield: 2, scout: 3, double: 4, rush: 5 };
   var HERO_LEVEL = { knight: 2, thief: 3, mage: 4, archer: 5, alchemist: 6 };
+  // Magic doors open with levels as well (they appear in every mode except Classic).
+  var MAGIC = {
+    ward:  { id: 'ward', name: 'Ward Door', icon: '🔰', desc: 'Traps don’t work on this door' },
+    tele:  { id: 'tele', name: 'Teleport Door', icon: '💫', desc: 'Claim it and you jump to a random door and take its gold' },
+    chain: { id: 'chain', name: 'Chain Doors', icon: '⛓️', desc: 'Two linked doors: claim one safely and you get both' },
+    chill: { id: 'chill', name: 'Frostbite Door', icon: '🥶', desc: 'Pays its gold, but you sit out the next round' },
+    swap:  { id: 'swap', name: 'Trickster Door', icon: '🎭', desc: 'Claim it safely while behind and you swap gold with the leader' }
+  };
+  var MAGIC_IDS = ['ward', 'tele', 'chain', 'chill', 'swap'];
+  var MAGIC_LEVEL = { ward: 3, tele: 4, chain: 5, chill: 6, swap: 7 };
+  function magicOpen(lv) { return MAGIC_IDS.filter(function (k) { return (lv || 1) >= MAGIC_LEVEL[k]; }); }
   function cardsOpen(lv) { return Object.keys(CARD_LEVEL).filter(function (k) { return (lv || 1) >= CARD_LEVEL[k]; }); }
   function heroOpen(id, lv) { return (lv || 1) >= (HERO_LEVEL[id] || 99); }
   /** Everything a level brings: { modes: [...], cards: [...], heroes: [...] }. */
   function levelRewards(lv) {
     function at(map) { return Object.keys(map).filter(function (k) { return map[k] === lv; }); }
-    return { modes: at(MODE_LEVEL), cards: at(CARD_LEVEL), heroes: at(HERO_LEVEL) };
+    return { modes: at(MODE_LEVEL), cards: at(CARD_LEVEL), heroes: at(HERO_LEVEL), magic: at(MAGIC_LEVEL) };
   }
   function modeOpen(id, lv) { return (lv || 1) >= (MODE_LEVEL[id] || 1); }
   /** Modes that open at exactly this level. */
@@ -149,7 +160,10 @@
     { id: 'none', name: 'Classic', icon: '🛡️', price: 0 },
     { id: 'viking', name: 'Viking', icon: '🪓', price: 120 },
     { id: 'samurai', name: 'Samurai', icon: '🏯', price: 150 },
-    { id: 'pirate', name: 'Pirate', icon: '🏴‍☠️', price: 180 }
+    { id: 'pirate', name: 'Pirate', icon: '🏴‍☠️', price: 180 },
+    { id: 'ninja', name: 'Ninja', icon: '🥷', gems: 40, rarity: 'epic' },
+    { id: 'vampire', name: 'Vampire Lord', icon: '🧛', gems: 80, rarity: 'mythic' },
+    { id: 'king', name: 'High King', icon: '🤴', gems: 150, rarity: 'legendary' }
   ];
 
   // ---------------------------------------------------------- training quest (tutorial)
@@ -333,22 +347,52 @@
       { id: 'iron', name: 'Iron Doors', price: 60, icon: '⚙️' },
       { id: 'ice', name: 'Ice Doors', price: 120, icon: '🧊' },
       { id: 'gold', name: 'Gilded Doors', price: 150, icon: '🏅' },
-      { id: 'obsidian', name: 'Obsidian Doors', price: 220, icon: '🌑' }
+      { id: 'obsidian', name: 'Obsidian Doors', price: 220, icon: '🌑', rarity: 'rare' },
+      { id: 'jade', name: 'Jade Doors', gems: 30, icon: '🟩', rarity: 'epic' },
+      { id: 'crystal', name: 'Crystal Doors', gems: 60, icon: '💠', rarity: 'mythic' },
+      { id: 'sunforged', name: 'Sunforged Doors', gems: 120, icon: '🌞', rarity: 'legendary' }
     ],
     fall: [
       { id: 'dust', name: 'Dust', price: 0, icon: '💨' },
       { id: 'embers', name: 'Embers', price: 80, icon: '🔥' },
       { id: 'sparkle', name: 'Sparkles', price: 80, icon: '✨' },
-      { id: 'bubbles', name: 'Bubbles', price: 100, icon: '🫧' }
+      { id: 'bubbles', name: 'Bubbles', price: 100, icon: '🫧' },
+      { id: 'goldburst', name: 'Gold Burst', gems: 25, icon: '💥', rarity: 'epic' },
+      { id: 'shadow', name: 'Shadow Smoke', gems: 50, icon: '🌫️', rarity: 'mythic' },
+      { id: 'starfall', name: 'Starfall', gems: 100, icon: '🌠', rarity: 'legendary' }
     ],
     dance: [
       { id: 'confetti', name: 'Confetti', price: 0, icon: '🎉' },
       { id: 'coins', name: 'Coin Rain', price: 100, icon: '🪙' },
       { id: 'fireworks', name: 'Fireworks', price: 140, icon: '🎆' },
-      { id: 'dragon', name: 'Dragon Flight', price: 250, icon: '🐉' }
+      { id: 'balloons', name: 'Balloons', price: 120, icon: '🎈' },
+      { id: 'dragon', name: 'Dragon Flight', price: 250, icon: '🐉', rarity: 'rare' },
+      { id: 'lanterns', name: 'Sky Lanterns', gems: 35, icon: '🏮', rarity: 'epic' },
+      { id: 'meteor', name: 'Meteor Shower', gems: 70, icon: '☄️', rarity: 'mythic' },
+      { id: 'phoenix', name: 'Phoenix Rising', gems: 140, icon: '🐦‍🔥', rarity: 'legendary' }
     ]
   };
   SHOP.look = HERO_SKINS;
+  // ---------------------------------------------------------- rarity, gems and the daily shop
+  var RARITY = {
+    common: { name: 'Common', color: '#9a8a70' }, rare: { name: 'Rare', color: '#3a8ad8' }, epic: { name: 'Epic', color: '#9a4ad8' },
+    mythic: { name: 'Mythic', color: '#d83a6a' }, legendary: { name: 'Legendary', color: '#e8a020' }
+  };
+  function rarityOf(x) { return x.rarity || (x.gems ? 'epic' : 'common'); }
+  var GEMS_PER_LEVEL = 10, GEMS_QUEST = 3;
+  /** Today's 4 deals: one from each shelf, picked from the date, 30% off. */
+  function dailyDeals(d) {
+    d = d || new Date();
+    var seed = d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate();
+    function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    rnd(); rnd();
+    return ['skin', 'fall', 'dance', 'look'].map(function (k) {
+      var pool = SHOP[k].filter(function (x) { return x.price || x.gems; });
+      var x = pool[Math.floor(rnd() * pool.length)];
+      return { kind: k, id: x.id, off: 0.3 };
+    });
+  }
+  function dealPrice(x, off) { return x.gems ? { gems: Math.max(1, Math.round(x.gems * (1 - off))) } : { price: Math.max(1, Math.round(x.price * (1 - off))) }; }
   function shopItem(kind, id) { return (SHOP[kind] || []).filter(function (x) { return x.id === id; })[0] || null; }
   /** Gold earned for a finished match: your positive score, +10 for a win. */
   function matchPurse(score, won) { return Math.max(0, score || 0) + (won ? 10 : 0); }
@@ -553,6 +597,8 @@
     if (frost) blocked.push(frost.i);
     var res = {};
     var m = {};
+    var magic = rd.magic || {};
+    var before0 = opts.scores || {};
     ids.forEach(function (id) {
       m[id] = sanitizeMove(moves && moves[id], used, size, cardList(cards[id]), blocked);
       var ab = moves && moves[id] && moves[id].ab;
@@ -581,6 +627,7 @@
       if (claimCount[c] > 1) { r.outcome = 'clash'; return; }
       var teams = opts.teams || null;
       var trappers = ids.filter(function (o) { return o !== id && (!teams || teams[o] !== teams[id]) && (m[o].trap === c || m[o].trap2 === c); });
+      if (trappers.length && magic[c] === 'ward') { r.warded = true; trappers = []; }
       if (trappers.length && m[id].card === 'shield') {
         r.shielded = true;
       } else if (trappers.length) {
@@ -639,6 +686,31 @@
       res[rich].robbed += amt; res[rich].delta -= amt;
     });
     var penaltyOf = penalty;
+    // Magic doors (not in Classic): teleport, chain, ice and thief.
+    ids.forEach(function (id) {
+      var r = res[id], c = r.claim;
+      if (c === null || r.outcome !== 'claim' || !magic[c]) return;
+      var kind = magic[c];
+      if (kind === 'tele') {
+        var taken = fallen.concat(blocked);
+        var spots = activeTiles(used).filter(function (j) { return taken.indexOf(j) === -1 && (rd.kinds || '').charAt(j) === 'n'; });
+        if (!spots.length) return;
+        var j = spots[Math.floor(rngOr(opts.rng)() * spots.length)];
+        fall(j);
+        r.tele = j; r.delta = r.delta - doorValue(rd, c, r.roll) + rd.values[j];
+      } else if (kind === 'chain') {
+        var other = (rd.chainPair || []).filter(function (k) { return k !== c; })[0];
+        if (typeof other !== 'number' || claimCount[other] || isUsed(used, other) || blocked.indexOf(other) !== -1) return;
+        fall(other);
+        r.chained = other; r.delta += Math.max(0, rd.values[other] || 0);
+      } else if (kind === 'chill') {
+        r.chilled = true;
+      } else if (kind === 'swap') {
+        var best = null;
+        ids.forEach(function (o) { if (o !== id && (!opts.teams || opts.teams[o] !== opts.teams[id]) && (best === null || (before0[o] || 0) > (before0[best] || 0))) best = o; });
+        if (best !== null && (before0[best] || 0) > (before0[id] || 0)) r.swapWith = best;
+      }
+    });
     // Alchemist: a trap turns into gold (the ability is only spent when it fires).
     ids.forEach(function (id) {
       var r = res[id];
@@ -1054,6 +1126,8 @@
     CASTLE: CASTLE, CASTLE_COST: CASTLE_COST, castleCode: castleCode, castleFrom: castleFrom, castleLevel: castleLevel,
     TRAINING: TRAINING, TRAIN_GOLD: TRAIN_GOLD, TRAIN_BONUS: TRAIN_BONUS,
     FLAG_BONUS: FLAG_BONUS, FLAGS_TO_WIN: FLAGS_TO_WIN, HAZARDS: HAZARDS, HAZARD_IDS: HAZARD_IDS, BOMB_GAIN: BOMB_GAIN, BOMB_HURT: BOMB_HURT,
+    RARITY: RARITY, rarityOf: rarityOf, GEMS_PER_LEVEL: GEMS_PER_LEVEL, GEMS_QUEST: GEMS_QUEST, dailyDeals: dailyDeals, dealPrice: dealPrice,
+    MAGIC: MAGIC, MAGIC_IDS: MAGIC_IDS, MAGIC_LEVEL: MAGIC_LEVEL, magicOpen: magicOpen,
     CARD_LEVEL: CARD_LEVEL, HERO_LEVEL: HERO_LEVEL, cardsOpen: cardsOpen, heroOpen: heroOpen, levelRewards: levelRewards,
     KNIGHT_XP: KNIGHT_XP, knightLevel: knightLevel, levelXP: levelXP, MODE_LEVEL: MODE_LEVEL, modeOpen: modeOpen, modesAt: modesAt,
     UNLOCK_COST: UNLOCK_COST, unlockCost: unlockCost,
