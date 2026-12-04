@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.4.1';
+  var VERSION = '8.5.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -348,12 +348,14 @@
   var CAST = {
     wren:    { name: 'Wren', icon: '🧚', role: 'Lantern sprite' },
     queen:   { name: 'Queen Amara', icon: '👸', role: 'Queen of Blitzhold' },
-    morvane: { name: 'Morvane', icon: '🕷️', role: 'The Trap-Weaver' }
+    morvane: { name: 'Morvane', icon: '🕷️', role: 'The Trap-Weaver' },
+    ember:   { name: 'Ember', icon: '🐲', role: 'A young dragon' }
   };
   var CHAPTERS = {
     1: { name: 'The Stolen Crown', icon: '🏰', blurb: 'Climb the cursed castle of Blitzhold and find the Queen.' },
     2: { name: 'The Sunken Keep', icon: '🌊', blurb: 'Follow Morvane’s trail into the drowned keep below.' },
-    3: { name: 'The Weaver’s Spire', icon: '🕸️', blurb: 'Every floor is a boss battle. Reach the Trap-Weaver.' }
+    3: { name: 'The Weaver’s Spire', icon: '🕸️', blurb: 'Every floor is a boss battle. Reach the Trap-Weaver.' },
+    4: { name: 'The Dragon’s Mountain', icon: '🐲', blurb: 'The Dragon Mother wakes. Climb the burning mountain.' }
   };
   var CAMPAIGN = [
     { id: 1, name: 'The Gate', icon: '🚪', target: 15, map: 'hall', event: null,
@@ -400,7 +402,10 @@
       intro: [['boss', 'Nice armor, knight. Shame about the purse. It’s about to be mine.'],
               ['wren', 'Don’t let him empty your pockets!']],
       outro: [['boss', 'Alright, alright! Morvane paid me to slow you down.'],
-              ['boss', 'Your Queen is through that door. Her champions won’t let you in easily.']] },
+              ['boss', 'Your Queen is through that door. Her champions won’t let you in easily.'],
+              ['choice', 'The Shadow Thief is caught. What do you do?', [
+                { t: 'Let him go', key: 'thief', v: 'mercy', say: ['boss', 'Huh. A knight with a heart. I won’t forget this.'] },
+                { t: 'Take his stolen loot (+20 gold)', key: 'thief', v: 'iron', gold: 20, say: ['boss', 'Hey! That took me YEARS to steal!'] }]]] },
     { id: 7, name: 'The Throne Room', icon: '👑', target: 25, map: 'hall', event: null,
       boss: [{ name: 'Sir Valor', level: 'hard', hero: 'knight' }, { name: 'Dame Vex', level: 'hard', hero: 'thief' }, { name: 'Lord Rime', level: 'normal', hero: 'mage' }],
       story: 'The Queen’s three champions stand before the throne. Outwit all three.',
@@ -412,6 +417,7 @@
               ['you', 'I’ll bring it back, Your Majesty.']] },
     { id: 8, name: 'The Tower Top', icon: '🐲', target: 30, map: 'tower', event: 'dragon', hearts: 3, bossHearts: 3,
       boss: [{ name: 'The Dragon Lord', level: 'hard', hero: 'mage', style: 'topTrap' }],
+      taunts: ['My dragon is hungry!', 'Is that all, knight?', 'Burn!'],
       story: 'Boss battle! At the top of the tower waits the Dragon Lord. You have 3 hearts, and so does he.',
       intro: [['boss', 'You climbed all this way for a crown? My dragon is hungry.'],
               ['wren', 'Boss battle! You have 3 hearts. Each time a trap catches you, you lose one.'],
@@ -426,7 +432,10 @@
       intro: [['wren', 'This keep sank into the lake a hundred years ago. Something still lives here.'],
               ['boss', 'Ooooh... a warm knight. I haven’t had a visitor in a century.']],
       outro: [['boss', 'The king below... the Weaver cursed him first, long ago.'],
-              ['wren', 'So Morvane has been at this for a hundred years?!']] },
+              ['wren', 'So Morvane has been at this for a hundred years?!'],
+              ['choice', 'Sir Mort is fading. What do you do?', [
+                { t: 'Promise to free his king', key: 'mort', v: 'mercy', say: ['boss', 'Then I can rest at last. Thank you...'] },
+                { t: 'Take his ghostly lantern (+20 gold)', key: 'mort', v: 'iron', gold: 20, say: ['boss', 'My lantern... it was all I had left...'] }]]] },
     { id: 10, chapter: 2, name: 'The Bomb Works', icon: '💣', target: 25, map: 'dungeon', event: null, hazard: 'bomb',
       boss: [{ name: 'Boomer Bess', level: 'hard', hero: 'archer', style: 'cheap' }, { name: 'Fuse', level: 'normal', hero: 'thief' }],
       story: 'Barrels of black powder line the walls. Boomer Bess loves a big bang. Mind your step.',
@@ -450,6 +459,7 @@
       outro: [['boss', 'Go, then. Wake the Sunken King, if you dare.']] },
     { id: 13, chapter: 2, name: 'The Drowned Throne', icon: '🔱', target: 35, map: 'moat', event: 'frost', hazard: 'all', hearts: 3, bossHearts: 3,
       boss: [{ name: 'The Sunken King', level: 'hard', hero: 'paladin', style: 'topTrap' }, { name: 'Sir Kelp', level: 'hard', hero: 'archer' }, { name: 'Dame Brine', level: 'hard', hero: 'thief' }],
+      taunts: ['The deep remembers everything.', 'Drown in my court!', 'Kneel to the Sunken King!'],
       story: 'Boss battle! The Sunken King sits on a throne of coral, surrounded by every danger of the keep.',
       intro: [['boss', 'Who disturbs the drowned throne? Morvane? Is that you again?'],
               ['you', 'I’m not Morvane. I’m here to stop him.'],
@@ -457,10 +467,14 @@
               ['wren', 'Boss battle! 3 hearts each. Knock out the King’s whole court to win!']],
       outro: [['boss', 'The curse... it lifts. After a hundred years. Thank you, young knight.'],
               ['boss', 'Morvane is not in this castle at all. He weaves his traps from a spire above the clouds.'],
-              ['wren', 'The Weaver’s Spire! Then we climb again. Higher than ever.']] },
+              ['wren', 'The Weaver’s Spire! Then we climb again. Higher than ever.'],
+              ['choice', 'The King offers you his coral trident.', [
+                { t: 'Leave it with him', key: 'king', v: 'mercy', say: ['boss', 'A humble knight. My people will sing of you.'] },
+                { t: 'Take the trident (+30 gold)', key: 'king', v: 'iron', gold: 30, say: ['boss', 'Use it well. It has a temper.'] }]]] },
     // ---- Chapter 3: The Weaver's Spire (every floor is a hardcore boss battle)
     { id: 14, chapter: 3, name: 'The Loom Bridge', icon: '🧵', target: 30, map: 'tower', event: null, hazard: 'bomb', hearts: 3, bossHearts: 2,
       boss: [{ name: 'Spindle', level: 'hard', hero: 'thief', style: 'cheap' }, { name: 'Thread', level: 'hard', hero: 'archer' }],
+      taunts: ['Snip snip!', 'Tangled up yet?', 'We pull the strings!'],
       story: 'Boss battle! A bridge woven from a thousand trapdoors, and two twins pulling the strings.',
       intro: [['boss', 'This bridge is woven from a thousand trapdoors.'],
               ['boss2', 'And WE pull the strings!'],
@@ -469,6 +483,7 @@
               ['wren', 'The whole spire is shaking. Keep going!']] },
     { id: 15, chapter: 3, name: 'The Hall of Mirrors', icon: '🪞', target: 30, map: 'hall', event: null, hazard: 'ghost', hearts: 3, bossHearts: 3,
       boss: [{ name: 'The Mirror Knight', level: 'hard', hero: 'paladin', style: 'topTrap' }],
+      taunts: ['I know your next move.', 'Look familiar?', 'You can’t beat yourself!'],
       story: 'Boss battle! The Mirror Knight knows every trick you know.',
       intro: [['boss', 'I am you, knight. Every trick you know, I know.'],
               ['you', 'Then you know I never give up.']],
@@ -476,6 +491,7 @@
               ['wren', 'The mirror shattered into a thousand pieces! Mind your feet.']] },
     { id: 16, chapter: 3, name: 'The Clockwork Vault', icon: '⚙️', target: 35, map: 'dungeon', event: null, hazard: 'lava', hearts: 3, bossHearts: 3,
       boss: [{ name: 'The Clockmaster', level: 'hard', hero: 'alchemist', style: 'topTrap' }, { name: 'Tick', level: 'normal', hero: 'archer', style: 'cheap' }],
+      taunts: ['Tick tock!', 'Right on schedule.', 'Your time is up!'],
       story: 'Boss battle! Gears grind, lava bubbles, and the Clockmaster counts down your time.',
       intro: [['boss', 'Tick, tock. Your time is running out, knight.'],
               ['boss2', 'Tick!']],
@@ -483,14 +499,20 @@
               ['wren', 'Listen. Thunder, right above us.']] },
     { id: 17, chapter: 3, name: 'The Storm Gallery', icon: '⛈️', target: 35, map: 'moat', event: 'goldmoon', hazard: 'all', hearts: 3, bossHearts: 4,
       boss: [{ name: 'The Storm Witch', level: 'hard', hero: 'mage', style: 'topTrap' }],
+      taunts: ['Feel the thunder!', 'The sky is mine!', 'Run from the storm!'],
       story: 'Boss battle! The Storm Witch has 4 hearts and every hazard of the spire on her side.',
       intro: [['boss', 'Morvane made me queen of the storm. You won’t take my sky!'],
               ['wren', 'She has 4 hearts. Stay calm and keep trapping her.']],
       outro: [['boss', 'The sky... clears.'],
-              ['boss', 'He’s waiting at the top. He has been waiting for you all along.']] },
-    { id: 18, chapter: 3, name: 'The Weaver’s Throne', icon: '🕸️', target: 40, map: 'tower', event: 'dragon', hazard: 'all', hearts: 3, bossHearts: 5, final: true,
-      boss: [{ name: 'Morvane', level: 'hard', hero: 'necro', style: 'topTrap', giant: true }],
-      story: 'Final boss! Morvane the Trap-Weaver has 5 hearts and sets two traps every round.',
+              ['boss', 'He’s waiting at the top. He has been waiting for you all along.'],
+              ['choice', 'The Storm Witch kneels. What do you do?', [
+                { t: 'Forgive her', key: 'witch', v: 'mercy', say: ['boss', 'Forgive... me? Then I’ll calm the sky for you.'] },
+                { t: 'Banish her from the spire', key: 'witch', v: 'iron', gold: 20, say: ['boss', 'Fine! Keep your gloomy castle!'] }]]] },
+    { id: 18, chapter: 3, name: 'The Weaver’s Throne', icon: '🕸️', target: 40, map: 'tower', event: 'dragon', hazard: 'all', hearts: 3, bossHearts: 6, final: true,
+      phases: [{ map: 'tower', say: 'Morvane spins his web across the tower!' }, { map: 'moat', at: 2, say: 'Phase 2! Morvane drops the floor into the flooded moat!' }, { map: 'dungeon', at: 4, say: 'Final phase! Morvane drags you down into his dungeon!' }],
+      boss: [{ name: 'Morvane', level: 'hard', hero: 'necro', style: 'topTrap', giant: true }, { name: 'Web Spinner', level: 'easy', hero: 'thief', minion: true }],
+      taunts: ['I wove every door you’re standing on.', 'Tangled yet, little knight?', 'My web never breaks!', 'You can’t trap the Trap-Weaver!'],
+      story: 'Final boss! Morvane has 6 hearts, sets two traps every round, and fights across 3 boards.',
       intro: [['morvane', 'So. The little knight from the gate.'],
               ['morvane', 'I wove this whole castle, you know. Every door. Every trap.'],
               ['you', 'And I’ve walked through every one of them. Give back the crown.'],
@@ -498,9 +520,82 @@
               ['wren', 'Final battle! He sets TWO traps every round. Good luck, knight!']],
       outro: [['morvane', 'No... my web... is unravelling...'],
               ['queen', 'My crown! Knight, the whole kingdom owes you.'],
-              ['wren', 'The trapdoors are just doors again. Well... mostly.'],
-              ['queen', 'Rise, Champion of Blitzhold!']] }
+              ['ending'],
+              ['wren', 'Wait. Do you feel that? The mountain to the north... it’s rumbling.']],
+      endings: {
+        mercy: [['wren', 'Look who came to the crowning! The Thief, Sir Mort’s spirit, the Sunken King, even the Storm Witch.'],
+                ['queen', 'You beat your enemies AND made them friends. Rise, Champion of Blitzhold, the Kind Knight!'],
+                ['morvane', '...Perhaps I wove the wrong things. Doors to keep people out, instead of in.']],
+        iron:  [['wren', 'The hall is full of treasure you won along the way. But it feels a little lonely.'],
+                ['queen', 'You never backed down. Rise, Champion of Blitzhold, the Iron Knight!'],
+                ['morvane', 'You fight like me, knight. Careful you don’t become me.']]
+      } },
+    // ---- Chapter 4: The Dragon's Mountain
+    { id: 19, chapter: 4, name: 'The Kobold Mines', icon: '⛏️', target: 30, map: 'dungeon', event: null, hazard: 'bomb', hearts: 3, bossHearts: 3,
+      boss: [{ name: 'Chief Grubnik', level: 'hard', hero: 'archer', style: 'cheap' }, { name: 'Kobold Digger', level: 'easy', hero: 'thief', minion: true }, { name: 'Kobold Sapper', level: 'easy', hero: 'thief', minion: true }],
+      taunts: ['Dig dig! Boom boom!', 'Shiny gold is for kobolds!', 'Minions, swarm the knight!'],
+      story: 'Boss battle! The kobold chief and his diggers guard the mines under the mountain.',
+      intro: [['ember', 'Please, knight! My mother, the Dragon Mother, has woken up angry. Her roar is shaking the land.'],
+              ['ember', 'The kobolds stole her egg. She thinks people did it!'],
+              ['boss', 'Egg? What egg? There is no egg. Minions, ATTACK!'],
+              ['wren', 'His diggers have 1 heart each. Knock out the Chief to win!']],
+      outro: [['boss', 'Okay okay! The egg went up the mountain. To the wyverns!'],
+              ['ember', 'Then we fly... well, you climb. I’ll fly.']] },
+    { id: 20, chapter: 4, name: 'The Wyvern Cliffs', icon: '🦅', target: 30, map: 'tower', event: 'goldmoon', hazard: 'ghost', hearts: 3, bossHearts: 3,
+      boss: [{ name: 'Rider Skarla', level: 'hard', hero: 'archer', style: 'topTrap' }, { name: 'Gale', level: 'normal', hero: 'mage' }],
+      taunts: ['The wind is on MY side!', 'Look down, knight. Far, far down.', 'Gale, dive!'],
+      story: 'Boss battle! Wyvern riders swoop over the cliff doors.',
+      intro: [['boss', 'Halt! Nobody climbs the cliffs without the wyverns’ say-so.'],
+              ['you', 'I’m looking for a dragon egg.'],
+              ['boss', 'Then you’ll have to get past us!']],
+      outro: [['boss', 'You fight well. The egg is in the crystal caves. A golem guards it now.'],
+              ['ember', 'A golem? Mother’s going to be SO mad.']] },
+    { id: 21, chapter: 4, name: 'The Crystal Caves', icon: '💎', target: 35, map: 'moat', event: 'frost', hazard: 'lava', hearts: 3, bossHearts: 4,
+      boss: [{ name: 'The Crystal Golem', level: 'hard', hero: 'paladin', style: 'topTrap', giant: true }],
+      taunts: ['CRYSTAL... NEVER... CRACKS.', 'GUARD... THE... EGG.', 'SHINE.'],
+      story: 'Boss battle! The Crystal Golem has 4 hearts and sets two traps every round.',
+      intro: [['wren', 'Ooh, sparkly. And VERY big.'],
+              ['boss', 'NO... ONE... TAKES... THE... EGG.']],
+      outro: [['boss', 'CRACK...'],
+              ['ember', 'The egg! It’s here! It’s... gone?! Only a trail of scorch marks.'],
+              ['wren', 'Someone got here first. Someone with fire.']] },
+    { id: 22, chapter: 4, name: 'The Ember Peak', icon: '🌋', target: 35, map: 'hall', event: 'dragon', hazard: 'lava', hearts: 3, bossHearts: 4,
+      boss: [{ name: 'The Dragon Lord', level: 'hard', hero: 'mage', style: 'topTrap' }, { name: 'Cinder', level: 'normal', hero: 'alchemist', minion: true }],
+      taunts: ['Back again, knight? My dragon remembers you.', 'This egg will hatch a dragon for ME!', 'Burn, little knight!'],
+      story: 'Boss battle! The Dragon Lord is back, and he has the egg.',
+      intro: [['boss', 'Back again, knight? You cost me my castle job. Now I’ll raise my own dragon!'],
+              ['ember', 'That’s my little brother or sister in there! Give it back!'],
+              ['boss', 'Come and get it!']],
+      outro: [['boss', 'Fine! Take your silly egg!'],
+              ['ember', 'We got it! Now we just have to give it to Mother. Without being eaten.']] },
+    { id: 23, chapter: 4, name: 'The Dragon Mother', icon: '🐉', target: 45, map: 'tower', event: 'dragon', hazard: 'all', hearts: 4, bossHearts: 7, final: true,
+      phases: [{ map: 'tower', say: 'The Dragon Mother lands on the summit!' }, { map: 'hall', at: 3, say: 'Phase 2! She smashes into the great hall!' }, { map: 'moat', at: 5, say: 'Final phase! Steam rises from the boiling moat!' }],
+      boss: [{ name: 'The Dragon Mother', level: 'hard', hero: 'paladin', style: 'topTrap', giant: true }],
+      taunts: ['ROOOAR!', 'THIEVES! WHERE IS MY EGG?', 'I will melt every door on this mountain!'],
+      story: 'Final boss! The Dragon Mother has 7 hearts and fights across 3 boards. You get 4 hearts.',
+      intro: [['boss', 'WHO DARES CLIMB MY MOUNTAIN?'],
+              ['you', 'We brought your egg back!'],
+              ['boss', 'LIES! You smell of castles and gold. Like the thieves!'],
+              ['wren', 'She won’t listen until she calms down. Survive her, knight! You get 4 hearts this time.']],
+      outro: [['boss', '...My egg. You really did bring it back.'],
+              ['ember', 'Told you, Mom. This knight is the good kind.'],
+              ['boss', 'Then from today, the dragons of the mountain will guard Blitzhold. Not fight it.'],
+              ['queen', 'Peace with the dragons! Knight, you have done what no one has done in a thousand years.'],
+              ['wren', 'The end... for now!']] }
   ];
+
+  /** Which ending the player earned: kind choices (mercy) or hard ones (iron). */
+  function storyEnding(choices) {
+    var m = 0, n = 0;
+    Object.keys(choices || {}).forEach(function (k) { n++; if (choices[k] === 'mercy') m++; });
+    return m * 2 >= Math.max(1, n) ? 'mercy' : 'iron';
+  }
+  /** Board for a phased boss: the furthest phase whose heart count has been reached. */
+  function bossPhase(floor, hits) {
+    var ph = (floor && floor.phases) || [], at = 0;
+    ph.forEach(function (p, i) { if ((p.at || 0) <= (hits || 0)) at = i; });
+    return at;
+  }
 
   function climbStars(won, margin, hit) { return !won ? 0 : hit === 0 ? 3 : margin >= 10 ? 2 : 1; }
 
@@ -1299,7 +1394,7 @@
     MAPS: MAPS, MAP_IDS: MAP_IDS, HEROES: HEROES, HERO_IDS: HERO_IDS, abilityReady: abilityReady,
     EVENTS: EVENTS, EVENT_IDS: EVENT_IDS, eventFor: eventFor, pickEventDoors: pickEventDoors, blockedDoors: blockedDoors,
     hallUsed: hallUsed, isBlock: isBlock, bracket: bracket, nextBout: nextBout, champion: champion,
-    makeTeams: makeTeams, teamScores: teamScores, CAMPAIGN: CAMPAIGN, CAST: CAST, CHAPTERS: CHAPTERS, climbStars: climbStars,
+    makeTeams: makeTeams, teamScores: teamScores, CAMPAIGN: CAMPAIGN, CAST: CAST, CHAPTERS: CHAPTERS, storyEnding: storyEnding, bossPhase: bossPhase, climbStars: climbStars,
     SHOP: SHOP, shopItem: shopItem, matchPurse: matchPurse, friendCode: friendCode, normalizeFriendCode: normalizeFriendCode,
     DEEDS: DEEDS, QUESTS: QUESTS, dayKey: dayKey, questFor: questFor, dayGap: dayGap, questProgress: questProgress, roundDeeds: roundDeeds, matchDeeds: matchDeeds,
     BOT_LEVELS: BOT_LEVELS, BOT_LEVEL_IDS: BOT_LEVEL_IDS, RUSH_MULT: RUSH_MULT, worthRank: worthRank,

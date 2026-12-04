@@ -2009,3 +2009,38 @@ html.slow-net body { --display: Georgia, 'Times New Roman', serif; }
 .hero-ic[data-ic] .ico { width: 1.1em; height: 1.1em; }
 #btn-settings[data-ic] .ico { width: 30px; height: 30px; }
 .purse-chip .ico { width: 1.1em; height: 1.1em; }
+
+/* ---------- 8.5: comic story panels, choices, boss phases and rage */
+.story-modal:not([hidden]) { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 10px; }
+.story-panel { position: relative; width: 100%; max-width: 460px; height: min(34vh, 240px); border: 4px solid #111; border-radius: 6px; overflow: hidden;
+  background: radial-gradient(circle at 50% 60%, #ffe28a, #e08a2a 55%, #6b2a12); box-shadow: 6px 6px 0 rgba(0,0,0,.55); transform: rotate(-1deg); animation: storyUp .35s ease; }
+.story-panel::before { content: ''; position: absolute; inset: 0; opacity: .25; background-image: radial-gradient(#000 1.2px, transparent 1.4px); background-size: 9px 9px; }
+.story-panel.map-moat { background: radial-gradient(circle at 50% 60%, #bdf0ff, #3a9ad0 55%, #0e3557); }
+.story-panel.map-dungeon { background: radial-gradient(circle at 50% 60%, #d8c8ff, #6a4ea8 55%, #1e1236); }
+.story-panel.map-tower { background: radial-gradient(circle at 50% 60%, #fff2c0, #c9a24a 55%, #4a2d10); }
+.story-panel.bossy { background: radial-gradient(circle at 50% 60%, #ffb08a, #c22a2a 55%, #2a0606); }
+.sp-face { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); font-size: 110px; line-height: 1; filter: drop-shadow(4px 6px 0 rgba(0,0,0,.45)); }
+.sp-face .ico { width: 130px !important; height: 130px !important; }
+.story-panel.zoom .sp-face { animation: bossZoom .7s cubic-bezier(.2,1.6,.4,1); }
+.sp-cap { position: absolute; left: 8px; top: 8px; padding: 3px 8px; background: #fff7d6; color: #111; border: 2px solid #111; font: 800 12px var(--ui); letter-spacing: .04em; transform: rotate(-2deg); }
+.sp-stamp { position: absolute; right: 10px; bottom: 12px; padding: 4px 12px; border: 4px solid #fff; color: #fff; background: #b3202a; font: 900 26px var(--ui); letter-spacing: .08em; transform: rotate(-8deg); box-shadow: 3px 3px 0 #111; }
+.sp-stamp[hidden] { display: none; }
+.sp-stamp.go { animation: stampIn .5s cubic-bezier(.2,1.8,.4,1); }
+.story-choices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.story-choices[hidden] { display: none; }
+.story-choices .btn { width: 100%; }
+.story-choices .btn.ghost { background: transparent; color: #f6ecd2; box-shadow: inset 0 0 0 2px rgba(232,198,106,.7); }
+@keyframes bossZoom { from { transform: translate(-50%, -50%) scale(2.4) rotate(-12deg); opacity: 0; } }
+@keyframes stampIn { from { transform: rotate(-8deg) scale(3); opacity: 0; } }
+@media (max-height: 640px) { .story-panel { height: 24vh; } .sp-face { font-size: 70px; } .sp-face .ico { width: 84px !important; height: 84px !important; } }
+.hp.rage .hp-shield { filter: drop-shadow(0 0 8px #ff3b2a) drop-shadow(0 0 3px #ff3b2a); animation: rageThrob .8s ease-in-out infinite; }
+.hp.rage .hp-name::after { content: ' 😡'; }
+@keyframes rageThrob { 50% { transform: scale(1.08); } }
+.emote-bubble.taunt { background: #2a0e14; color: #ffd9c8; border-color: #ff6b5b; max-width: 180px; white-space: normal; font-style: italic; }
+.phase-banner { position: fixed; left: 50%; top: 30%; z-index: 150; transform: translate(-50%, -50%); width: min(90vw, 420px); padding: 14px 16px; text-align: center;
+  background: linear-gradient(180deg, #5a0e14, #2a0608); color: #ffe9d2; border: 3px solid #ffb04a; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.7);
+  animation: stampIn .45s cubic-bezier(.2,1.6,.4,1); pointer-events: none; }
+.phase-banner b { display: block; font: 900 24px var(--ui); letter-spacing: .06em; color: #ffd34a; text-transform: uppercase; }
+.phase-banner span { font-size: 16px; }
+body.quake .screen.active { animation: quake .6s; }
+@keyframes quake { 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -2px); } }

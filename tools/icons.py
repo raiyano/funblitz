@@ -76,6 +76,9 @@ I['masks'] = f'<g {O}><path d="M6 12h26v14c0 10-6 16-13 16S6 36 6 26z" {f("gold"
 I['bomb'] = f'<g {O}><circle cx="28" cy="38" r="20" {f("dark")}/><path d="M38 20l6-6 4 4-6 6z" {f("steel")}/><path d="M46 16c4-6 8-6 12-4" fill="none"/></g><path d="M56 6l2 4 4 1-4 2-2 4-2-4-4-2 4-1z" fill="#ffd34a"/><path d="M18 30a12 12 0 0 1 8-6" stroke="#fff" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round"/>'
 I['volcano'] = f'<g {O}><path d="M4 58l16-30h24l16 30z" {f("wood")}/><path d="M20 28h24l-4 8-4-4-4 6-4-6-4 4z" {f("fire")}/><path d="M26 24c-2-8 2-16 6-18 4 2 8 10 6 18z" {f("fire")}/></g>'
 I['ghost'] = f'<g {O}><path d="M12 56V28a20 20 0 0 1 40 0v28l-7-5-6 5-7-5-7 5-6-5z" {f("bone")}/></g><ellipse cx="25" cy="30" rx="3.5" ry="5" fill="#24160b"/><ellipse cx="39" cy="30" rx="3.5" ry="5" fill="#24160b"/><ellipse cx="32" cy="42" rx="4" ry="3" fill="#24160b"/>'
+I['pick'] = f'<g {O}><path d="M8 20c10-12 30-14 46-6-14-2-28 2-38 12z" {f("steel")}/><path d="M30 18l6 4-20 36-6-4z" {f("wood")}/></g>'
+I['wyvern'] = f'<g {O}><path d="M32 30C22 14 8 12 4 16c6 2 10 8 10 14 4-2 10-2 14 2zM32 30c10-16 24-18 28-14-6 2-10 8-10 14-4-2-10-2-14 2z" {f("teal")}/><path d="M26 30c0-6 3-10 6-10s6 4 6 10l-2 18-4 10-4-10z" {f("green")}/></g><circle cx="30" cy="26" r="1.8" fill="#ffd34a"/><circle cx="34" cy="26" r="1.8" fill="#ffd34a"/>'
+I['think'] = f'<g {O}><circle cx="32" cy="34" r="24" {f("gold")}/></g><circle cx="24" cy="30" r="3" fill="#24160b"/><circle cx="40" cy="28" r="3" fill="#24160b"/><path d="M24 44h14" stroke="#24160b" stroke-width="3" stroke-linecap="round"/><path d="M38 20l8-3" stroke="#24160b" stroke-width="3" stroke-linecap="round"/>'
 
 EMOJI = {
  '⚔️': 'swords', '🏰': 'castle', '🏆': 'trophy', '👥': 'friends', '🤖': 'robot', '🏯': 'tower', '📖': 'book', '🛒': 'cart', '🛡️': 'shield',
@@ -87,6 +90,7 @@ EMOJI = {
  '🚩': 'flag', '❤️': 'heart', '🥊': 'glove',
  '🧚': 'wren', '👸': 'queen', '🕷️': 'spider', '🕸️': 'spider',
  '🔰': 'ward', '💫': 'tele', '⛓️': 'chain', '🥶': 'chill', '🎭': 'masks', '💣': 'bomb', '🌋': 'volcano', '👻': 'ghost',
+ '⛏️': 'pick', '🦅': 'wyvern', '🐉': 'dragon', '🤔': 'think',
 }
 sprite = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + defs + '</defs>' + \
   ''.join('<symbol id="i-%s" viewBox="0 0 64 64">%s</symbol>' % (k, v) for k, v in I.items()) + '</svg>'

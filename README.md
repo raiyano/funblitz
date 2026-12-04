@@ -1,6 +1,12 @@
-# Trapdoor Blitz: Castle Edition (v8.4.1)
+# Trapdoor Blitz: Castle Edition (v8.5.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.5:
+- **Story choices**: four moments in the story ask you to show mercy or be tough (tough choices pay gold). Morvane's defeat ends one of two ways: the Kind Knight or the Iron Knight.
+- **Comic panels**: every story scene shows a comic-style panel, with a stamped BOSS / FINAL BOSS entrance.
+- **Boss battles got harder**: bosses taunt you between rounds, go into a rage (two traps every round) on their last heart, bring minions (1 heart each; you only need to knock out the boss), and the final bosses fight across 3 boards in 3 phases.
+- **Chapter 4: The Dragon's Mountain** (floors 19 to 23), ending with the Dragon Mother (7 hearts; you get 4).
 
 New in 8.4:
 - **One-tap Google sign-in**: a "Continue with Google" button. The sign-in code is fetched ahead of time so the Google window opens straight away, returning players are signed in automatically, and the sign-in card leaves the home page once you're signed in.
@@ -292,6 +298,7 @@ node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no wea
 node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers in Classic, level-up window
 node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic doors
 node tests/e2e-v82.js                   # 8.2: new heroes, talents, ultimate, Hardcore, Duel Arena
+node tests/e2e-v85.js                   # 8.5: story choices, endings, minions, phases, rage, chapter 4
 node tests/e2e-v84.js                   # 8.4: story scenes, boss hearts, chapter 3, sign-in card
 node tests/e2e-v83.js                   # 8.3: minified files, reconnect banner, alerts row, slow-net mode
 node tests/e2e-v61.js                   # 6.1: castle, season pass, hero levels, trophies, profile card, themes

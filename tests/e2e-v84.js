@@ -26,9 +26,9 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.evaluate(() => { document.getElementById('signin-card').hidden = true; });
   // story map: 3 chapters, boss floors
   await S.click('#btn-climb');
-  assert.equal(await S.locator('#floors li.floor').count(), 18);
-  assert.equal(await S.locator('#floors .chapter-h').count(), 3);
-  assert.equal(await S.locator('#floors li.bossfight').count(), 7);
+  assert.equal(await S.locator('#floors li.floor').count(), 23);
+  assert.equal(await S.locator('#floors .chapter-h').count(), 4);
+  assert.equal(await S.locator('#floors li.bossfight').count(), 12);
   await shot('v84-02-chapters');
   // intro scene for the Tower Top boss battle
   await S.click('#floors button[data-floor="7"]');
