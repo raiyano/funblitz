@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.2.0)
+ * Trapdoor Blitz: Castle Edition (v8.3.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.2.0';
+  var APP_VERSION = '8.3.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -61,7 +61,7 @@ var FIREBASE_CONFIG = {
   var params = new URLSearchParams(location.search);
   // Older / low-memory phones get a lighter look: fewer particles, no glow loops.
   var LITE = params.get('lite') === '1' || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
-    (navigator.deviceMemory && navigator.deviceMemory <= 2);
+    (navigator.deviceMemory && navigator.deviceMemory <= 2) || document.documentElement.classList.contains('slow-net');
   if (LITE) document.documentElement.classList.add('lite');
   var configured = !/YOUR_/.test(FIREBASE_CONFIG.apiKey + FIREBASE_CONFIG.databaseURL);
   var forceLocal = params.get('local') === '1';
@@ -93,13 +93,36 @@ var FIREBASE_CONFIG = {
     netReady = solo ? Promise.resolve() : mainReady;
   }
  
+  // Auto-reconnect: a small banner while the connection is down; a nudge when the phone wakes up.
+  var netDownAt = 0;
+  function netBanner(up, was) {
+    var b = document.getElementById('net-banner');
+    if (!b || useLocal) return;
+    if (!up && everConnected) {
+      netDownAt = netDownAt || Date.now();
+      b.textContent = '📡 Connection lost. Reconnecting…';
+      b.className = 'net-banner down'; b.hidden = false;
+    } else if (up && netDownAt) {
+      netDownAt = 0;
+      b.textContent = '✅ Back online!';
+      b.className = 'net-banner up';
+      setTimeout(function () { if (!netDownAt) b.hidden = true; }, 1800);
+    }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || useLocal || !everConnected) return;
+    if (!dbConnected) { diag('net', 'woke up offline: reconnecting'); mainNet.reconnect && mainNet.reconnect(); }
+  });
+  window.addEventListener('online', function () { if (!useLocal && !dbConnected && mainNet.reconnect) mainNet.reconnect(); });
   // Firebase queues writes forever while offline, which looks like "nothing
   // happens". Track the connection so we can say so.
   var dbConnected = useLocal;
   var everConnected = useLocal;
   mainReady.then(function () {
     mainNet.onConnectionChange(function (c) {
+      var was = dbConnected;
       dbConnected = c;
+      netBanner(c, was);
       if (c) everConnected = true;
       diag('net', c ? 'connected to database' : 'not connected to database');
     });
@@ -910,12 +933,38 @@ var FIREBASE_CONFIG = {
     mainNet.remove('invites/' + profile.fc + '/' + best.from).catch(function () {});
     if (roomCode === best.room) return;
     $('invite-text').textContent = '👥 ' + best.name + ' invites you to a battle!';
+    notifyInvite(best);
     $('invite-pop').hidden = false;
     Sound.card(); buzz([30, 60, 30]);
     clearTimeout(onInvites._t);
     onInvites._t = setTimeout(function () { $('invite-pop').hidden = true; }, 30000);
   }
   $('invite-no').addEventListener('click', function () { $('invite-pop').hidden = true; });
+  // Invite alerts: a phone notification when a friend invites you while the game is in the background.
+  function alertsOn() { return store('tb-alerts') === '1' && 'Notification' in window && Notification.permission === 'granted'; }
+  function notifyInvite(inv) {
+    if (!alertsOn() || !document.hidden || !navigator.serviceWorker) return;
+    navigator.serviceWorker.ready.then(function (reg) {
+      reg.showNotification('Trapdoor Blitz', { body: '👥 ' + (inv.name || 'A friend') + ' invites you to a battle! Tap to join.', icon: 'icon-192.png', badge: 'icon-192.png',
+        tag: 'invite', data: { url: location.origin + location.pathname + '?room=' + inv.room } });
+    }).catch(function () {});
+  }
+  function paintAlerts() {
+    var row = $('set-alerts');
+    var ok = 'Notification' in window && !!navigator.serviceWorker && !useLocal;
+    row.hidden = !ok;
+    if (!ok) return;
+    row.querySelector('b').textContent = alertsOn() ? 'On' : Notification.permission === 'denied' ? 'Blocked' : 'Off';
+  }
+  $('set-alerts').addEventListener('click', function () {
+    if (alertsOn()) { store('tb-alerts', '0'); paintAlerts(); toast('🔔 Invite alerts off.'); return; }
+    if (Notification.permission === 'denied') { toast('🔔 Alerts are blocked. Allow notifications for this site in your browser settings.'); return; }
+    Notification.requestPermission().then(function (p) {
+      store('tb-alerts', p === 'granted' ? '1' : '0'); paintAlerts();
+      toast(p === 'granted' ? '🔔 You’ll get an alert when a friend invites you.' : '🔔 Alerts not allowed.');
+    });
+  });
+  paintAlerts();
   $('invite-join').addEventListener('click', function () {
     $('invite-pop').hidden = true;
     if (lastInvite) joinCode(lastInvite.room);
@@ -4748,7 +4797,8 @@ var FIREBASE_CONFIG = {
       return loading;
     }
     function paint() {
-      row.querySelector('span').textContent = user ? '☁️ Saved to ' + (user.displayName || user.email || 'Google') : '☁️ Keep progress with Google';
+      var when = store('tb-saved-at');
+      row.querySelector('span').textContent = user ? '☁️ Saved to ' + (user.displayName || user.email || 'Google') + (when ? ' · ' + ago(+when) : '') : '☁️ Keep progress with Google';
       row.querySelector('b').textContent = user ? 'Sign out' : 'Sign in';
     }
     function clean(o) { return JSON.parse(JSON.stringify(o)); }
@@ -4804,7 +4854,8 @@ var FIREBASE_CONFIG = {
       pushT = setTimeout(function () {
         var data = clean(profile);
         data._n = store('tb-name') || '';
-        mainNet.set('profiles/' + user.uid, data).catch(function (e) { diag('account', 'save failed: ' + (e && e.message)); });
+        mainNet.set('profiles/' + user.uid, data).then(function () { store('tb-saved-at', String(Date.now())); paint(); })
+          .catch(function (e) { diag('account', 'save failed: ' + (e && e.message)); });
       }, now ? 0 : 1500);
     }
     function why(e) {

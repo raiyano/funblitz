@@ -66,6 +66,8 @@
   };
   FirebaseNet.prototype.onDisconnectSet = function (p, v) { this.ref(p).onDisconnect().set(v); };
   FirebaseNet.prototype.cancelOnDisconnect = function (p) { this.ref(p).onDisconnect().cancel(); };
+  /** Nudge the connection back up (after the phone wakes from sleep). */
+  FirebaseNet.prototype.reconnect = function () { try { this.db.goOffline(); this.db.goOnline(); } catch (e) {} };
   FirebaseNet.prototype.onConnectionChange = function (cb) {
     this.ref('.info/connected').on('value', function (s) { cb(!!s.val()); });
   };
@@ -199,9 +201,10 @@
   LocalNet.prototype.onDisconnectSet = function (p, v) { this.disconnectWrites[p] = v; };
   LocalNet.prototype.cancelOnDisconnect = function (p) { delete this.disconnectWrites[p]; };
   LocalNet.prototype.onConnectionChange = function (cb) { setTimeout(function () { cb(true); }, 0); };
+  LocalNet.prototype.reconnect = function () {};
  
   root.TrapdoorNet = {
-    VERSION: '8.2.0',
+    VERSION: '8.3.0',
     FirebaseNet: FirebaseNet,
     LocalNet: LocalNet
   };

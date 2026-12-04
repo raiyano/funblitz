@@ -2,8 +2,8 @@
    the game open offline (Play vs Computer works without a connection).
    Pages: network first (so updates arrive at once), cache as a fallback.
    Files with ?v= and fonts/Firebase scripts: cache first, refreshed in the background. */
-var CACHE = 'tb-8.2.0';
-var CORE = ['./', './index.html', './style.css?v=8.2.0', './game-logic.js?v=8.2.0', './net.js?v=8.2.0', './app.js?v=8.2.0',
+var CACHE = 'tb-8.3.0';
+var CORE = ['./', './index.html', './style.min.css?v=8.3.0', './game-logic.min.js?v=8.3.0', './net.min.js?v=8.3.0', './app.min.js?v=8.3.0',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -36,5 +36,15 @@ self.addEventListener('fetch', function (e) {
       return res;
     }).catch(function () { return hit; });
     return hit || net;
+  }));
+});
+
+// Tapping an invite alert opens (or focuses) the game and joins the room.
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) { if ('navigate' in list[i]) return list[i].navigate(url).then(function (c) { return c && c.focus(); }); }
+    return self.clients.openWindow(url);
   }));
 });

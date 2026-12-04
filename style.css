@@ -1946,3 +1946,11 @@ body.skin-sunforged .door { background: radial-gradient(circle at 50% 40%, #fff6
 .hp.out { opacity: 0.45; filter: grayscale(1); }
 .hp.out .hp-name::after { content: ' ❤️‍🩹 out'; font-size: 0.8em; }
 .chapter-h { list-style: none; margin: 10px 0 4px; font: 800 14px var(--ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold-l, #ffe9a8); text-align: center; }
+
+/* ===================================================== v8.3: connection banner, slow internet */
+.net-banner { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%); z-index: 400; padding: 8px 16px; border-radius: 99px;
+  font: 800 14px var(--ui); color: #fff; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); animation: modalPop 0.25s ease; white-space: nowrap; }
+.net-banner[hidden] { display: none; }
+.net-banner.down { background: linear-gradient(180deg, #b4302a, #6e1212); }
+.net-banner.up { background: linear-gradient(180deg, #3f9a4a, #1f5a28); }
+html.slow-net body { --display: Georgia, 'Times New Roman', serif; }
