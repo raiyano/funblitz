@@ -421,3 +421,19 @@ test('8.16 story world: profiles, tales, Ember quest, village requests', () => {
   assert.equal(day.length, 3); assert.equal(new Set(day.map(r => r.id)).size, 3);
   assert.deepEqual(L.requestsFor('2026-12-04'), day, 'same requests for everyone that day');
 });
+
+test('8.17 kingdom: seasons, ticking, taxes, raids, council', () => {
+  assert.equal(L.seasonOf(11).id, 'winter'); assert.equal(L.seasonOf(6).id, 'summer'); assert.equal(L.seasonOf(3).id, 'spring'); assert.equal(L.seasonOf(9).id, 'autumn');
+  const r = L.realmNew(0);
+  L.realmTick(r, 10 * 3600000, 6, 'x');
+  assert.ok(r.taxes > 0 && r.food >= 0 && r.happy < 60, 'taxes grow; unfed villagers get a bit sadder');
+  const r2 = L.realmNew(0); L.realmTick(r2, 200 * 3600000, 6, 'x');
+  assert.ok(r2.t === 200 * 3600000 && r2.taxes <= 600, 'at most a day of catch-up');
+  const g = L.collectTaxes(r, () => 0.99); assert.ok(g.gold > 0 && g.lost === 0 && r.taxes === 0);
+  r.taxes = 100; const raid = L.collectTaxes(r, () => 0); assert.equal(raid.lost, 30);
+  assert.ok(L.realmCost('farm', 0) < L.realmCost('farm', 3));
+  assert.equal(L.councilVote(100, 'festival', () => 0).pass, true);
+  assert.equal(L.councilVote(0, 'iron', () => 0.99).pass, false);
+  const ev = L.councilFor('2026-12-04'); assert.deepEqual(L.councilFor('2026-12-04'), ev);
+  const r3 = L.realmNew(0); assert.equal(L.councilApply(r3, { gold: -20, food: 25 }), -20); assert.equal(r3.food, 45);
+});

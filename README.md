@@ -1,6 +1,8 @@
-# Trapdoor Blitz: Castle Edition (v8.16.0)
+# Trapdoor Blitz: Castle Edition (v8.17.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.17 (kingdom): **My Castle → Kingdom tab**. A village grows around your castle while you are away (up to a day of catch-up): farms make food, the smithy makes iron, market stalls and villagers' taxes make gold. Seasons follow the real calendar and only change how fast crops grow (no weather in battles). Keep villagers fed and happy (happiness changes how much everything earns), hire guards so raiders don't grab your taxes, pick a tax rate, ask the royal council to vote on a law once a day, answer one council event a day, sell food and iron at the market, and open up to 3 trade roads to friends' castles for extra gold. Everything is stored with your profile.
 
 New in 8.16 (story world): **Queen Amara’s Court** on the Play tab.
 - **People**: character profiles for Wren, Queen Amara, Morvane, Ember, Master Halric and the villagers. You meet them as you climb.
@@ -387,6 +389,7 @@ node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers i
 node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic doors
 node tests/e2e-v82.js                   # 8.2: new heroes, talents, ultimate, Hardcore, Duel Arena
 node tests/e2e-v816.js                  # 8.16: the Court: people, tales, Ember, village, music
+node tests/e2e-v817.js                  # 8.17: kingdom: taxes, feeding, buildings, council, laws, market, trade roads
 node tests/e2e-v815.js                  # 8.15: backups, restore, perf, offline, sync helper, gold checks, delete
 node tests/e2e-v814.js                  # 8.14: turn mode, low tide, training, bestiary, roadmap, showcase
 node tests/e2e-v813.js                  # 8.13: portraits, hero falls, slow-mo, overlays, music, ambience

@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.16.0';
+  var VERSION = '8.17.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -1416,6 +1416,113 @@
     return fixed;
   }
 
+  // ---------------------------------------------------------- 8.17: the kingdom around your castle
+  var REALM_BUILDINGS = {
+    farm:     { name: 'Farms', icon: '🌾', makes: 'food', base: 5, desc: 'Grow food for the village' },
+    smith:    { name: 'Smithy', icon: '⚒️', makes: 'iron', base: 2, desc: 'Forge iron. Sell it, or arm your guards' },
+    stall:    { name: 'Market stalls', icon: '🏪', makes: 'gold', base: 3, desc: 'Stalls you own earn gold every hour' },
+    houses:   { name: 'Houses', icon: '🏘️', makes: 'people', base: 6, desc: 'More villagers pay more taxes' },
+    barracks: { name: 'Barracks', icon: '🛡️', makes: 'guards', base: 2, desc: 'Room for more guards' }
+  };
+  var REALM_IDS = ['farm', 'houses', 'smith', 'stall', 'barracks'];
+  var REALM_MAX = 5;
+  function realmCost(id, lv) { return [0, 40, 90, 160, 260, 400][Math.min(REALM_MAX, lv + 1)] * (id === 'stall' ? 1.25 : 1) | 0; }
+  var TAX = { low: { name: 'Low', gold: 1, mood: 2 }, fair: { name: 'Fair', gold: 2, mood: 0 }, high: { name: 'High', gold: 3, mood: -3 } };
+  var SEASONS = [
+    { id: 'winter', name: 'Winter', icon: '❄️', crops: 0.5, desc: 'Crops grow slowly. Keep the village fed.' },
+    { id: 'spring', name: 'Spring', icon: '🌱', crops: 1.2, desc: 'Fresh fields: farms grow a little faster.' },
+    { id: 'summer', name: 'Summer', icon: '☀️', crops: 1.5, desc: 'Long days: the best farming of the year.' },
+    { id: 'autumn', name: 'Autumn', icon: '🍂', crops: 1.3, desc: 'Harvest time: full barns.' }
+  ];
+  function seasonOf(month) { return SEASONS[Math.floor(((month + 1) % 12) / 3)]; }
+  var LAWS = {
+    none:     { name: 'No special law', icon: '📜', desc: 'Things as they are.' },
+    festival: { name: 'Harvest Festival', icon: '🎉', desc: 'Villagers are happier (+3 a day) but taxes bring in a third less.' },
+    iron:     { name: 'Iron Edict', icon: '⚒️', desc: 'The smithy makes double iron, but villagers grumble (−2 a day).' },
+    markets:  { name: 'Free Markets', icon: '🏪', desc: 'Market stalls earn half again as much; guards are a little less careful.' },
+    curfew:   { name: 'Night Curfew', icon: '🌙', desc: 'Raiders almost never get in, but villagers are a bit less happy (−1 a day).' }
+  };
+  var LAW_IDS = ['none', 'festival', 'iron', 'markets', 'curfew'];
+  function realmNew(now) {
+    return { t: now || 0, b: { farm: 1, houses: 1, smith: 0, stall: 0, barracks: 0 }, food: 20, iron: 0, taxes: 0, stallGold: 0,
+      happy: 60, guards: 1, tax: 'fair', law: 'none', fed: null, routes: {}, council: null, lawDay: null, raids: 0 };
+  }
+  function realmPeople(r) { return 6 + REALM_BUILDINGS.houses.base * (r.b.houses || 0) + Math.round((r.happy || 0) / 20); }
+  function guardRoom(r) { return 1 + REALM_BUILDINGS.barracks.base * (r.b.barracks || 0); }
+  function moodMult(r) { return 0.5 + (r.happy || 0) / 100; }   // 0.5 at 0, 1.5 at 100
+  /** How much the realm makes per hour right now. */
+  function realmRates(r, month) {
+    var se = seasonOf(month || 0), m = moodMult(r), law = r.law;
+    var food = REALM_BUILDINGS.farm.base * (r.b.farm || 0) * se.crops * m;
+    var eat = realmPeople(r) * 0.12 + (r.guards || 0) * 0.25;
+    var iron = REALM_BUILDINGS.smith.base * (r.b.smith || 0) * m * (law === 'iron' ? 2 : 1);
+    var stall = REALM_BUILDINGS.stall.base * (r.b.stall || 0) * m * (law === 'markets' ? 1.5 : 1);
+    var taxes = realmPeople(r) * TAX[r.tax].gold / 4 * m * (law === 'festival' ? 0.67 : 1);
+    var routes = Object.keys(r.routes || {}).length * 2;
+    return { food: food - eat, iron: iron, gold: stall + routes, taxes: taxes, eat: eat };
+  }
+  /** Moves the realm forward to `now` (at most 24 hours at a time). Daily mood changes happen here too. */
+  function realmTick(r, now, month, dayKeyNow) {
+    var hrs = Math.max(0, Math.min(24, (now - (r.t == null ? now : r.t)) / 3600000));
+    var rt = realmRates(r, month);
+    r.food = Math.max(0, (r.food || 0) + rt.food * hrs);
+    r.iron = (r.iron || 0) + rt.iron * hrs;
+    r.stallGold = Math.min(500, (r.stallGold || 0) + rt.gold * hrs);
+    r.taxes = Math.min(600, (r.taxes || 0) + rt.taxes * hrs);
+    // mood: taxes, laws, hunger and care, spread over the day
+    var day = hrs / 24, d = TAX[r.tax].mood + ({ festival: 3, iron: -2, curfew: -1 }[r.law] || 0);
+    if (r.food <= 0) d -= 6;
+    if (r.fed !== dayKeyNow) d -= 2;
+    r.happy = Math.max(0, Math.min(100, (r.happy || 0) + d * day));
+    r.t = now;
+    return rt;
+  }
+  /** Collecting taxes: raiders may grab a share if there aren't enough guards. */
+  function raidRisk(r) {
+    var need = Math.ceil(realmPeople(r) / 8);
+    var risk = Math.max(0, need - (r.guards || 0)) * 0.12 + 0.03;
+    if (r.law === 'curfew') risk *= 0.2;
+    if (r.law === 'markets') risk *= 1.3;
+    return Math.min(0.6, risk);
+  }
+  function collectTaxes(r, rng) {
+    var g = Math.floor((r.taxes || 0) + (r.stallGold || 0));
+    var raided = rngOr(rng)() < raidRisk(r) && g > 5;
+    var lost = raided ? Math.ceil(g * 0.3) : 0;
+    r.taxes = 0; r.stallGold = 0;
+    if (raided) r.raids = (r.raids || 0) + 1;
+    return { gold: g - lost, lost: lost };
+  }
+  var GUARD_COST = 25;
+  /** The royal council votes on a law: each of 3 advisors says yes more often when the village is happy. */
+  function councilVote(happy, law, rng) {
+    var r = rngOr(rng), yes = 0, votes = [];
+    var lean = { none: 0.15, festival: 0.25, iron: -0.15, markets: 0.05, curfew: -0.05 }[law] || 0;
+    for (var i = 0; i < 3; i++) { var v = r() < 0.35 + (happy || 0) / 200 + lean; votes.push(v); if (v) yes++; }
+    return { pass: yes >= 2, votes: votes };
+  }
+  var COUNCIL_EVENTS = [
+    { id: 'seeds', icon: '🌱', title: 'A travelling merchant offers magic seeds', a: { t: 'Buy them (−20 🪙, +25 🌾)', gold: -20, food: 25 }, b: { t: 'Send him away', happy: -2 } },
+    { id: 'bridge', icon: '🌉', title: 'The old bridge is cracking', a: { t: 'Repair it (−30 🪙, +8 😊)', gold: -30, happy: 8 }, b: { t: 'Leave it for now (−5 😊)', happy: -5 } },
+    { id: 'wolves', icon: '🐺', title: 'Wolves were seen near the farms', a: { t: 'Send the guards (−10 🌾)', food: -10, happy: 3 }, b: { t: 'Hope for the best (−15 🌾)', food: -15 } },
+    { id: 'fair', icon: '🎪', title: 'Jesters ask to hold a fair', a: { t: 'Yes! (−15 🪙, +10 😊)', gold: -15, happy: 10 }, b: { t: 'Not this week', happy: -3 } },
+    { id: 'ore', icon: '⛏️', title: 'Miners found iron ore in the hills', a: { t: 'Dig it up (+12 ⚒️, −4 😊)', iron: 12, happy: -4 }, b: { t: 'Leave the hills in peace (+4 😊)', happy: 4 } },
+    { id: 'feast', icon: '🍗', title: 'Queen Amara suggests a royal feast', a: { t: 'Host it (−20 🌾, +12 😊)', food: -20, happy: 12 }, b: { t: 'Save the food', happy: -2 } },
+    { id: 'tax', icon: '💰', title: 'The treasurer wants a one-off tax', a: { t: 'Collect it (+40 🪙, −10 😊)', gold: 40, happy: -10 }, b: { t: 'No, the people are tired (+3 😊)', happy: 3 } }
+  ];
+  function councilFor(dayKeyNow) {
+    var h = 0; String(dayKeyNow).split('').forEach(function (c) { h = (h * 33 + c.charCodeAt(0)) % 99991; });
+    return COUNCIL_EVENTS[h % COUNCIL_EVENTS.length];
+  }
+  /** Applies a council choice; returns the gold change (the realm has no purse of its own). */
+  function councilApply(r, ch) {
+    if (ch.food) r.food = Math.max(0, (r.food || 0) + ch.food);
+    if (ch.iron) r.iron = Math.max(0, (r.iron || 0) + ch.iron);
+    if (ch.happy) r.happy = Math.max(0, Math.min(100, (r.happy || 0) + ch.happy));
+    return ch.gold || 0;
+  }
+  var MARKET = { food: { per: 10, gold: 6 }, iron: { per: 5, gold: 8 } };
+
   function checkWinner(scores, target) {
     target = target || 25;
     var ids = Object.keys(scores).filter(function (id) { return scores[id] >= target; });
@@ -1779,6 +1886,9 @@
 
   return {
     sanitizeProfile: sanitizeProfile,
+    REALM_BUILDINGS: REALM_BUILDINGS, REALM_IDS: REALM_IDS, REALM_MAX: REALM_MAX, realmCost: realmCost, TAX: TAX, SEASONS: SEASONS, seasonOf: seasonOf, LAWS: LAWS, LAW_IDS: LAW_IDS,
+    realmNew: realmNew, realmPeople: realmPeople, guardRoom: guardRoom, realmRates: realmRates, realmTick: realmTick, raidRisk: raidRisk, collectTaxes: collectTaxes, GUARD_COST: GUARD_COST,
+    councilVote: councilVote, COUNCIL_EVENTS: COUNCIL_EVENTS, councilFor: councilFor, councilApply: councilApply, MARKET: MARKET,
     PROFILES: PROFILES, TALES: TALES, EMBER_QUEST: EMBER_QUEST, EMBER_STAGES: EMBER_STAGES, REQUESTS: REQUESTS, requestsFor: requestsFor,
     PITY_EVERY: PITY_EVERY, gearDropPity: gearDropPity, DAILY_BONUS_CAP: DAILY_BONUS_CAP, DAILY_BONUS_PCT: DAILY_BONUS_PCT, dailyBonus: dailyBonus,
     DRILLS: DRILLS, drillDone: drillDone, LADDER: LADDER, LADDER_WINS: LADDER_WINS, ladderStep: ladderStep, PRESTIGE_TITLES: PRESTIGE_TITLES, prestigeTitle: prestigeTitle,

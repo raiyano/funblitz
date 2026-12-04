@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.16.0)
+ * Trapdoor Blitz: Castle Edition (v8.17.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.16.0';
+  var APP_VERSION = '8.17.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -5039,7 +5039,7 @@ var FIREBASE_CONFIG = {
         (max ? '<span class="cp-max">Max ✓</span>' : '<button class="btn ' + (profile.purse >= cost ? 'primary' : 'secondary') + ' sm" data-build="' + p.id + '">' + cost + ' 🪙</button>') + '</li>';
     }).join('');
   }
-  $('btn-castle').addEventListener('click', function () { renderCastle(); $('modal-castle').hidden = false; });
+  $('btn-castle').addEventListener('click', function () { setCastleView(castleView); $('modal-castle').hidden = false; });
   $('castle-parts').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-build]');
     if (!b) return;
@@ -6593,6 +6593,129 @@ var FIREBASE_CONFIG = {
       Story.play({ id: 'ember', icon: '🐲', map: 'hall', boss: [], label: 'Ember’s quest · ' + q.title }, [q.say, ['wren', 'Ember is now a ' + L.EMBER_STAGES[em.step].toLowerCase() + '! +' + q.gold + ' gold.']], function () { openCourt('ember'); }, 'Yay! ▶');
     }
   });
+
+  // ---------------------------------------------------------- 8.17: the kingdom around My Castle
+  var castleView = 'castle';
+  function realmNow() {
+    if (!profile.realm || !profile.realm.b) profile.realm = L.realmNew(Date.now());
+    L.realmTick(profile.realm, Date.now(), new Date().getMonth(), L.dayKey());
+    return profile.realm;
+  }
+  function setCastleView(v) {
+    castleView = v;
+    document.querySelectorAll('#castle-tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.cv === v); });
+    $('castle-view').hidden = v !== 'castle';
+    $('realm-view').hidden = v !== 'realm';
+    if (v === 'realm') renderRealm(); else renderCastle();
+  }
+  function renderRealm() {
+    var r = realmNow(), dk = L.dayKey(), se = L.seasonOf(new Date().getMonth()), rt = L.realmRates(r, new Date().getMonth());
+    var people = L.realmPeople(r), room = L.guardRoom(r), h = Math.round(r.happy);
+    var face = h >= 75 ? '😄' : h >= 50 ? '🙂' : h >= 30 ? '😐' : '😟';
+    var pend = Math.floor(r.taxes + r.stallGold), ev = L.councilFor(dk), done = r.council && r.council.k === dk;
+    var law = L.LAWS[r.law] || L.LAWS.none, risk = Math.round(L.raidRisk(r) * 100);
+    var fr = profile.friends || [], routes = r.routes || {};
+    var html =
+      '<div class="rl-season s-' + se.id + '"><span class="rl-sicon">' + se.icon + '</span><span><b>' + se.name + '</b><small>' + esc(se.desc) + '</small></span></div>' +
+      '<div class="rl-mood"><span>' + face + ' Happiness</span><div class="rl-bar"><i style="width:' + h + '%" class="' + (h < 30 ? 'low' : '') + '"></i></div><b id="realm-happy">' + h + '</b></div>' +
+      '<div class="rl-stats">' +
+        '<span title="Villagers">👪 <b>' + people + '</b></span>' +
+        '<span title="Food">🌾 <b id="realm-food">' + Math.floor(r.food) + '</b><small>' + (rt.food >= 0 ? '+' : '') + rt.food.toFixed(1) + '/h</small></span>' +
+        '<span title="Iron">⚒️ <b id="realm-iron">' + Math.floor(r.iron) + '</b></span>' +
+        '<span title="Guards">🛡️ <b>' + (r.guards || 0) + '/' + room + '</b></span>' +
+      '</div>' +
+      (r.food <= 0 ? '<p class="rl-warn">The granary is empty! Villagers are going hungry. Build farms or buy food.</p>' : '') +
+      '<div class="rl-collect"><span>💰 Waiting: <b id="realm-pend">' + pend + '</b> 🪙<small>Raid risk ' + risk + '%</small></span>' +
+        '<button class="btn ' + (pend > 0 ? 'primary' : 'secondary') + ' sm" data-r="collect" id="btn-realm-collect">Collect</button></div>' +
+      '<p class="purse-line">Purse: <b id="purse-realm">' + profile.purse + '</b> 🪙</p>' +
+      // villager care
+      '<h4 class="rl-h">Villagers</h4><div class="rl-row">' +
+        '<button class="btn ' + (r.fed === dk ? 'secondary' : 'primary') + ' sm" data-r="feed"' + (r.fed === dk ? ' disabled' : '') + '>' + (r.fed === dk ? 'Fed today ✓' : '🍞 Share bread (−' + Math.ceil(people / 2) + ' 🌾)') + '</button>' +
+        '<button class="btn secondary sm" data-r="guard">🛡️ Guard +1 (' + L.GUARD_COST + ' 🪙)</button></div>' +
+      '<div class="rl-tax"><span>Taxes:</span>' + ['low', 'fair', 'high'].map(function (t) {
+        return '<button class="' + (r.tax === t ? 'on' : '') + '" data-tax="' + t + '">' + L.TAX[t].name + '</button>'; }).join('') + '</div>' +
+      // council
+      '<h4 class="rl-h">Royal council</h4>' +
+      '<div class="rl-council" id="realm-council"><p>' + ev.icon + ' ' + esc(ev.title) + '</p>' +
+        (done ? '<p class="rl-done">Decided today: ' + esc(ev[r.council.c].t) + '</p>'
+              : '<div class="rl-row"><button class="btn primary sm" data-council="a">' + esc(ev.a.t) + '</button><button class="btn secondary sm" data-council="b">' + esc(ev.b.t) + '</button></div>') +
+      '</div>' +
+      '<div class="rl-law"><p>Law: <b>' + law.icon + ' ' + esc(law.name) + '</b><small>' + esc(law.desc) + '</small></p>' +
+        (r.lawDay === dk ? '<p class="rl-done">The council already voted today. Ask again tomorrow.</p>'
+          : '<div class="rl-laws">' + L.LAW_IDS.filter(function (id) { return id !== r.law; }).map(function (id) {
+              return '<button data-law="' + id + '">' + L.LAWS[id].icon + ' ' + esc(L.LAWS[id].name) + '</button>'; }).join('') + '</div>') +
+      '</div>' +
+      // buildings
+      '<h4 class="rl-h">Buildings</h4><ul class="castle-parts rl-builds">' + L.REALM_IDS.map(function (id) {
+        var B = L.REALM_BUILDINGS[id], lv = r.b[id] || 0, max = lv >= L.REALM_MAX, cost = max ? 0 : L.realmCost(id, lv);
+        return '<li><span class="cp-t"><b>' + B.icon + ' ' + esc(B.name) + ' <small>Lv ' + lv + '</small></b><small>' + esc(B.desc) + '</small></span>' +
+          (max ? '<span class="cp-max">Max ✓</span>' : '<button class="btn ' + (profile.purse >= cost ? 'primary' : 'secondary') + ' sm" data-rb="' + id + '">' + cost + ' 🪙</button>') + '</li>';
+      }).join('') + '</ul>' +
+      // market
+      '<h4 class="rl-h">Market</h4><div class="rl-row">' +
+        '<button class="btn secondary sm" data-sell="food">Sell ' + L.MARKET.food.per + ' 🌾 → ' + L.MARKET.food.gold + ' 🪙</button>' +
+        '<button class="btn secondary sm" data-sell="iron">Sell ' + L.MARKET.iron.per + ' ⚒️ → ' + L.MARKET.iron.gold + ' 🪙</button></div>' +
+      // trade routes
+      '<h4 class="rl-h">Trade routes</h4>' +
+      (fr.length ? '<p class="rl-small">Each road to a friend’s castle earns 2 🪙 an hour. Up to 3 roads, 30 🪙 each.</p><div class="rl-routes">' + fr.map(function (f) {
+          var on = !!routes[f.fc];
+          return '<button class="' + (on ? 'on' : '') + '" data-route="' + esc(f.fc) + '">' + (on ? '🛤️ ' : '➕ ') + esc(f.name || f.fc) + '</button>'; }).join('') + '</div>'
+        : '<p class="rl-small">Add friends to build trade roads between your castles.</p>');
+    $('realm-view').innerHTML = html;
+    saveProfile();
+  }
+  $('castle-tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-cv]'); if (b) { setCastleView(b.dataset.cv); Sound.tap('claim'); } });
+  $('realm-view').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.disabled) return;
+    var r = realmNow(), dk = L.dayKey(), d = b.dataset;
+    function pay(n) { if (profile.purse < n) { toast('You need ' + (n - profile.purse) + ' more gold.'); Sound.tap('trap'); return false; } profile.purse -= n; return true; }
+    if (d.r === 'collect') {
+      var res = L.collectTaxes(r);
+      if (res.gold <= 0 && !res.lost) { toast('Nothing to collect yet. Come back in a while.'); return; }
+      profile.purse += res.gold; Sound.chest(); FX.burstAt(b, 'gold', 20);
+      toast(res.lost ? '🏴‍☠️ Raiders grabbed ' + res.lost + ' 🪙! You kept ' + res.gold + '. Hire more guards.' : '💰 Collected ' + res.gold + ' 🪙 from the village.');
+    } else if (d.r === 'feed') {
+      var need = Math.ceil(L.realmPeople(r) / 2);
+      if (r.food < need) { toast('Not enough food in the granary.'); Sound.tap('trap'); return; }
+      r.food -= need; r.fed = dk; r.happy = Math.min(100, r.happy + 4); toast('🍞 The villagers cheer! +4 happiness'); Sound.tap('claim');
+    } else if (d.r === 'guard') {
+      if ((r.guards || 0) >= L.guardRoom(r)) { toast('The barracks are full. Upgrade them for more guards.'); return; }
+      if (!pay(L.GUARD_COST)) return;
+      r.guards = (r.guards || 0) + 1; toast('🛡️ A new guard joins the watch.'); Sound.tap('claim');
+    } else if (d.tax) {
+      r.tax = d.tax; toast('Taxes set to ' + L.TAX[d.tax].name + '.');
+    } else if (d.council) {
+      if (r.council && r.council.k === dk) return;
+      var ev = L.councilFor(dk), ch = ev[d.council];
+      if (ch.gold < 0 && !pay(-ch.gold)) return;
+      var g = L.councilApply(r, ch); if (g > 0) profile.purse += g;
+      r.council = { k: dk, c: d.council }; toast('📜 The council has spoken.'); Sound.tap('claim');
+    } else if (d.law) {
+      if (r.lawDay === dk) return;
+      var v = L.councilVote(r.happy, d.law); r.lawDay = dk;
+      if (v.pass) r.law = d.law;
+      toast((v.pass ? '✅ Passed: ' : '❌ Voted down: ') + L.LAWS[d.law].name + ' (' + v.votes.map(function (x) { return x ? '👍' : '👎'; }).join(' ') + ')');
+      Sound.tap(v.pass ? 'claim' : 'trap');
+    } else if (d.rb) {
+      var lv = r.b[d.rb] || 0; if (lv >= L.REALM_MAX) return;
+      if (!pay(L.realmCost(d.rb, lv))) return;
+      r.b[d.rb] = lv + 1; Sound.chest(); FX.burstAt(b, 'gold', 20); toast(L.REALM_BUILDINGS[d.rb].icon + ' ' + L.REALM_BUILDINGS[d.rb].name + ' upgraded to level ' + (lv + 1) + '!');
+    } else if (d.sell) {
+      var m = L.MARKET[d.sell];
+      if ((r[d.sell] || 0) < m.per) { toast('Not enough to sell.'); return; }
+      r[d.sell] -= m.per; profile.purse += m.gold; Sound.tap('claim');
+    } else if (d.route) {
+      r.routes = r.routes || {};
+      if (r.routes[d.route]) { delete r.routes[d.route]; toast('Trade road closed.'); }
+      else {
+        if (Object.keys(r.routes).length >= 3) { toast('You can have 3 trade roads at most.'); return; }
+        if (!pay(30)) return;
+        r.routes[d.route] = Date.now(); toast('🛤️ A trade road is open!');
+      }
+    } else return;
+    saveProfile(); renderRealm(); if (typeof renderKeepTiles === 'function') renderKeepTiles();
+  });
+  setInterval(function () { if (!$('modal-castle').hidden && castleView === 'realm') renderRealm(); }, 30000);
 
   // Shared hooks for the Arcade mini-games (arcade.js).
   window.TB_API = { profile: function () { return profile; }, ic: ic, sound: function (n) { if (Sound[n]) Sound[n](); },
