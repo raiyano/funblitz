@@ -68,8 +68,10 @@ test('cards: shield blocks traps, double trap sets two, only if owned', () => {
   assert.equal(r.perPlayer.a.outcome, 'trapped');
   const next = L.nextCards({ a: 'shield', b: 'scout,double' }, r.perPlayer, ids, 2);
   assert.equal(next.a, 'shield'); assert.equal(next.b, 'scout');
-  const dealt = L.nextCards({ a: 'shield,scout,double' }, {}, ['a', 'b'], 3, () => 0);
-  assert.equal(dealt.a, 'shield,scout,double'); assert.equal(dealt.b, 'shield');
+  const dealt = L.nextCards({ a: 'shield' }, {}, ['a', 'b'], 4, () => 0);
+  assert.equal(dealt.a, 'shield'); assert.equal(dealt.b, 'shield');
+  const sp = {}; L.nextCards({ a: 'shield' }, { a: { card: 'shield' } }, ['a'], 1, null, null, null, sp);
+  assert.ok(sp.a); assert.equal(L.nextCards({}, {}, ['a'], 4, () => 0, null, null, sp).a, null);
 });
 
 test('4 players: one trap can hit, three-way clash, double trappers', () => {
@@ -160,7 +162,7 @@ test('Chaos Hall and Marathon modes', () => {
   const h = L.generateHall(2, null, L.MODES.chaos.mysteries);
   assert.equal(h.kinds.split('').filter(k => k === 'm').length, 8);
   for (let k = 0; k < 20; k++) assert.ok(L.pickSpecials(L.freshUsed(25), h.kinds, null, L.MODES.chaos.chest).chest !== null);
-  const c = L.nextCards({}, {}, ['a'], 2, () => 0, L.MODES.marathon.cardEvery);
+  const c = L.nextCards({}, {}, ['a'], 4, () => 0);
   assert.ok(c.a); assert.equal(L.nextCards({}, {}, ['a'], 2).a, null);
   assert.ok(L.MODE_IDS.length >= 7); L.MODE_IDS.forEach(id => assert.ok(L.MODES[id].target));
 });
@@ -271,9 +273,9 @@ test('8.1 magic doors, levels, gems and daily deals', () => {
   assert.equal(sw.perPlayer.a.swapWith, 'b');
   const tp = r2({ a: { claim: 3 }, b: { claim: 0 } }, { magic: { 3: 'tele' } });
   assert.ok(typeof tp.perPlayer.a.tele === 'number' && tp.fallen.includes(tp.perPlayer.a.tele));
-  assert.deepEqual(L.levelRewards(3).magic, ['ward']);
+  assert.deepEqual(L.levelRewards(4).magic, ['ward']);
   assert.ok(L.MODES.classic.noPowers);
-  assert.deepEqual(L.cardsOpen(1), []); assert.deepEqual(L.cardsOpen(3), ['shield', 'scout']);
+  assert.deepEqual(L.cardsOpen(1), []); assert.deepEqual(L.cardsOpen(4), ['shield', 'scout']);
   const deals = L.dailyDeals(new Date(2026, 11, 4));
   assert.equal(deals.length, 4); assert.deepEqual(deals, L.dailyDeals(new Date(2026, 11, 4)));
   assert.equal(L.dealPrice({ gems: 100 }, 0.3).gems, 70);
@@ -289,7 +291,7 @@ test('8.2 new heroes, ultimate, card upgrades, modes, chapter 2', () => {
   assert.equal(ul.perPlayer.a.delta, 12);
   const sw = r2({ a: { claim: 3 }, b: { claim: 0 } }, { n: 4 }, { heroes: { a: 'thief' }, abil: { a: 1 }, every: { a: 3 } });
   assert.ok(sw);
-  assert.ok(L.abilityReady(1, 4, 3)); assert.ok(!L.abilityReady(1, 4));
+  assert.ok(L.abilityReady(undefined, 4)); assert.ok(!L.abilityReady(1, 40));
   const rp = r2({ a: { claim: 3, card: 'rush' }, b: { claim: 0 } }, {}, { cards: { a: 'rush' }, cardUp: { a: 'rush' } });
   assert.equal(rp.perPlayer.a.delta, 12);
   assert.equal(L.MODE_IDS.length, 19); assert.ok(L.MODES.hardcore.hardcore && L.MODES.arena.arena);
@@ -375,9 +377,9 @@ test('8.11 tips, coach and next unlock', () => {
   assert.equal(L.coachHint({ clash: 3, sprung: 1 }, 8, false).k, 'clash');
   assert.equal(L.coachHint({ sprung: 0 }, 6, false).k, 'trap');
   assert.equal(L.coachHint({ sprung: 2, treasure: 1 }, 6, true).k, 'won');
-  const nu = L.nextUnlock(3);
-  assert.equal(nu.lv, 4); assert.ok(nu.modes.indexOf('chaos') !== -1); assert.ok(nu.heroes.indexOf('mage') !== -1);
-  assert.equal(L.nextUnlock(11), null);
+  const nu = L.nextUnlock(4);
+  assert.equal(nu.lv, 5); assert.ok(nu.modes.indexOf('sudden') !== -1); assert.ok(nu.heroes.indexOf('mage') !== -1);
+  assert.equal(L.nextUnlock(20), null);
 });
 
 test('8.14 extras: low tide, pity drops, daily bonus, drills, ladder, prestige titles, roadmap, bestiary', () => {
@@ -454,4 +456,26 @@ test('8.18 online arcade: shared-state moves only for the player whose turn it i
   assert.equal(A.onMove('hoard', d2, 1, { next: 1 }).bust, 0);
   const g = d.row.findIndex(v => v > 0), d3 = A.onMove('hoard', A.onMove('hoard', d, 0, { i: g }), 0, { bank: 1 });
   assert.equal(d3.sc[0], d.row[g]); assert.equal(d3.turn, 1);
+});
+
+test('8.20 one power per match, longer levels, gear might, season pass', () => {
+  assert.ok(L.abilityReady(undefined)); assert.ok(!L.abilityReady(3));
+  assert.equal(L.knightLevel(0), 1); assert.equal(L.knightLevel(59), 1); assert.equal(L.knightLevel(60), 2);
+  assert.equal(L.knightLevel(L.levelXP(25)), 25); assert.equal(L.knightLevel(L.levelXP(25) - 1), 24);
+  assert.ok(L.levelXP(11) - L.levelXP(10) === 300 && L.levelXP(12) - L.levelXP(11) === 340);
+  // Old saves keep their level.
+  [0, 30, 320, 820, 2000].forEach(xp => assert.ok(L.knightLevel(L.migrateXP(xp)) >= L.oldKnightLevel(xp)));
+  assert.equal(L.gearMight({}, {}), 0);
+  assert.equal(L.gearMight({ helm: 'sq-helm', armor: 'sq-armor', ring: 'sq-ring' }, {}), 20);
+  assert.equal(L.gearMight({ helm: 'dr-helm' }, { 'dr-helm': 3 }), 29);
+  assert.equal(L.floorMight(0), 0); assert.ok(L.floorMight(22) > 60);
+  assert.equal(L.climbHeadStart(30, 20), 0); assert.equal(L.climbHeadStart(0, 40), 12); assert.equal(L.climbHeadStart(10, 14), 2);
+  const up = L.gearUpPrice('sq-helm', 1); assert.ok(up.gold > 0 && up.shard > 0);
+  assert.equal(L.craftMat('squire'), 'shard'); assert.equal(L.craftMat('dragon'), 'scale');
+  for (let t = 1; t <= L.PASS_TIERS; t++) { const rw = L.passReward(t); assert.ok(rw.gold || rw.gems || rw.shards || rw.gear || rw.cosmetic, 'tier ' + t); }
+  Object.keys(L.PASS_BIG).forEach(t => { const c = L.PASS_BIG[t]; assert.ok(L.shopItem(c.kind, c.id).pass); });
+  assert.equal(L.passBonusChests(3000), 0); assert.equal(L.passBonusChests(3300), 2);
+  assert.equal(L.passQuestsFor('2026-w1130').length, 3); assert.equal(L.weekKey(new Date(2026, 11, 4)), L.weekKey(new Date(2026, 11, 1)));
+  const sp = {}; L.nextCards({ a: 'shield' }, { a: { card: 'shield' } }, ['a'], 4, () => 0, null, null, sp);
+  assert.equal(L.nextCards({}, {}, ['a'], 8, () => 0, null, null, sp).a, null);
 });

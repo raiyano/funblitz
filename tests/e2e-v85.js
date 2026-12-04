@@ -18,7 +18,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.goto(BASE);
   await S.fill('#input-name', 'Lancel');
   await S.waitForTimeout(400);
-  await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 420; p.purse = 0; p.climb.best = 22; p.climb.stars[5] = 1; });
+  await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 4560; p.purse = 0; p.climb.best = 22; p.climb.stars[5] = 1; });
   // a story choice (replaying floor 6's story)
   await S.click('#btn-climb');
   assert.equal(await S.locator('#floors .chapter-h').count(), 4);

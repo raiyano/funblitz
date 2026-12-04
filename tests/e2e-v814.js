@@ -23,10 +23,7 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   await S.click('#btn-roadmap');
   assert.ok(await S.locator('#roadmap-list .rm-row').count() >= 8);
   await S.click('#modal-roadmap .modal-x');
-  await S.click('#btn-bestiary');
-  assert.ok(await S.locator('#bestiary-list .beast').count() >= 20);
-  await shot('v814-02-bestiary');
-  await S.click('#modal-bestiary .modal-x');
+  // (The Bestiary was removed from the menu in 8.20.)
   // trophy showcase and secret deeds
   await S.click('#btn-trophies'); await S.click('#trophy-tabs [data-tt="deeds"]');
   assert.ok(await S.locator('#deeds .deed.secret').count() >= 5);

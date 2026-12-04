@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.19.0)
+ * Trapdoor Blitz: Castle Edition (v8.20.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.19.0';
+  var APP_VERSION = '8.20.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -184,6 +184,8 @@ var FIREBASE_CONFIG = {
   profile.showcase = profile.showcase || [];
   // Knight level (unlocks modes). Older players start with credit for the battles they already fought.
   if (typeof profile.xp !== 'number') profile.xp = (profile.games || 0) * 30 + (profile.wins || 0) * 15;
+  // 8.20: the level curve is longer now. Old saves keep the level they had.
+  if (!profile.prog820) { profile.xp = L.migrateXP(profile.xp); profile.prog820 = 1; }
   profile.unlocks = profile.unlocks || { map: {}, event: {}, hz: {} };
   profile.talents = profile.talents || {};      // { hero: { swift: 1, mighty: 1 } }
   profile.cardUp = profile.cardUp || {};        // { shield: 1, ... }
@@ -325,7 +327,7 @@ var FIREBASE_CONFIG = {
     curTab = t;
     document.querySelectorAll('#tabbar .tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === t); });
     document.querySelectorAll('#screen-home .tab-panel').forEach(function (p) { p.classList.toggle('on', p.dataset.panel === t); });
-    if (t === 'friends') { hostFriends(true); renderFriends(); }
+    if (t === 'friends') { hostFriends(true); frTab = null; renderFriends(); }
     var sc = document.querySelector('#screen-home');
     if (sc) sc.scrollTop = 0;
   }
@@ -795,9 +797,9 @@ var FIREBASE_CONFIG = {
     var c = profile.climb, hero = L.HEROES[profile.hero] || L.HEROES.knight;
     var html = '<svg class="climb-road" id="climb-road" aria-hidden="true"></svg>';
     L.CAMPAIGN.forEach(function (f, i) {
-      var open = i <= c.best, st = c.stars[i] || 0, ch = f.chapter || 1, chap = L.CHAPTERS[ch] || {};
+      var open = i <= c.best && !floorGate(i), st = c.stars[i] || 0, ch = f.chapter || 1, chap = L.CHAPTERS[ch] || {};
       var prev = i ? (L.CAMPAIGN[i - 1].chapter || 1) : 0;
-      if (ch !== prev) html += '<li class="chapter-h"><span>' + chap.icon + ' Chapter ' + ch + '</span><b>' + esc(chap.name) + '</b><small>' + esc(chap.blurb) + '</small></li>';
+      if (ch !== prev) html += '<li class="chapter-h"><span>' + chap.icon + ' Chapter ' + ch + (floorGate(i) ? ' · 🔒 Lv ' + floorGate(i) : '') + '</span><b>' + esc(chap.name) + '</b><small>' + esc(chap.blurb) + '</small></li>';
       var x = Math.round(50 + 28 * Math.sin(i * 1.1));
       var here = open && !st && i === Math.min(c.best, L.CAMPAIGN.length - 1);
       html += '<li class="floor' + (open ? '' : ' locked') + (st ? ' done' : '') + (f.hearts ? ' bossfight' : '') + (here ? ' here' : '') + (climbPick === i ? ' pick' : '') + (x > 60 ? ' st-l' : '') + '" style="--x:' + x + '%;--i:' + i + '">' +
@@ -824,12 +826,23 @@ var FIREBASE_CONFIG = {
     }
     svg.innerHTML = '<path class="road-bed" d="' + d + '"/><path class="road-dash" d="' + d + '"/>' + (last ? '<path class="road-done" d="' + dd + '"/>' : '');
   }
+  // 8.20: chapters need a knight level, and every floor asks for gear Might.
+  function myMight() { return L.gearMight(profile.gear.eq, profile.gear.lv); }
+  function floorGate(i) {
+    var need = L.CHAPTER_LEVEL[L.CAMPAIGN[i].chapter || 1] || 1;
+    return !unlockAll && myLevel() < need ? need : 0;
+  }
+  function mightLine(i) {
+    var rec = L.floorMight(i), m = myMight(), hs = L.climbHeadStart(m, rec);
+    if (!rec) return '';
+    return '<i class="cc-might' + (hs ? ' low' : ' ok') + '">⚔️ Might ' + m + ' / ' + rec + (hs ? ' · bosses start +' + hs + ' 🪙' : ' ✓') + '</i>';
+  }
   function climbCard(i) {
-    var f = L.CAMPAIGN[i], c = profile.climb, st = c.stars[i] || 0, open = i <= c.best, card = $('climb-card');
+    var f = L.CAMPAIGN[i], c = profile.climb, st = c.stars[i] || 0, open = i <= c.best && !floorGate(i), card = $('climb-card');
     climbPick = i;
     document.querySelectorAll('#floors li.floor').forEach(function (li, k) { li.classList.toggle('pick', k === i); });
     card.innerHTML = '<span class="cc-ic">' + (open ? f.icon : '🔒') + '</span><span class="cc-t"><small>Floor ' + f.id + (f.hearts ? ' · <b class="fl-boss">BOSS</b>' : '') + '</small><b>' + esc(f.name) + '</b>' +
-      '<i>' + (open ? 'vs ' + esc(f.boss.map(function (b) { return b.name; }).join(' & ')) : 'Beat floor ' + i + ' to open this one') + '</i>' +
+      '<i>' + (open ? 'vs ' + esc(f.boss.map(function (b) { return b.name; }).join(' & ')) : floorGate(i) && i <= c.best ? 'Chapter ' + (f.chapter || 1) + ' needs knight level ' + floorGate(i) : 'Beat floor ' + i + ' to open this one') + '</i>' + (open ? mightLine(i) : '') +
       (open ? '<em class="cc-st">' + '★★★'.slice(0, st) + '<u>' + '★★★'.slice(st) + '</u></em>' : '') + '</span>' +
       '<span class="cc-btns">' + (open ? '<button class="btn primary sm" id="climb-go">' + (st ? 'Replay' : 'Fight') + ' ⚔</button>' : '') +
       (st ? '<button class="btn ghost sm" id="climb-story" aria-label="Replay story">📖 Story</button>' : '') + '</span>';
@@ -995,7 +1008,9 @@ var FIREBASE_CONFIG = {
   function priceTag(p) { return p.gems ? p.gems + ' 💎' : (p.price || 0) + ' 🪙'; }
   var PV_COL = { dust: ['#cfc4b0', '#8a7f6c'], embers: ['#ff8a2a', '#ffd23a'], sparkle: ['#fff3a0', '#ffffff'], bubbles: ['#9ae6ff', '#e6faff'], goldburst: ['#ffd23a', '#ff9a1a'],
     shadow: ['#9a6aff', '#3a1a6a'], starfall: ['#ffffff', '#8ad0ff'], confetti: ['#ff5a7a', '#5ad0ff'], coins: ['#ffd23a', '#c8901f'], fireworks: ['#ff4a3a', '#5a9aff'],
-    balloons: ['#ff6a9a', '#ffd23a'], dragon: ['#5ad05a', '#ffb02a'], lanterns: ['#ff4a2a', '#ffcf6a'], meteor: ['#ff8a2a', '#fff3a0'], phoenix: ['#ff5a1a', '#ffd23a'] };
+    balloons: ['#ff6a9a', '#ffd23a'], dragon: ['#5ad05a', '#ffb02a'], lanterns: ['#ff4a2a', '#ffcf6a'], meteor: ['#ff8a2a', '#fff3a0'], phoenix: ['#ff5a1a', '#ffd23a'],
+    leaves: ['#d8701a', '#ffb02a'], snow: ['#ffffff', '#bfe6ff'], hearts: ['#ff4a8a', '#ffb0d0'], runes: ['#7a5aff', '#5ae0ff'], bats: ['#3a2a4a', '#9a6aff'], petals: ['#ff9ac0', '#fff0f6'],
+    crowns: ['#ffd23a', '#fff3a0'], ghosts: ['#e6eaff', '#9aa6d8'], banners: ['#d8322a', '#ffd23a'] };
   function warePreview(k, x) {
     var col = PV_COL[x.id] || ['#ffd23a', '#ffffff'], st = ' style="--c1:' + col[0] + ';--c2:' + col[1] + '"';
     if (k === 'skin') return '<span class="ware-pv pv-skin"><i class="md skin-' + x.id + '"></i></span>';
@@ -1016,7 +1031,7 @@ var FIREBASE_CONFIG = {
     var sort = $('shop-sort').value, filt = $('shop-filter').value;
     function cost(o) { var p = priceOf(o.kind, o.x); return p.gems ? p.gems * 20 : p.price || 0; }
     function owned(o) { return !!(profile.owned[o.kind] && profile.owned[o.kind][o.x.id]); }
-    if (filt === 'afford') list = list.filter(function (o) { return !owned(o) && canPay(priceOf(o.kind, o.x)); });
+    if (filt === 'afford') list = list.filter(function (o) { return !owned(o) && !o.x.pass && !(o.x.lv && myLevel() < o.x.lv) && canPay(priceOf(o.kind, o.x)); });
     else if (filt === 'owned') list = list.filter(owned);
     else if (filt === 'new') list = list.filter(function (o) { return !owned(o); });
     if (sort === 'low') list.sort(function (a, b) { return cost(a) - cost(b); });
@@ -1028,8 +1043,9 @@ var FIREBASE_CONFIG = {
       var x = o.x, k = o.kind, rar = L.rarityOf(x), p = priceOf(k, x);
       var own = !!(profile.owned[k] && profile.owned[k][x.id]);
       var on = (profile.equip[k] || (k === 'look' ? 'none' : '')) === x.id;
-      var act = on ? 'Equipped ✓' : own ? 'Equip' : (shopKind === 'daily' ? '<s>' + priceTag(x.gems ? { gems: x.gems } : { price: x.price }) + '</s> ' : '') + priceTag(p);
-      return '<button class="ware rar-' + rar + (on ? ' on' : '') + (own ? ' own' : canPay(p) ? '' : ' poor') + '" data-id="' + x.id + '" data-kind="' + k + '">' +
+      var lvLock = !own && !unlockAll && x.lv && myLevel() < x.lv, passOnly = !own && x.pass;
+      var act = on ? 'Equipped ✓' : own ? 'Equip' : passOnly ? '🎟️ Pass tier ' + x.pass : lvLock ? '🔒 Level ' + x.lv : (shopKind === 'daily' ? '<s>' + priceTag(x.gems ? { gems: x.gems } : { price: x.price }) + '</s> ' : '') + priceTag(p);
+      return '<button class="ware rar-' + rar + (on ? ' on' : '') + (own ? ' own' : passOnly || lvLock ? ' lvlock' : canPay(p) ? '' : ' poor') + '" data-id="' + x.id + '" data-kind="' + k + '">' +
         (rar !== 'common' ? '<i class="rar-tag">' + L.RARITY[rar].name + '</i>' : '') +
         warePreview(k, x) + '<b>' + esc(x.name) + '</b><small>' + act + '</small></button>';
     }).join('');
@@ -1049,6 +1065,8 @@ var FIREBASE_CONFIG = {
     var kind = b.dataset.kind;
     var x = L.shopItem(kind, b.dataset.id), p = priceOf(kind, x);
     profile.owned[kind] = profile.owned[kind] || {};
+    if (!profile.owned[kind][x.id] && x.pass) { toast('🎟️ ' + x.name + ' is a Season Pass prize at tier ' + x.pass + '.'); Sound.tap('trap'); return; }
+    if (!profile.owned[kind][x.id] && x.lv && !unlockAll && myLevel() < x.lv) { toast('🔒 ' + x.name + ' unlocks at knight level ' + x.lv + '. You’re level ' + myLevel() + '.'); Sound.tap('trap'); return; }
     if (!profile.owned[kind][x.id]) {
       if (!canPay(p)) { toast(p.gems ? 'You need ' + (p.gems - (profile.gems || 0)) + ' more 💎 gems.' : 'You need ' + (p.price - profile.purse) + ' more gold.'); Sound.tap('trap'); return; }
       if (p.gems && gemAsk !== kind + x.id) {
@@ -1075,7 +1093,7 @@ var FIREBASE_CONFIG = {
     if (roomCode && room && room.players && room.players[myId] && kind === 'look') net.set('rooms/' + roomCode + '/players/' + myId + '/sk', mySkin());
     if (kind === 'look') { renderProfile(); updatePresence(); renderKingdom(); }
   });
-  function fallKind() { return { embers: 'fire', sparkle: 'spark', bubbles: 'bubble', goldburst: 'gold', shadow: 'curse', starfall: 'steel' }[profile.equip.fall] || 'dust'; }
+  function fallKind() { return { embers: 'fire', sparkle: 'spark', bubbles: 'bubble', goldburst: 'gold', shadow: 'curse', starfall: 'steel', leaves: 'fire', snow: 'bubble', hearts: 'spark', runes: 'curse' }[profile.equip.fall] || 'dust'; }
 
   /** Victory dance: the winner's choice plays on every screen in the room. */
   function celebrate(kind, preview) {
@@ -1105,12 +1123,13 @@ var FIREBASE_CONFIG = {
       })();
       setTimeout(function () { d.remove(); }, 2700);
       FX.confetti(40 * n);
-    } else if (kind === 'balloons' || kind === 'lanterns' || kind === 'meteor') {
-      var em = { balloons: ['🎈', '🎈', '🎈', '🎉'], lanterns: ['🏮', '🏮', '✨'], meteor: ['☄️', '☄️', '💫'] }[kind];
+    } else if (['balloons', 'lanterns', 'meteor', 'bats', 'petals', 'crowns', 'ghosts', 'banners'].indexOf(kind) !== -1) {
+      var em = { balloons: ['🎈', '🎈', '🎈', '🎉'], lanterns: ['🏮', '🏮', '✨'], meteor: ['☄️', '☄️', '💫'], bats: ['🦇', '🦇', '🌙'], petals: ['🌸', '🌸', '🌺'],
+                 crowns: ['👑', '👑', '🪙'], ghosts: ['👻', '👻', '✨'], banners: ['🚩', '🏳️', '🎺'] }[kind];
       var count = preview ? 8 : 18;
       for (var j = 0; j < count; j++) (function (q) {
         var f = document.createElement('div');
-        f.className = 'fly-emoji ' + (kind === 'meteor' ? 'down' : 'up');
+        f.className = 'fly-emoji ' + (kind === 'meteor' || kind === 'crowns' || kind === 'petals' ? 'down' : 'up');
         f.textContent = em[q % em.length];
         f.style.left = (Math.random() * 92) + 'vw';
         f.style.animationDelay = (Math.random() * 1.2) + 's';
@@ -1306,6 +1325,13 @@ var FIREBASE_CONFIG = {
       (v && v.c ? '<button class="btn secondary sm visit" data-visit="' + f.fc + '" aria-label="Visit castle">🏰</button>' : '') +
       '<button class="kick" data-unfriend="' + f.fc + '" aria-label="Remove friend">✕</button></li>';
   }
+  var frTab = null;
+  function friendsTab(t) {
+    frTab = t;
+    document.querySelectorAll('#fr-tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.ft === t); });
+    document.querySelectorAll('#friends-body .fr-pane').forEach(function (p) { p.hidden = p.dataset.fp !== t; });
+  }
+  $('fr-tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-ft]'); if (b) { friendsTab(b.dataset.ft); Sound.tap('claim'); } });
   function renderFriends() {
     $('my-fc').textContent = profile.fc;
     var on = 0;
@@ -1314,7 +1340,11 @@ var FIREBASE_CONFIG = {
     $('friend-list').innerHTML = list.length ? list.map(function (f) {
       if (isOn(friendState[f.fc])) on++;
       return friendRow(f, friendState[f.fc], canInvite);
-    }).join('') : '<li class="empty">No friends yet. Tap <b>Send my link</b> and share it, or add a code above.</li>';
+    }).join('') : '<li class="empty">No friends yet. Tap <b>➕ Add</b> to send your link or type a friend’s code.</li>';
+    $('fr-n').textContent = list.length ? list.length : '';
+    $('board-empty').hidden = !!list.length;
+    if (!frTab) frTab = list.length ? 'list' : 'add';
+    friendsTab(frTab);
     var recent = profile.recent.filter(function (x) { return !isFriend(x.fc) && x.fc !== profile.fc; });
     $('recent-h').hidden = !recent.length;
     $('recent-list').innerHTML = recent.map(function (x) {
@@ -1398,13 +1428,13 @@ var FIREBASE_CONFIG = {
     if (body.parentNode !== host) host.appendChild(body);
   }
   function openFriends() {
-    renderFriends(); $('friends-error').textContent = '';
+    frTab = null; renderFriends(); $('friends-error').textContent = '';
     if (document.body.getAttribute('data-screen') === 'home') { hostFriends(true); setTab('friends'); }
     else { hostFriends(false); $('modal-friends').hidden = false; }
   }
   $('btn-invite').addEventListener('click', openFriends);
   $('btn-add-friend').addEventListener('click', function () {
-    if (addFriend($('input-fc').value)) { $('input-fc').value = ''; toast('👥 Friend added!'); }
+    if (addFriend($('input-fc').value)) { $('input-fc').value = ''; toast('👥 Friend added!'); friendsTab('list'); }
   });
   $('input-fc').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-add-friend').click(); });
   $('btn-copy-fc').addEventListener('click', function () {
@@ -1904,6 +1934,8 @@ var FIREBASE_CONFIG = {
             nr.map = floor.map;
             nr.event = floor.event;
             nr.hazard = floor.hazard || null;
+            var hs = L.climbHeadStart(myMight(), L.floorMight(climbIdx));
+            if (hs) nr.headStart = hs;
             floor.boss.forEach(function (b, i) {
               var rec = botRecord(players, i + 1, t);
               rec.name = b.name; rec.hero = b.hero; rec.level = b.level; rec.style = b.style || null; rec.title = b.minion ? 'Minion' : 'Boss'; if (b.giant) rec.giant = true; if (b.minion) rec.minion = true;
@@ -2310,7 +2342,7 @@ var FIREBASE_CONFIG = {
     if ($('hazard-chips').innerHTML !== zh) $('hazard-chips').innerHTML = zh;
     var h = L.HEROES[hero], m = L.MAPS[r.map] || L.MAPS.hall, e = L.EVENTS[r.event];
     var lines = {
-      hero: h ? h.icon + ' ' + h.name + ': ' + h.abName + ' (' + h.desc + ', every ' + L.ABILITY_EVERY + ' rounds)' : '',
+      hero: h ? h.icon + ' ' + h.name + ': ' + h.abName + ' (' + h.desc + ', once per match)' : '',
       map: m.icon + ' ' + m.name + ': ' + m.desc,
       event: e ? e.icon + ' ' + e.name + ': ' + e.desc : '🚫 No event this battle',
       hz: L.HAZARDS[r.hazard] ? L.HAZARDS[r.hazard].icon + ' ' + L.HAZARDS[r.hazard].name + ': ' + L.HAZARDS[r.hazard].desc :
@@ -2458,31 +2490,34 @@ var FIREBASE_CONFIG = {
       return '<button class="gslot' + (g ? ' rar-' + g.rarity : ' empty') + '" data-unequip="' + sl + '"><span class="gs-ic">' + (g ? g.icon : S.icon) + '</span>' +
         '<b>' + (g ? esc(g.name) : S.name) + '</b><small>' + (g ? gearTag(g.id) + ' · Lv ' + (G.lv[g.id] || 1) : 'Empty') + '</small></button>';
     }).join('');
-    var b = L.gearBonus(G.eq, G.lv);
+    var b = L.gearBonus(G.eq, G.lv), mt = myMight(), nf = Math.min(profile.climb.best, L.CAMPAIGN.length - 1), rec = L.floorMight(nf);
+    $('gear-might').innerHTML = '<span class="gmt-ic">⚔️</span><span class="gmt-t"><b>Might ' + mt + '</b><small>' + (rec ? 'Your next Castle Climb floor asks for ' + rec + (mt >= rec ? ' ✓' : '. Under that, bosses start with extra gold.') : 'Higher Might makes Castle Climb easier.') + '</small></span>';
+    G.mats.shard = G.mats.shard || 0;
     $('gear-bonus').innerHTML = (b.gold || b.xp || b.gems) ? 'After each battle: <b>+' + b.gold + '% gold</b> · <b>+' + b.xp + '% XP</b>' + (b.gems ? ' · <b>' + b.gems + '% gem chance</b> on wins' : '') +
       (b.set ? '<br>✨ ' + L.GEAR_SETS[b.set].name + ' set bonus: +' + L.GEAR_SETS[b.set].bonus + '% gold' : '') : 'Equip gear to earn more after every battle. Win battles for gear drops.';
     var own = L.GEAR.filter(function (g) { return G.items[g.id] > 0; });
     own.sort(function (a, c) { return L.RAR_RANK[c.rarity] - L.RAR_RANK[a.rarity]; });
     $('gear-list').innerHTML = own.length ? own.map(function (g) {
-      var n = G.items[g.id], lv = G.lv[g.id] || 1, on = G.eq[g.slot] === g.id, up = L.gearUpCost(g.id, lv);
-      var sell = n > 1 ? '<button class="gbtn" data-sell="' + g.id + '">Sell 1 extra · +' + L.SELL_GEMS[g.rarity] + ' 💎</button>' : '';
+      var n = G.items[g.id], lv = G.lv[g.id] || 1, on = G.eq[g.slot] === g.id, up = L.gearUpPrice(g.id, lv);
+      var sell = n > 1 ? '<button class="gbtn" data-sell="' + g.id + '">♻️ Salvage 1 · +' + L.SALVAGE[g.rarity] + ' 🔩 +' + L.SELL_GEMS[g.rarity] + ' 💎</button>' : '';
       var gift = n > (on ? 1 : 0) && profile.friends.length ? '<button class="gbtn" data-gift="' + g.id + '">🎁 Gift</button>' : '';
       var friends = giftPick === g.id ? '<div class="gift-to">' + profile.friends.map(function (f) { return '<button class="gbtn" data-gift-to="' + esc(f.fc) + '" data-gid="' + g.id + '">' + esc(f.name || f.fc) + '</button>'; }).join('') + '</div>' : '';
       return '<div class="gitem rar-' + g.rarity + (on ? ' on' : '') + '"><span class="gi-ic">' + g.icon + '</span><span class="gi-t"><b>' + esc(g.name) + (n > 1 ? ' ×' + n : '') + '</b>' +
         '<small>' + L.RARITY[g.rarity].name + ' ' + L.GEAR_SLOTS[g.slot].name.toLowerCase() + ' · ' + L.GEAR_SETS[g.set].name + ' set · ' + gearTag(g.id) + ' · Lv ' + lv + '</small>' +
         '<span class="gi-acts"><button class="gbtn main" data-equip="' + g.id + '">' + (on ? 'Equipped ✓' : 'Equip') + '</button>' +
-        (lv < L.GEAR_MAX_LV ? '<button class="gbtn" data-up="' + g.id + '">⬆ Lv ' + (lv + 1) + ' · ' + up + ' 💎</button>' : '<button class="gbtn" disabled>Max level</button>') + sell + gift + '</span>' + friends + '</span></div>';
-    }).join('') : '<div class="empty-state"><span>🪖</span><b>No gear yet</b><small>About 1 in 4 wins drops a piece. Castle Climb bosses drop materials for crafting.</small><button class="btn primary sm" data-empty-go="solo">⚔️ Play a battle</button></div>';
+        (lv < L.GEAR_MAX_LV ? '<button class="gbtn" data-up="' + g.id + '">⬆ Lv ' + (lv + 1) + ' · ' + up.gold + ' 🪙 ' + up.shard + ' 🔩</button>' : '<button class="gbtn" disabled>Max level</button>') + sell + gift + '</span>' + friends + '</span></div>';
+    }).join('') : '<div class="empty-state"><span>🪖</span><b>No gear yet</b><small>About 1 in 5 wins drops a piece. Every win gives Iron Shards for the Forge.</small><button class="btn primary sm" data-empty-go="solo">⚔️ Play a battle</button></div>';
     $('gear-mats').innerHTML = Object.keys(L.MATS).map(function (k) {
       var m = L.MATS[k];
-      return '<span class="gmat"><span class="gm-ic">' + m.icon + '</span><b>' + (G.mats[k] || 0) + '</b><small>' + m.name + ' (chapter ' + m.from + ')</small></span>';
+      return '<span class="gmat"><span class="gm-ic">' + m.icon + '</span><b>' + (G.mats[k] || 0) + '</b><small>' + m.name + (m.from ? ' (chapter ' + m.from + ')' : '') + '</small></span>';
     }).join('');
     $('gear-craft').innerHTML = Object.keys(L.CRAFT).map(function (setId) {
-      var c = L.CRAFT[setId], st = L.GEAR_SETS[setId], have = G.mats[st.mat] || 0;
-      return L.GEAR.filter(function (g) { return g.set === setId; }).map(function (g) {
-        var ok = have >= c.mats && profile.purse >= c.gold;
-        return '<div class="gitem rar-' + g.rarity + '"><span class="gi-ic">' + g.icon + '</span><span class="gi-t"><b>' + esc(g.name) + '</b><small>' + L.RARITY[g.rarity].name + ' · +' + g.val + L.GEAR_STAT[g.stat] + '</small>' +
-          '<span class="gi-acts"><button class="gbtn main" data-craft="' + g.id + '"' + (ok ? '' : ' disabled') + '>Craft · ' + c.mats + ' ' + L.MATS[st.mat].icon + ' + ' + c.gold + ' 🪙</button></span></span></div>';
+      var c = L.CRAFT[setId], mat = L.craftMat(setId), have = G.mats[mat] || 0, lvOk = unlockAll || myLevel() >= c.lv;
+      return '<h5 class="forge-h rar-' + L.GEAR_SETS[setId].rarity + '">' + L.GEAR_SETS[setId].name + ' set <small>' + (lvOk ? have + ' / ' + c.mats + ' ' + L.MATS[mat].icon : '🔒 knight level ' + c.lv) + '</small></h5>' +
+        L.GEAR.filter(function (g) { return g.set === setId; }).map(function (g) {
+        var ok = lvOk && have >= c.mats && profile.purse >= c.gold;
+        return '<div class="gitem rar-' + g.rarity + (lvOk ? '' : ' lvlock') + '"><span class="gi-ic">' + g.icon + '</span><span class="gi-t"><b>' + esc(g.name) + (G.items[g.id] ? ' <em class="gi-own">owned ×' + G.items[g.id] + '</em>' : '') + '</b><small>' + L.RARITY[g.rarity].name + ' · +' + g.val + L.GEAR_STAT[g.stat] + ' · ⚔️ ' + (L.RAR_RANK[g.rarity] * 5) + ' Might</small>' +
+          '<span class="gi-acts"><button class="gbtn main" data-craft="' + g.id + '"' + (ok ? '' : ' disabled') + '>' + (lvOk ? 'Forge · ' + c.mats + ' ' + L.MATS[mat].icon + ' + ' + c.gold + ' 🪙' : '🔒 Level ' + c.lv) + '</button></span></span></div>';
       }).join('');
     }).join('');
     applyCosmetics();
@@ -2491,6 +2526,12 @@ var FIREBASE_CONFIG = {
     var g = L.GEAR_BY[id]; if (!g) return;
     profile.gear.eq[g.slot] = profile.gear.eq[g.slot] === id ? null : id;
   }
+  $('gear-tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-gt]'); if (!b) return;
+    document.querySelectorAll('#gear-tabs [data-gt]').forEach(function (x) { x.classList.toggle('on', x === b); });
+    document.querySelectorAll('#modal-gear .gt-pane').forEach(function (p) { p.hidden = p.dataset.gp !== b.dataset.gt; });
+    Sound.tap('claim');
+  });
   $('btn-gear').addEventListener('click', function () { giftPick = null; renderGear(); $('modal-gear').hidden = false; Sound.tap('claim'); });
   $('gear-auto').addEventListener('click', function () {
     var eq = L.bestGear(profile.gear.items, profile.gear.lv);
@@ -2509,13 +2550,15 @@ var FIREBASE_CONFIG = {
     var G = profile.gear, d = b.dataset;
     if (d.equip) { equipGear(d.equip); Sound.card(); }
     else if (d.up) {
-      var lv = G.lv[d.up] || 1, cost = L.gearUpCost(d.up, lv);
-      if ((profile.gems || 0) < cost) { toast('You need ' + (cost - (profile.gems || 0)) + ' more 💎 gems.'); Sound.tap('trap'); return; }
-      if (gearAsk !== 'up' + d.up + lv) { gearAsk = 'up' + d.up + lv; b.textContent = 'Tap again: spend ' + cost + ' 💎'; b.classList.add('confirm'); return; }
-      gearAsk = null; profile.gems -= cost; G.lv[d.up] = lv + 1; Sound.chest(); FX.burstAt(b, 'spark', 30); toast('⬆ ' + L.GEAR_BY[d.up].name + ' is now Lv ' + (lv + 1) + '!');
+      var lv = G.lv[d.up] || 1, cost = L.gearUpPrice(d.up, lv);
+      if (profile.purse < cost.gold) { toast('You need ' + (cost.gold - profile.purse) + ' more gold.'); Sound.tap('trap'); return; }
+      if ((G.mats.shard || 0) < cost.shard) { toast('You need ' + (cost.shard - (G.mats.shard || 0)) + ' more 🔩 Iron Shards. Win battles or salvage spare gear.'); Sound.tap('trap'); return; }
+      if (gearAsk !== 'up' + d.up + lv) { gearAsk = 'up' + d.up + lv; b.textContent = 'Tap again to upgrade'; b.classList.add('confirm'); return; }
+      gearAsk = null; profile.purse -= cost.gold; G.mats.shard -= cost.shard; G.lv[d.up] = lv + 1; Sound.chest(); FX.burstAt(b, 'spark', 30); toast('⬆ ' + L.GEAR_BY[d.up].name + ' is now Lv ' + (lv + 1) + '!');
     } else if (d.sell) {
       if ((G.items[d.sell] || 0) < 2) return;
-      G.items[d.sell]--; var gem = L.SELL_GEMS[L.GEAR_BY[d.sell].rarity]; profile.gems = (profile.gems || 0) + gem; Sound.coins(4); toast('Sold a spare ' + L.GEAR_BY[d.sell].name + ': +' + gem + ' 💎');
+      var rar0 = L.GEAR_BY[d.sell].rarity, gem = L.SELL_GEMS[rar0], sh = L.SALVAGE[rar0];
+      G.items[d.sell]--; profile.gems = (profile.gems || 0) + gem; G.mats.shard = (G.mats.shard || 0) + sh; Sound.coins(4); toast('♻️ Salvaged a spare ' + L.GEAR_BY[d.sell].name + ': +' + sh + ' 🔩 +' + gem + ' 💎');
     } else if (d.gift) { giftPick = giftPick === d.gift ? null : d.gift; Sound.tap('claim'); }
     else if (d.giftTo) {
       var id = d.gid, keep = G.eq[L.GEAR_BY[id].slot] === id ? 1 : 0;
@@ -2526,8 +2569,8 @@ var FIREBASE_CONFIG = {
         .then(function () { toast('🎁 Sent ' + L.GEAR_BY[id].name + '!'); Sound.chest(); })
         .catch(function () { G.items[id]++; saveProfile(); renderGear(); toast('Gift failed. Try again when online.'); });
     } else if (d.craft) {
-      var g = L.GEAR_BY[d.craft], c = L.CRAFT[g.set], mat = L.GEAR_SETS[g.set].mat;
-      if ((G.mats[mat] || 0) < c.mats || profile.purse < c.gold) return;
+      var g = L.GEAR_BY[d.craft], c = L.CRAFT[g.set], mat = L.craftMat(g.set);
+      if ((G.mats[mat] || 0) < c.mats || profile.purse < c.gold || (!unlockAll && myLevel() < c.lv)) return;
       G.mats[mat] -= c.mats; profile.purse -= c.gold; G.items[g.id] = (G.items[g.id] || 0) + 1;
       Sound.chest(); FX.burstAt(b, g.rarity === 'legendary' ? 'gold' : 'spark', 60); toast('🔨 Crafted ' + L.RARITY[g.rarity].name + ' ' + g.name + '!');
     } else return;
@@ -2579,8 +2622,7 @@ var FIREBASE_CONFIG = {
   function powerEntries() {
     var out = [];
     L.CARD_IDS.forEach(function (c) { out.push({ sec: 'Power cards (one every few rounds, not in Classic)', icon: CARD_ICON[c], name: L.CARDS[c].name, desc: L.CARDS[c].desc, lv: L.CARD_LEVEL[c] }); });
-    L.HERO_IDS.forEach(function (id) { var h = L.HEROES[id]; out.push({ sec: 'Hero powers (not in Classic)', icon: h.abIcon, name: h.abName + ' · ' + h.icon + ' ' + h.name, desc: h.desc + '. Ready every ' + L.ABILITY_EVERY + ' rounds', lv: L.HERO_LEVEL[id] }); });
-    out.push({ sec: 'Hero powers (not in Classic)', icon: '🌩️', name: 'Ultimate: Thunder Gold', desc: 'Charges one notch per round. When full, a safe claim pays triple', lv: L.ULT_LEVEL });
+    L.HERO_IDS.forEach(function (id) { var h = L.HEROES[id]; out.push({ sec: 'Hero powers (not in Classic)', icon: h.abIcon, name: h.abName + ' · ' + h.icon + ' ' + h.name, desc: h.desc + '. Once per match', lv: L.HERO_LEVEL[id] }); });
     L.MAGIC_IDS.forEach(function (k) { var g = L.MAGIC[k]; out.push({ sec: 'Magic doors (not in Classic)', icon: g.icon, name: g.name, desc: g.desc, lv: L.MAGIC_LEVEL[k] }); });
     [['👑', 'Crown door', 'Pays double gold'], ['🧰', 'Treasure chest', 'Worth 10 gold'], ['❓', 'Mystery door', 'Anything from −2 to +8 gold'],
      ['🕸️', 'Cursed door', 'Looks normal but takes gold. One per hall'], ['🔥', 'Streak', '3 safe claims in a row: +1 bonus each'],
@@ -2610,8 +2652,11 @@ var FIREBASE_CONFIG = {
       rw.modes.forEach(function (k) { items.push([MODE_ICON[k], 'New mode: ' + L.MODES[k].name, MODE_SHORT[k] || L.MODES[k].desc]); });
       rw.heroes.forEach(function (id) { var h = L.HEROES[id]; items.push([h.abIcon, 'Hero power: ' + h.abName + ' (' + h.icon + ' ' + h.name + ')', h.desc]); });
       rw.cards.forEach(function (c) { items.push([CARD_ICON[c], 'Power card: ' + L.CARDS[c].name, L.CARDS[c].desc]); });
-      if (rw.ult) items.push(['🌩️', 'Ultimate: Thunder Gold', 'Charges one notch per round (not in Classic). When full, tap it: a safe claim pays triple']);
+      if (false && rw.ult) items.push(['🌩️', 'Ultimate: Thunder Gold', 'Charges one notch per round (not in Classic). When full, tap it: a safe claim pays triple']);
       rw.magic.forEach(function (k) { var g = L.MAGIC[k]; items.push([g.icon, 'Magic door: ' + g.name, g.desc]); });
+      Object.keys(L.CRAFT).forEach(function (k) { if (L.CRAFT[k].lv === lv) items.push(['🔨', 'Forge: ' + L.GEAR_SETS[k].name + ' gear', 'You can now craft ' + L.GEAR_SETS[k].name + ' pieces in Kingdom → Gear']); });
+      Object.keys(L.CHAPTER_LEVEL).forEach(function (ch) { if (L.CHAPTER_LEVEL[ch] === lv && lv > 1) items.push([L.CHAPTERS[ch].icon, 'Castle Climb chapter ' + ch, L.CHAPTERS[ch].name + ' is open to you']); });
+      ['skin', 'fall', 'dance', 'look'].forEach(function (k) { L.SHOP[k].forEach(function (x) { if (x.lv === lv) items.push([x.icon, 'In the shop: ' + x.name, 'New item on the Merchant shelves']); }); });
     }
     items.push(['💎', '+' + (to - from) * L.GEMS_PER_LEVEL + ' gems', 'Spend them on Epic, Mythic and Legendary items in the Shop']);
     $('lu-num').textContent = to;
@@ -2861,13 +2906,13 @@ var FIREBASE_CONFIG = {
         cur.mode = mode.id;
         cur.matchId = now();
         cur.scores = {}; cur.stats = {}; cur.streaks = {}; cur.cards = {};
-        ids.forEach(function (id) { cur.scores[id] = 0; cur.stats[id] = blankStats(); cur.streaks[id] = 0; });
+        ids.forEach(function (id) { cur.scores[id] = cur.headStart && cur.players[id].bot ? cur.headStart : 0; cur.stats[id] = blankStats(); cur.streaks[id] = 0; });
         if (mode.bestOf) {
           if (!nextGame || !cur.series) cur.series = { wins: {}, game: 1 };
           else cur.series.game = (cur.series.game || 1) + 1;
         } else cur.series = null;
         cur.round = newRound(1, START_COUNTDOWN_MS, null, ids.length, mode, cur);
-        cur.abil = null;
+        cur.abil = null; cur.abilN = null; cur.cardSpent = null;
         cur.chron = null;
         cur.winner = null; cur.rematch = null; cur.interlude = null; cur.nextAt = null; cur.final = null;
         return cur;
@@ -2948,7 +2993,7 @@ var FIREBASE_CONFIG = {
           if (tal.indexOf('swift') !== -1) every[id] = 3;
           if (tal.indexOf('mighty') !== -1) mighty[id] = 1;
           if (!mode.noPowers && p.cu) cardUp[id] = p.cu;
-          var ultOk = !mode.noPowers && klOf(p) >= L.ULT_LEVEL && (cur.ultm[id] || 0) >= L.ULT_CHARGE;
+          var ultOk = false;   // 8.20: one power per match, so the ultimate is retired
           if (ultOk && (p.bot || (moves[id] && moves[id].ult))) ult[id] = 1;
         });
         // Frostbite: knights who claimed it last round sit this one out.
@@ -2959,7 +3004,13 @@ var FIREBASE_CONFIG = {
           streaks: cur.streaks, cards: cur.cards, penalty: mode.penalty, heroes: heroes, abil: cur.abil, scores: pre, teams: cur.teams || null,
           every: every, mighty: mighty, cardUp: cardUp, ult: ult
         });
-        ids.forEach(function (id) { if (out.perPlayer[id].ab) cur.abil[id] = n; });
+        // 8.20: a hero power works once per match (twice with the Second Wind talent).
+        cur.abilN = cur.abilN || {};
+        ids.forEach(function (id) {
+          if (!out.perPlayer[id].ab) return;
+          cur.abilN[id] = (cur.abilN[id] || 0) + 1;
+          if (cur.abilN[id] >= (every[id] ? 2 : 1)) cur.abil[id] = n;
+        });
         if (!mode.noPowers) ids.forEach(function (id) { cur.ultm[id] = ult[id] ? 0 : Math.min(L.ULT_CHARGE, (cur.ultm[id] || 0) + 1); });
         if (mode.hardcore) {
           cur.out = cur.out || {};
@@ -3031,8 +3082,10 @@ var FIREBASE_CONFIG = {
           cur.throws[id] = { s: [0, 1, 3][Math.floor(Math.random() * 3)], to: p.trappedBy[0], t: now() + 1800 };
         });
         var allowCards = {};
-        ids.forEach(function (id) { allowCards[id] = mode.noPowers ? [] : L.cardsOpen(klOf(cur.players[id])); });
-        cur.cards = L.nextCards(cur.cards, out.perPlayer, ids, n, null, mode.cardEvery, allowCards);
+        // 8.20: a hero with a power never draws cards; others may draw one every 4th round until they use one.
+        ids.forEach(function (id) { allowCards[id] = mode.noPowers || powerOn(cur, id) ? [] : L.cardsOpen(klOf(cur.players[id])); });
+        cur.cardSpent = cur.cardSpent || {};
+        cur.cards = L.nextCards(cur.cards, out.perPlayer, ids, n, null, L.CARD_EVERY, allowCards, cur.cardSpent);
         cur.chron = cur.chron || {};
         cur.chron['r' + n] = {};
         ids.forEach(function (id) { cur.chron['r' + n][id] = cur.scores[id]; });
@@ -3683,13 +3736,11 @@ var FIREBASE_CONFIG = {
     if (!h || !rd || !amPlaying(room) || replay.on || !powerOn(room, myId)) { b.hidden = true; if (rd) { renderUlt(); syncHeroEmote(); } return; }
     b.hidden = false;
     var myP = room.players[myId] || {};
-    var ready = L.abilityReady(room.abil && room.abil[myId], rd.n, String(myP.tal || '').indexOf('swift') !== -1 ? 3 : 0);
+    var ready = L.abilityReady(room.abil && room.abil[myId]);
     var used = sel.ab === h.ab || (h.ab === 'freeze' && rd.frozen && rd.frozen.by === myId);
-    var every = String(myP.tal || '').indexOf('swift') !== -1 ? 3 : L.ABILITY_EVERY;
-    var wait = ready ? 0 : Math.max(1, every - (rd.n - room.abil[myId]));
-    b.style.setProperty('--cd', ready ? 1 : Math.max(0, Math.min(1, 1 - wait / every)));
+    b.style.setProperty('--cd', ready ? 1 : 0);
     var html = '<span>' + (h.abIcon || h.icon) + '</span><b>' + h.abName + '</b><small>' +
-      (h.ab === 'transmute' && ready ? 'on guard' : used ? 'used ✓' : aiming ? 'tap a door' : ready ? 'ready' : '⏳ ' + wait + (wait > 1 ? ' rounds' : ' round')) + '</small>';
+      (h.ab === 'transmute' && ready ? 'on guard' : used ? 'used ✓' : aiming ? 'tap a door' : ready ? ((room.abilN && room.abilN[myId]) ? 'last use' : String(myP.tal || '').indexOf('swift') !== -1 ? '2 uses' : '1 use') : 'spent') + '</small>';
     if (b._h !== html) { b._h = html; b.innerHTML = html; }
     b.classList.toggle('ready', ready && !used);
     b.classList.toggle('on', !!used || aiming);
@@ -3708,7 +3759,7 @@ var FIREBASE_CONFIG = {
   }
   function renderUlt() {
     var b = $('btn-ult'), rd = room && room.round;
-    var on = rd && amPlaying(room) && !replay.on && !modeOf(room).noPowers && myLevel() >= L.ULT_LEVEL && !(room.out && room.out[myId]);
+    var on = false;   // 8.20: ultimate retired (one power per match)
     b.hidden = !on;
     if (!on) return;
     var ch = (room.ultm && room.ultm[myId]) || 0, full = ch >= L.ULT_CHARGE;
@@ -3778,8 +3829,9 @@ var FIREBASE_CONFIG = {
       return '<button class="pcard ' + c + (on ? ' on' : '') + '" data-c="' + c + '" ' + (off ? 'disabled ' : '') +
         'aria-label="' + L.CARDS[c].name + ': ' + L.CARDS[c].desc + '"><span>' + CARD_ICON[c] + '</span><b>' + L.CARDS[c].name + '</b></button>';
     }).join('');
-    var anyCards = room && !modeOf(room).noPowers && L.cardsOpen(myLevel()).length;
-    if (!list.length) html = anyCards ? '<span class="no-cards">🃏 Card every ' + ((room && modeOf(room).cardEvery) || L.CARD_EVERY) + ' rounds</span>' : '';
+    var anyCards = room && !modeOf(room).noPowers && !powerOn(room, myId) && L.cardsOpen(myLevel()).length;
+    var spent = room && room.cardSpent && room.cardSpent[myId];
+    if (!list.length) html = !anyCards ? '' : spent ? '<span class="no-cards">🃏 Power used this match</span>' : '<span class="no-cards">🃏 Random power every ' + L.CARD_EVERY + ' rounds</span>';
     if (els.cards.innerHTML !== html) els.cards.innerHTML = html;
   }
   els.abil.addEventListener('click', useAbility);
@@ -5040,10 +5092,11 @@ var FIREBASE_CONFIG = {
   function renderLevel() {
     var lv = myLevel(), xp = profile.xp || 0, a = L.levelXP(lv), b = L.levelXP(lv + 1);
     $('lv-num').textContent = lv;
+    if (lv >= L.MAX_LEVEL) { $('lv-fill').style.width = '100%'; $('lv-xp').textContent = 'Max level!'; $('lv-next').textContent = 'Every battle mode is open!'; return; }
     $('lv-fill').style.width = Math.max(4, Math.min(100, (xp - a) / Math.max(1, b - a) * 100)) + '%';
     $('lv-xp').textContent = (xp - a) + ' / ' + (b - a) + ' XP';
     var nextLv = null;
-    for (var l = lv + 1; l <= 8 && !nextLv; l++) if (L.modesAt(l).length) nextLv = l;
+    for (var l = lv + 1; l <= 20 && !nextLv; l++) if (L.modesAt(l).length) nextLv = l;
     $('lv-next').textContent = unlockAll || !nextLv ? 'Every battle mode is open!' :
       'Level ' + nextLv + ' opens: ' + L.modesAt(nextLv).map(function (k) { return MODE_ICON[k] + ' ' + L.MODES[k].name; }).join(', ');
   }
@@ -5058,6 +5111,51 @@ var FIREBASE_CONFIG = {
   }
 
   // ---- season pass
+  /** 8.20: what one tier gives, as an icon and a short label. */
+  function passLabel(rw) {
+    if (rw.cosmetic) { var it = L.shopItem(rw.cosmetic.kind, rw.cosmetic.id); return [it.icon, it.name]; }
+    if (rw.gear) return ['🎁', 'Gear chest'];
+    if (rw.gems) return ['💎', rw.gems + ' gems'];
+    if (rw.shards) return ['🔩', rw.shards + ' shards'];
+    return [ic('🪙'), rw.gold + ' gold'];
+  }
+  function passWeek() {
+    var k = L.weekKey(), q = profile.season.q;
+    if (!q || q.k !== k) { q = profile.season.q = { k: k, base: JSON.parse(JSON.stringify(lifeStats())), done: {} }; saveProfile(); }
+    return q;
+  }
+  function renderPassQuests() {
+    var q = passWeek(), lf = lifeStats();
+    var d = new Date(), left = 7 - ((d.getDay() + 6) % 7);
+    $('pass-qreset').textContent = 'New quests in ' + left + (left > 1 ? ' days' : ' day');
+    $('pass-quests').innerHTML = L.passQuestsFor(q.k).map(function (pq) {
+      var have = Math.max(0, (lf[pq.stat] || 0) - (q.base[pq.stat] || 0)), done = q.done[pq.id], ok = have >= pq.need;
+      return '<div class="pq' + (done ? ' done' : ok ? ' ready' : '') + '"><span class="pq-ic">' + pq.icon + '</span><span class="pq-t"><b>' + esc(pq.text) + '</b>' +
+        '<span class="nu-bar"><i style="width:' + Math.min(100, Math.round(100 * have / pq.need)) + '%"></i></span></span>' +
+        '<button class="btn ' + (ok && !done ? 'primary' : 'ghost') + ' sm" data-pq="' + pq.id + '"' + (done || !ok ? ' disabled' : '') + '>' + (done ? '✓' : ok ? '+' + pq.xp + ' XP' : Math.min(have, pq.need) + '/' + pq.need) + '</button></div>';
+    }).join('');
+    var bonus = L.passBonusChests(profile.season.xp) - (profile.season.bonus || 0);
+    $('pass-tip').innerHTML = bonus > 0 ? '<button class="btn primary sm" id="btn-pass-bonus">🎁 Open ' + bonus + ' bonus chest' + (bonus > 1 ? 's' : '') + '</button>' :
+      L.tierOf(profile.season.xp) >= L.PASS_TIERS ? 'Season complete! Every ' + L.PASS_BONUS_XP + ' more XP opens a bonus chest.' : 'Every battle gives pass XP. Quests give a lot more!';
+  }
+  $('pass-quests').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pq]'); if (!b || b.disabled) return;
+    var q = passWeek(), pq = L.PASS_QUESTS.filter(function (x) { return x.id === b.dataset.pq; })[0];
+    if (!pq || q.done[pq.id]) return;
+    var before = L.tierOf(profile.season.xp);
+    q.done[pq.id] = 1; profile.season.xp += pq.xp;
+    saveProfile(); renderPass(); renderKeepTiles();
+    Sound.chest(); FX.burstAt(b, 'gold', 40);
+    toast('📜 Quest done: +' + pq.xp + ' season XP' + (L.tierOf(profile.season.xp) > before ? ' · Tier ' + L.tierOf(profile.season.xp) + '!' : ''));
+  });
+  $('pass-tip').addEventListener('click', function (e) {
+    if (!e.target.closest('#btn-pass-bonus')) return;
+    var n = L.passBonusChests(profile.season.xp) - (profile.season.bonus || 0); if (n <= 0) return;
+    profile.season.bonus = (profile.season.bonus || 0) + n;
+    profile.purse += 40 * n; profile.gems = (profile.gems || 0) + n; profile.gear.mats.shard = (profile.gear.mats.shard || 0) + 2 * n;
+    saveProfile(); renderPass(); Sound.coins(8); FX.burstAt(e.target, 'gold', 40);
+    toast('🎁 Bonus: +' + 40 * n + ' 🪙 +' + n + ' 💎 +' + 2 * n + ' 🔩');
+  });
   function renderPass() {
     var xp = profile.season.xp, tier = L.tierOf(xp), got = profile.season.got || 0;
     $('pass-sub').textContent = L.seasonName() + ' · free for everyone · ends with the month';
@@ -5068,15 +5166,16 @@ var FIREBASE_CONFIG = {
     $('btn-pass-claim').hidden = tier <= got;
     $('pass-medal').classList.toggle('ready', tier > got);
     var big = null; for (var bi = tier + 1; bi <= L.PASS_TIERS; bi++) { var br = L.passReward(bi); if (br.cosmetic) { big = [bi, L.shopItem(br.cosmetic.kind, br.cosmetic.id)]; break; } }
-    $('pass-nextbig').innerHTML = big ? 'Next big prize at tier ' + big[0] + ': ' + big[1].icon + ' ' + esc(big[1].name) : '';
+    $('pass-nextbig').innerHTML = big ? 'Next big prize at tier ' + big[0] + ': ' + big[1].icon + ' ' + esc(big[1].name) + ' (Pass only)' : '';
     var html = '';
     for (var i = 1; i <= L.PASS_TIERS; i++) {
-      var rw = L.passReward(i), it = rw.cosmetic ? L.shopItem(rw.cosmetic.kind, rw.cosmetic.id) : null;
+      var rw = L.passReward(i), lb = passLabel(rw);
       var st = i <= got ? 'got' : i <= tier ? 'ready' : 'locked';
-      html += '<li class="' + st + (rw.cosmetic ? ' big' : '') + (i % 5 === 0 ? ' gem' : '') + (i === tier + 1 ? ' cur' : '') + '" style="--i:' + i + '"><span class="pt-n">' + i + '</span><span class="pt-r"><span class="pt-ic">' +
-        (it ? it.icon : ic('🪙')) + '</span><small>' + (it ? esc(it.name) : rw.gold + ' gold') + (i % 5 === 0 ? ' +5 💎' : '') + '</small></span><span class="pt-s">' + (st === 'got' ? '✓' : st === 'ready' ? '🎁' : '🔒') + '</span></li>';
+      html += '<li class="' + st + (rw.cosmetic ? ' big' : rw.gear ? ' chest' : '') + (i === tier + 1 ? ' cur' : '') + '" style="--i:' + i + '"><span class="pt-n">' + i + '</span><span class="pt-r"><span class="pt-ic">' +
+        lb[0] + '</span><small>' + esc(lb[1]) + (rw.cosmetic && rw.gems ? ' +' + rw.gems + ' 💎' : '') + '</small></span><span class="pt-s">' + (st === 'got' ? '✓' : st === 'ready' ? '🎁' : '🔒') + '</span></li>';
     }
     $('pass-tiers').innerHTML = html;
+    renderPassQuests();
     $('purse-home').innerHTML = profile.purse + ' ' + ic('🪙');
   }
   $('btn-pass').addEventListener('click', function () {
@@ -5086,24 +5185,29 @@ var FIREBASE_CONFIG = {
     var f = $('pass-fill'), to = f.style.transform; f.style.transition = 'none'; f.style.transform = 'scaleX(0)'; void f.offsetWidth; f.style.transition = ''; f.style.transform = to;
   });
   $('btn-pass-claim').addEventListener('click', function () {
-    var tier = L.tierOf(profile.season.xp), gold = 0, items = [];
+    var tier = L.tierOf(profile.season.xp), gold = 0, items = [], gemsGot = 0, shards = 0;
     for (var i = (profile.season.got || 0) + 1; i <= tier; i++) {
       var rw = L.passReward(i);
+      gold += rw.gold || 0; gemsGot += rw.gems || 0; shards += rw.shards || 0;
       if (rw.cosmetic) {
         var k = rw.cosmetic.kind;
         profile.owned[k] = profile.owned[k] || {};
         if (!profile.owned[k][rw.cosmetic.id]) { profile.owned[k][rw.cosmetic.id] = 1; items.push(L.shopItem(k, rw.cosmetic.id).name); }
-        else gold += rw.gold;
-      } else gold += rw.gold;
+        else gold += 100;
+      }
+      if (rw.gear) {
+        var gd = L.gearDrop(null, true);
+        if (i >= 21 && Math.random() < 0.5) gd = L.gearDropPity(9) || gd;
+        profile.gear.items[gd] = (profile.gear.items[gd] || 0) + 1; profile.gear.fresh = 1; items.push(L.GEAR_BY[gd].name);
+      }
     }
-    var gemsGot = 0;
-    for (var g = (profile.season.got || 0) + 1; g <= tier; g++) if (g % 5 === 0) gemsGot += 5;
+    profile.gear.mats.shard = (profile.gear.mats.shard || 0) + shards;
     profile.gems = (profile.gems || 0) + gemsGot;
     profile.season.got = tier;
     profile.purse += gold;
     saveProfile(); applyCosmetics(); renderPass(); renderKeepTiles();
     Sound.coins(8); FX.burstAt(this, 'gold', 40); buzz([20, 40, 20]);
-    toast('🎁 +' + gold + ' 🪙' + (gemsGot ? ' +' + gemsGot + ' 💎' : '') + (items.length ? ' and ' + items.join(', ') + '!' : ''));
+    toast('🎁 +' + gold + ' 🪙' + (gemsGot ? ' +' + gemsGot + ' 💎' : '') + (shards ? ' +' + shards + ' 🔩' : '') + (items.length ? ' and ' + items.join(', ') + '!' : ''));
   });
 
   // ---- castle
@@ -5186,7 +5290,7 @@ var FIREBASE_CONFIG = {
     $('heroes-lv').innerHTML = L.HERO_IDS.map(function (h) {
       var xp = profile.heroXp[h] || 0, lv = L.heroLevel(xp), nx = L.heroNext(xp), base = L.HERO_XP[lv - 1];
       var look = L.heroLook(lv);
-      return '<div class="hl' + (look ? ' look-' + look : '') + '"><span class="hl-ic">' + L.HEROES[h].icon + '</span><b>' + L.HEROES[h].name + ' · Lv ' + lv + '</b>' +
+      return '<div class="hl' + (look ? ' look-' + look : '') + '"><span class="hl-ic">' + L.HEROES[h].icon + '<em class="hl-lv">' + lv + '</em></span><b>' + L.HEROES[h].name + '</b>' +
         '<span class="hl-bar"><i style="transform:scaleX(' + (nx ? ((xp - base) / (nx - base)).toFixed(3) : 1) + ')"></i></span>' +
         '<small>' + (nx ? (nx - xp) + ' XP to level ' + (lv + 1) : 'Max level!') + (look ? ' · ' + L.HERO_LOOKS.filter(function (x) { return x.id === look; })[0].name : ' · Aura at level 3') + '</small></div>';
     }).join('');
@@ -5199,6 +5303,16 @@ var FIREBASE_CONFIG = {
     document.querySelectorAll('#modal-trophies .tt-pane').forEach(function (p) { p.hidden = p.dataset.tp !== t; });
     if (t === 'deeds') renderProfile();
   }
+  $('deeds').addEventListener('click', function (e) {
+    if (e.target.closest('[data-pin]')) return;
+    var li = e.target.closest('li.deed'); if (!li) return;
+    var i = Array.prototype.indexOf.call(li.parentNode.children, li), d = L.DEEDS[i]; if (!d) return;
+    var got = !!profile.deeds[d.id], hide = d.secret && !got, box = $('deed-detail');
+    box.innerHTML = '<span>' + (got ? d.icon : hide ? '❔' : '🔒') + '</span><span><b>' + (hide ? 'Secret deed' : esc(d.name)) + (got ? ' ✓' : '') + '</b><small>' + (hide ? 'Keep playing to discover it…' : esc(d.desc)) + '</small></span>';
+    box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+    document.querySelectorAll('#deeds li.pick').forEach(function (x) { x.classList.remove('pick'); }); li.classList.add('pick');
+    Sound.tap('claim');
+  });
   $('trophy-tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tt]'); if (b) { trophyTab(b.dataset.tt); Sound.tap('claim'); } });
   $('trophy-grid').addEventListener('click', function (e) {
     var t = e.target.closest('[data-ti]'); if (!t) return;
@@ -5470,7 +5584,7 @@ var FIREBASE_CONFIG = {
     }
     function paint() {
       var when = store('tb-saved-at');
-      row.querySelector('span').textContent = user ? '☁️ Saved to ' + (user.displayName || user.email || 'Google') + (when ? ' · ' + ago(+when) : '') : '☁️ Keep progress with Google';
+      row.querySelector('span').innerHTML = '<i class="sg"><svg><use href="#s-cloud"/></svg></i>' + esc(user ? 'Saved to ' + (user.displayName || user.email || 'Google') + (when ? ' · ' + ago(+when) : '') : 'Save with Google');
       row.querySelector('b').textContent = user ? 'Sign out' : 'Sign in';
     }
     function clean(o) { return JSON.parse(JSON.stringify(o)); }
@@ -5504,9 +5618,19 @@ var FIREBASE_CONFIG = {
       }
       return b === undefined ? a : b;
     }
+    /** Read the cloud save. Right after sign-in the database may not have the login token yet,
+     *  which looks like a rules refusal, so wait for the token and try a few times. */
+    function readSave(path, tries) {
+      return mainNet.get(path).catch(function (e) {
+        if (tries <= 0) throw e;
+        return new Promise(function (r) { setTimeout(r, 1200 * (4 - tries)); }).then(function () { return readSave(path, tries - 1); });
+      });
+    }
     function sync(u) {
       var path = 'profiles/' + u.uid;
-      mainNet.get(path).then(function (remote) {
+      Promise.resolve(u.getIdToken ? u.getIdToken().catch(function () {}) : null)
+        .then(function () { return new Promise(function (r) { setTimeout(r, 400); }); })
+        .then(function () { return readSave(path, 3); }).then(function (remote) {
         var first = store('tb-uid') !== u.uid;
         var local = clean(profile);
         var name = store('tb-name') || '';
@@ -5547,7 +5671,9 @@ var FIREBASE_CONFIG = {
       }).catch(function (e) {
         diag('account', 'sync failed: ' + (e && e.message));
         ready = false;
-        toast('☁️ Signed in, but saving is blocked by the database rules. See the README.');
+        var m = String((e && (e.code || e.message)) || '');
+        toast(/permission/i.test(m) ? '☁️ Signed in, but the database refused the save. In Firebase → Realtime Database → Rules, paste the rules from README.md (they include "profiles") and press Publish.'
+          : '☁️ Signed in, but your save couldn’t load (' + (m || 'no connection') + '). It will try again next time.');
       });
     }
     function push(now) {
@@ -5556,8 +5682,8 @@ var FIREBASE_CONFIG = {
       pushT = setTimeout(function () {
         var data = clean(profile);
         data._n = store('tb-name') || '';
-        mainNet.set('profiles/' + user.uid, data).then(function () { store('tb-saved-at', String(Date.now())); paint(); })
-          .catch(function (e) { diag('account', 'save failed: ' + (e && e.message)); });
+        mainNet.set('profiles/' + user.uid, data).then(function () { push.fails = 0; store('tb-saved-at', String(Date.now())); paint(); })
+          .catch(function (e) { diag('account', 'save failed: ' + (e && e.message)); if ((push.fails = (push.fails || 0) + 1) < 4) setTimeout(function () { push(); }, 5000 * push.fails); });
       }, now ? 0 : 1500);
     }
     function why(e) {
@@ -5624,7 +5750,7 @@ var FIREBASE_CONFIG = {
     var c = typeof r.campaign === 'number' ? r.campaign : null;
     $('climb-row').hidden = c === null;
     if (c === null) return;
-    var next = c + 1 < L.CAMPAIGN.length && myWin(r) && profile.climb.best > c;
+    var next = c + 1 < L.CAMPAIGN.length && myWin(r) && profile.climb.best > c && !floorGate(c + 1);
     $('btn-climb-next').hidden = !next;
     $('btn-rematch').textContent = myWin(r) ? 'Fight again' : 'Try again';
   }
@@ -5684,6 +5810,8 @@ var FIREBASE_CONFIG = {
         var pity = L.gearDropPity(profile.gear.drops || 0);
         if (pity) { drop = pity; gearNote += ' ✨ Every 10th drop is Epic!'; }
         profile.gear.drops = (profile.gear.drops || 0) + 1; profile.gear.items[drop] = (profile.gear.items[drop] || 0) + 1; profile.gear.fresh = 1; gearNote += ' 🎁 Gear drop: ' + L.GEAR_BY[drop].name + '!'; notify('🪖', 'Gear drop: ' + L.GEAR_BY[drop].name + '. Equip it in Kingdom → Gear.'); }
+      var shardN = typeof r.campaign === 'number' ? 2 : 1;
+      profile.gear.mats.shard = (profile.gear.mats.shard || 0) + shardN; gearNote += ' 🔩 +' + shardN + ' Iron Shard' + (shardN > 1 ? 's' : '') + '.';
       var fm = typeof r.campaign === 'number' ? L.floorMats(L.CAMPAIGN[r.campaign]) : null;
       if (fm) { profile.gear.mats[fm.mat] = (profile.gear.mats[fm.mat] || 0) + fm.n; profile.gear.fresh = 1; gearNote += ' ' + L.MATS[fm.mat].icon + ' +' + fm.n + ' ' + L.MATS[fm.mat].name + '.'; }
     }
@@ -6378,7 +6506,7 @@ var FIREBASE_CONFIG = {
     document.querySelectorAll('#bestiary-list li').forEach(function (li) { li.classList.toggle('pick', li.contains(t)); });
     Sound.tap(seen ? 'claim' : 'trap');
   });
-  $('btn-bestiary').addEventListener('click', function () { renderBestiary(); $('modal-bestiary').hidden = false; });
+  // 8.20: the Bestiary was taken out of the menu.
   // Unlock roadmap.
   function openRoadmap() {
     var lv = myLevel(), nx = (L.nextUnlock(lv) || {}).lv, k = 0, hero = L.HEROES[profile.hero] || L.HEROES.knight;
@@ -6477,7 +6605,7 @@ var FIREBASE_CONFIG = {
       b.dataset.sure = '1'; b.querySelector('b').textContent = 'From file';
       toast('Tap “Load” again… or pick “Yesterday” below.');
       var y = $('set-restore-y');
-      if (!y) { y = document.createElement('button'); y.className = 'set-row'; y.id = 'set-restore-y'; y.innerHTML = '<span>⏪ Restore the automatic backup<small>' + keys[keys.length - 1].slice(6) + '</small></span><b>Restore</b>'; b.parentNode.insertBefore(y, b.nextSibling);
+      if (!y) { y = document.createElement('button'); y.className = 'set-row'; y.id = 'set-restore-y'; y.innerHTML = '<span><i class="sg"><svg><use href="#s-load"/></svg></i>Restore yesterday’s backup<small>' + keys[keys.length - 1].slice(6) + '</small></span><b>Restore</b>'; b.parentNode.insertBefore(y, b.nextSibling);
         y.addEventListener('click', function () { try { restoreFrom(JSON.parse(store(keys[keys.length - 1])), 'the backup from ' + keys[keys.length - 1].slice(6)); } catch (e) { toast('That backup could not be read.'); } }); }
       return;
     }
@@ -6697,7 +6825,7 @@ var FIREBASE_CONFIG = {
     if (!v || v.k !== k) { v = profile.village = { k: k, base: JSON.parse(JSON.stringify(lifeStats())), done: {} }; saveProfile(); }
     return v;
   }
-  $('btn-court').addEventListener('click', function () { openCourt(); });
+  // 8.20: Queen Amara's Court was taken out of the menu.
   $('court-tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-ct]'); if (b) { courtTab = b.dataset.ct; renderCourt(); Sound.tap('claim'); } });
   $('court-body').addEventListener('click', function (e) {
     var go = e.target.closest('[data-go]');

@@ -17,7 +17,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.goto(BASE);
   await S.fill('#input-name', 'Bors');
   await S.waitForTimeout(400);
-  await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 60; });   // level 3
+  await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 150; });   // level 3
   // My Hero page
   await S.click('[data-tab="kingdom"]');
   await S.click('#btn-character');
@@ -58,12 +58,12 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   const r = await room();
   assert.ok(!Object.values(r.cards || {}).some(Boolean));
   // win → level-up window lists what level 4 brings
-  await S.evaluate(() => { window.__tb.profile.xp = 100; });
+  await S.evaluate(() => { window.__tb.profile.xp = 1049; });   // 8.20 curve: one XP short of level 8
   await S.evaluate(() => window.__tb.net.set('rooms/' + window.__tb.room.code + '/scores/' + window.__tb.myId, 30));
   await S.waitForSelector('#screen-result.active', { timeout: 30000 });
   await S.waitForSelector('#modal-levelup:not([hidden])', { timeout: 8000 });
   const lu = await S.textContent('#lu-list');
-  assert.match(lu, /Chaos Hall/); assert.match(lu, /Frost/); assert.match(lu, /Double Trap/);
+  assert.match(lu, /Chaos Hall/); assert.match(lu, /Chain Doors/);
   await shot('v80-04-level-up');
   console.log('page errors:', errors.length ? errors : 'none');
   assert.equal(errors.length, 0);

@@ -16,7 +16,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.goto(BASE);
   await S.fill('#input-name', 'Bedwyr');
   await S.waitForTimeout(400);
-  await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 2000; p.gems = 0; p.heroXp = { druid: 5000 }; });   // level 11+
+  await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 9000; p.gems = 0; p.heroXp = { druid: 5000 }; });   // level 11+
   await S.click('[data-tab="kingdom"]');
   await S.click('#btn-character');
   assert.equal(await S.locator('.hero-card').count(), 10);

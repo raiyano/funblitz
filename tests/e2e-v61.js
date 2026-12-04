@@ -54,7 +54,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await A.click('#btn-pass');
   assert.equal(await A.locator('#pass-tiers li').count(), 30);
   await A.click('#btn-pass-claim');
-  assert.ok(await A.evaluate(() => window.__tb.profile.owned.skin.ice), 'tier 10 gives Ice Doors');
+  assert.ok(await A.evaluate(() => window.__tb.profile.owned.skin.aurora), 'tier 10 gives Aurora Doors');
   assert.equal(await A.evaluate(() => window.__tb.profile.season.got), 10);
   await shot(A, 'v61-02-pass');
   await A.click('#modal-pass .modal-x');

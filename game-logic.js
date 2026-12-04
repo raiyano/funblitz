@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.19.0';
+  var VERSION = '8.20.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -59,10 +59,10 @@
     druid: ['🌿', 'Grow!'], assassin: ['🥷', '...'], engineer: ['🔧', 'Built it!'] };
   // Talents: two upgrades per hero, bought with gold once the hero is levelled up.
   var TALENTS = {
-    swift: { id: 'swift', name: 'Swift Power', icon: '⏩', desc: 'Your hero power is ready every 3 rounds instead of 4', heroLv: 3, price: 150 },
+    swift: { id: 'swift', name: 'Second Wind', icon: '⏩', desc: 'Use your hero power twice per match instead of once', heroLv: 3, price: 150 },
     mighty: { id: 'mighty', name: 'Mighty Power', icon: '💪', desc: '+1 gold on any round you use your power and claim safely', heroLv: 6, price: 300 }
   };
-  function abilityReady(last, n, every) { return typeof last !== 'number' || n - last >= (every || ABILITY_EVERY); }
+  function abilityReady(last) { return typeof last !== 'number'; }   // 8.20: a hero power works once per match
   // Ultimate: charges one point per round played; at full charge a safe claim pays triple.
   var ULT_CHARGE = 8;
 
@@ -90,8 +90,8 @@
   var MYSTERY_MAX = 8;
   var STREAK_FROM = 3;       // 3rd safe claim in a row and onward earns +1
   var STREAK_BONUS = 1;
-  var CARD_EVERY = 3;        // every 3rd round, everyone draws a power-up card
-  var MAX_CARDS = 3;
+  var CARD_EVERY = 4;        // 8.20: heroes without a power may draw one card every 4th round
+  var MAX_CARDS = 1;         // ...and hold only one; once used, no more that match
  
   var MODES = {
     classic: { id: 'classic', name: 'Classic', desc: 'First to 25 gold. Pure skill: no cards or hero powers', target: 25, penalty: 3, noPowers: true },
@@ -101,7 +101,7 @@
     sudden:  { id: 'sudden', name: 'Sudden Death', desc: 'Traps cost 6! First to 25', target: 25, penalty: 6 },
     bo3:     { id: 'bo3', name: 'Best of 3', desc: 'Win 2 games to 15 gold', target: 15, penalty: 3, bestOf: 3 },
     chaos:   { id: 'chaos', name: 'Chaos Hall', desc: 'Mystery doors galore, a chest every round', target: 25, penalty: 3, mysteries: 8, chest: 1 },
-    marathon:{ id: 'marathon', name: 'Marathon', desc: 'First to 40, cards every 2 rounds', target: 40, penalty: 3, cardEvery: 2 },
+    marathon:{ id: 'marathon', name: 'Marathon', desc: 'First to 40, long and tense', target: 40, penalty: 3 },
     tourney: { id: 'tourney', name: 'Tournament', desc: '1v1 bracket, bouts to 15. Computer knights fill empty seats', target: 15, penalty: 3, tourney: true },
     teams:   { id: 'teams', name: 'Team Battle', desc: '2 vs 2, shared gold, first team to 40. Needs 4 knights', target: 40, penalty: 3, teams: true },
     speed:   { id: 'speed', name: 'Speed Blitz', desc: '3-second rounds! First to 15 gold', target: 15, penalty: 3, roundMs: 3000 },
@@ -119,20 +119,35 @@
   var FLAG_BONUS = 8, FLAGS_TO_WIN = 2;
 
   // ---------------------------------------------------------- knight level: unlocks battle modes
-  var KNIGHT_XP = [0, 25, 60, 110, 170, 240, 320];   // levels 1-7; then every 100 XP
+  // 8.20: a longer, steadier climb. Levels 1-10 from the table, then each level needs 40 XP more than the last.
+  var KNIGHT_XP = [0, 60, 150, 270, 420, 600, 810, 1050, 1320, 1620];
+  var MAX_LEVEL = 60;
+  /** XP needed to reach a level. */
+  function levelXP(lv) {
+    if (lv <= KNIGHT_XP.length) return KNIGHT_XP[Math.max(0, lv - 1)];
+    var xp = KNIGHT_XP[KNIGHT_XP.length - 1];
+    for (var k = KNIGHT_XP.length; k < lv; k++) xp += 300 + 40 * (k - KNIGHT_XP.length);
+    return xp;
+  }
   function knightLevel(xp) {
     xp = xp || 0;
     var l = 1;
-    for (var i = 1; i < KNIGHT_XP.length; i++) if (xp >= KNIGHT_XP[i]) l = i + 1;
-    if (xp >= KNIGHT_XP[KNIGHT_XP.length - 1]) l += Math.floor((xp - KNIGHT_XP[KNIGHT_XP.length - 1]) / 100);
+    while (l < MAX_LEVEL && xp >= levelXP(l + 1)) l++;
     return l;
   }
-  /** XP needed to reach a level. */
-  function levelXP(lv) { return lv <= KNIGHT_XP.length ? KNIGHT_XP[lv - 1] : KNIGHT_XP[KNIGHT_XP.length - 1] + (lv - KNIGHT_XP.length) * 100; }
-  var MODE_LEVEL = { classic: 1, turns: 1, reverse: 3, quick: 2, speed: 2, sudden: 3, bo3: 3, chaos: 4, ctf: 4, marathon: 5, royale: 5, raid: 6, teams: 6, arena: 6, tourney: 7, hardcore: 7, fog: 4, escort: 5, siege: 8 };
+  /** The level a save had under the old (pre-8.20) curve, so nobody loses a level when the curve changes. */
+  function oldKnightLevel(xp) {
+    var T = [0, 25, 60, 110, 170, 240, 320], l = 1;
+    xp = xp || 0;
+    for (var i = 1; i < T.length; i++) if (xp >= T[i]) l = i + 1;
+    if (xp >= 320) l += Math.floor((xp - 320) / 100);
+    return l;
+  }
+  function migrateXP(xp) { return Math.max(xp || 0, levelXP(Math.min(MAX_LEVEL, oldKnightLevel(xp)))); }
+  var MODE_LEVEL = { classic: 1, turns: 1, quick: 2, speed: 3, reverse: 4, sudden: 5, bo3: 6, fog: 7, chaos: 8, ctf: 9, marathon: 10, escort: 11, royale: 12, raid: 13, teams: 14, arena: 15, tourney: 16, hardcore: 17, siege: 18 };
   // Powers open with levels too (never in Classic).
-  var CARD_LEVEL = { shield: 2, scout: 3, double: 4, rush: 5 };
-  var HERO_LEVEL = { knight: 2, thief: 3, mage: 4, archer: 5, alchemist: 6, necro: 7, paladin: 8, druid: 9, assassin: 10, engineer: 11 };
+  var CARD_LEVEL = { shield: 2, scout: 4, double: 6, rush: 9 };
+  var HERO_LEVEL = { knight: 2, thief: 3, mage: 5, archer: 7, alchemist: 9, necro: 11, paladin: 13, druid: 15, assassin: 17, engineer: 20 };
   var ULT_LEVEL = 8;
   // Card upgrades (bought with gold): each card gets stronger.
   var CARD_UP = {
@@ -150,14 +165,14 @@
     swap:  { id: 'swap', name: 'Trickster Door', icon: '🎭', desc: 'Claim it safely while behind and you swap gold with the leader' }
   };
   var MAGIC_IDS = ['ward', 'tele', 'chain', 'chill', 'swap'];
-  var MAGIC_LEVEL = { ward: 3, tele: 4, chain: 5, chill: 6, swap: 7 };
+  var MAGIC_LEVEL = { ward: 4, tele: 6, chain: 8, chill: 10, swap: 12 };
   function magicOpen(lv) { return MAGIC_IDS.filter(function (k) { return (lv || 1) >= MAGIC_LEVEL[k]; }); }
   function cardsOpen(lv) { return Object.keys(CARD_LEVEL).filter(function (k) { return (lv || 1) >= CARD_LEVEL[k]; }); }
   function heroOpen(id, lv) { return (lv || 1) >= (HERO_LEVEL[id] || 99); }
   /** Everything a level brings: { modes: [...], cards: [...], heroes: [...] }. */
   function levelRewards(lv) {
     function at(map) { return Object.keys(map).filter(function (k) { return map[k] === lv; }); }
-    return { modes: at(MODE_LEVEL), cards: at(CARD_LEVEL), heroes: at(HERO_LEVEL), magic: at(MAGIC_LEVEL), ult: lv === ULT_LEVEL };
+    return { modes: at(MODE_LEVEL), cards: at(CARD_LEVEL), heroes: at(HERO_LEVEL), magic: at(MAGIC_LEVEL), ult: false };
   }
   function modeOpen(id, lv) { return (lv || 1) >= (MODE_LEVEL[id] || 1); }
   /** Modes that open at exactly this level. */
@@ -165,9 +180,9 @@
 
   // ---------------------------------------------------------- gold unlocks for room options
   var UNLOCK_COST = {
-    map: { dungeon: 100, tower: 150, moat: 200 },
-    event: { goldmoon: 100, dragon: 150, frost: 150 },
-    hz: { bomb: 120, lava: 150, ghost: 150 }
+    map: { dungeon: 150, tower: 250, moat: 350 },
+    event: { goldmoon: 150, dragon: 250, frost: 250 },
+    hz: { bomb: 200, lava: 250, ghost: 250 }
   };
   function unlockCost(kind, id) { return (UNLOCK_COST[kind] && UNLOCK_COST[kind][id]) || 0; }
 
@@ -203,12 +218,19 @@
   // ---------------------------------------------------------- hero looks (cosmetic skins)
   var HERO_SKINS = [
     { id: 'none', name: 'Classic', icon: '🛡️', price: 0 },
-    { id: 'viking', name: 'Viking', icon: '🪓', price: 120 },
-    { id: 'samurai', name: 'Samurai', icon: '🏯', price: 150 },
-    { id: 'pirate', name: 'Pirate', icon: '🏴‍☠️', price: 180 },
+    { id: 'viking', name: 'Viking', icon: '🪓', price: 180 },
+    { id: 'samurai', name: 'Samurai', icon: '🏯', price: 230 },
+    { id: 'pirate', name: 'Pirate', icon: '🏴‍☠️', price: 280 },
+    { id: 'wizard', name: 'Grey Wizard', icon: '🧙', price: 400, lv: 8, rarity: 'rare' },
+    { id: 'pharaoh', name: 'Sand Pharaoh', icon: '🏺', price: 650, lv: 14, rarity: 'rare' },
     { id: 'ninja', name: 'Ninja', icon: '🥷', gems: 40, rarity: 'epic' },
+    { id: 'robot', name: 'Clockwork Knight', icon: '🤖', gems: 60, lv: 10, rarity: 'epic' },
     { id: 'vampire', name: 'Vampire Lord', icon: '🧛', gems: 80, rarity: 'mythic' },
-    { id: 'king', name: 'High King', icon: '🤴', gems: 150, rarity: 'legendary' }
+    { id: 'astronaut', name: 'Star Voyager', icon: '🧑‍🚀', gems: 110, lv: 18, rarity: 'mythic' },
+    { id: 'king', name: 'High King', icon: '🤴', gems: 150, rarity: 'legendary' },
+    { id: 'dragonlord', name: 'Dragon Lord', icon: '🐲', gems: 220, lv: 25, rarity: 'legendary' },
+    { id: 'jester', name: 'Season Jester', icon: '🃏', pass: 5, rarity: 'rare' },
+    { id: 'stormlord', name: 'Storm Lord', icon: '🌩️', pass: 25, rarity: 'mythic' }
   ];
 
   // ---------------------------------------------------------- training quest (tutorial)
@@ -238,10 +260,41 @@
   function matchXP(score, won, extra) { return 25 + (won ? 15 : 0) + Math.max(0, Math.min(40, score || 0)) + (extra || 0); }
   function tierOf(xp) { return Math.min(PASS_TIERS, Math.floor((xp || 0) / TIER_XP)); }
   /** What a tier gives: gold most tiers, a cosmetic every 10th. */
+  // 8.20: every tier gives something different. Big prizes at 5, 10, 15, 20, 25 and 30 are Season Pass only.
+  var PASS_BIG = { 5: { kind: 'look', id: 'jester' }, 10: { kind: 'skin', id: 'aurora' }, 15: { kind: 'fall', id: 'runes' },
+                   20: { kind: 'dance', id: 'banners' }, 25: { kind: 'look', id: 'stormlord' }, 30: { kind: 'skin', id: 'champion' } };
   function passReward(tier) {
-    var cos = { 10: { kind: 'skin', id: 'ice' }, 20: { kind: 'dance', id: 'fireworks' }, 30: { kind: 'dance', id: 'dragon' } }[tier];
-    if (cos) return { cosmetic: cos, gold: 100 };
-    return { gold: tier % 5 === 0 ? 60 : 10 + tier * 2 };
+    var cos = PASS_BIG[tier];
+    if (cos) return { cosmetic: cos, gold: 150, gems: tier === 30 ? 20 : 5 };
+    if (tier % 7 === 0 || tier === 18) return { gear: 1, gold: 0 };            // a gear chest
+    if (tier % 4 === 0) return { gems: 3 + Math.floor(tier / 8), gold: 0 };
+    if (tier % 3 === 0) return { shards: 3 + Math.floor(tier / 6), gold: 20 };
+    return { gold: 15 + tier * 3 };
+  }
+  /** After tier 30 the pass keeps going: a bonus chest every 150 XP. */
+  var PASS_BONUS_XP = 150;
+  function passBonusChests(xp) { return Math.max(0, Math.floor(((xp || 0) - PASS_TIERS * TIER_XP) / PASS_BONUS_XP)); }
+  // Weekly season quests: three a week, the same for everyone. Each fills a big chunk of the pass.
+  var PASS_QUESTS = [
+    { id: 'pq-wins', icon: '⚔️', text: 'Win 5 battles', stat: 'wins', need: 5, xp: 150 },
+    { id: 'pq-games', icon: '📜', text: 'Play 8 battles', stat: 'games', need: 8, xp: 120 },
+    { id: 'pq-safe', icon: '🪙', text: 'Make 30 safe claims', stat: 'safe', need: 30, xp: 150 },
+    { id: 'pq-sprung', icon: '💀', text: 'Catch 10 knights in traps', stat: 'sprung', need: 10, xp: 180 },
+    { id: 'pq-treasure', icon: '👑', text: 'Claim 6 crowns or chests', stat: 'treasure', need: 6, xp: 150 },
+    { id: 'pq-arcade', icon: '🎪', text: 'Win 3 Arcade games', stat: 'arcade', need: 3, xp: 120 },
+    { id: 'pq-wins2', icon: '🏆', text: 'Win 10 battles', stat: 'wins', need: 10, xp: 250 }
+  ];
+  function weekKey(d) {
+    d = d || new Date();
+    var t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    t.setDate(t.getDate() - ((t.getDay() + 6) % 7));            // back to Monday
+    return t.getFullYear() + '-w' + ('0' + (t.getMonth() + 1)).slice(-2) + ('0' + t.getDate()).slice(-2);
+  }
+  function passQuestsFor(key) {
+    var h = 7; String(key).split('').forEach(function (c) { h = (h * 33 + c.charCodeAt(0)) % 100019; });
+    var ids = PASS_QUESTS.slice(), out = [];
+    while (out.length < 3 && ids.length) { out.push(ids.splice(h % ids.length, 1)[0]); h = Math.floor(h / 3) + 11; }
+    return out;
   }
 
   // ---------------------------------------------------------- hero levels
@@ -712,30 +765,44 @@
   var SHOP = {
     skin: [
       { id: 'oak', name: 'Oak Doors', price: 0, icon: '🪵' },
-      { id: 'iron', name: 'Iron Doors', price: 60, icon: '⚙️' },
-      { id: 'ice', name: 'Ice Doors', price: 120, icon: '🧊' },
-      { id: 'gold', name: 'Gilded Doors', price: 150, icon: '🏅' },
-      { id: 'obsidian', name: 'Obsidian Doors', price: 220, icon: '🌑', rarity: 'rare' },
+      { id: 'iron', name: 'Iron Doors', price: 90, icon: '⚙️' },
+      { id: 'ice', name: 'Ice Doors', price: 180, icon: '🧊' },
+      { id: 'gold', name: 'Gilded Doors', price: 230, icon: '🏅' },
+      { id: 'moss', name: 'Mossy Doors', price: 300, icon: '🌿', lv: 5 },
+      { id: 'obsidian', name: 'Obsidian Doors', price: 330, icon: '🌑', rarity: 'rare' },
+      { id: 'ruby', name: 'Ruby Doors', price: 520, icon: '♦️', lv: 12, rarity: 'rare' },
       { id: 'jade', name: 'Jade Doors', gems: 30, icon: '🟩', rarity: 'epic' },
+      { id: 'void', name: 'Void Doors', gems: 75, icon: '🕳️', lv: 15, rarity: 'mythic' },
       { id: 'crystal', name: 'Crystal Doors', gems: 60, icon: '💠', rarity: 'mythic' },
-      { id: 'sunforged', name: 'Sunforged Doors', gems: 120, icon: '🌞', rarity: 'legendary' }
+      { id: 'sunforged', name: 'Sunforged Doors', gems: 120, icon: '🌞', rarity: 'legendary' },
+      { id: 'aurora', name: 'Aurora Doors', icon: '🌌', pass: 10, rarity: 'epic' },
+      { id: 'champion', name: 'Champion Doors', icon: '🏆', pass: 30, rarity: 'legendary' }
     ],
     fall: [
       { id: 'dust', name: 'Dust', price: 0, icon: '💨' },
-      { id: 'embers', name: 'Embers', price: 80, icon: '🔥' },
-      { id: 'sparkle', name: 'Sparkles', price: 80, icon: '✨' },
-      { id: 'bubbles', name: 'Bubbles', price: 100, icon: '🫧' },
+      { id: 'embers', name: 'Embers', price: 120, icon: '🔥' },
+      { id: 'sparkle', name: 'Sparkles', price: 120, icon: '✨' },
+      { id: 'bubbles', name: 'Bubbles', price: 150, icon: '🫧' },
+      { id: 'leaves', name: 'Autumn Leaves', price: 260, icon: '🍂', lv: 6 },
+      { id: 'snow', name: 'Snowfall', price: 380, icon: '❄️', lv: 10, rarity: 'rare' },
       { id: 'goldburst', name: 'Gold Burst', gems: 25, icon: '💥', rarity: 'epic' },
+      { id: 'hearts', name: 'Heart Burst', gems: 40, icon: '💖', lv: 8, rarity: 'epic' },
+      { id: 'runes', name: 'Rune Circle', icon: '🔮', pass: 15, rarity: 'epic' },
       { id: 'shadow', name: 'Shadow Smoke', gems: 50, icon: '🌫️', rarity: 'mythic' },
       { id: 'starfall', name: 'Starfall', gems: 100, icon: '🌠', rarity: 'legendary' }
     ],
     dance: [
       { id: 'confetti', name: 'Confetti', price: 0, icon: '🎉' },
-      { id: 'coins', name: 'Coin Rain', price: 100, icon: '🪙' },
-      { id: 'fireworks', name: 'Fireworks', price: 140, icon: '🎆' },
-      { id: 'balloons', name: 'Balloons', price: 120, icon: '🎈' },
-      { id: 'dragon', name: 'Dragon Flight', price: 250, icon: '🐉', rarity: 'rare' },
+      { id: 'coins', name: 'Coin Rain', price: 150, icon: '🪙' },
+      { id: 'fireworks', name: 'Fireworks', price: 210, icon: '🎆' },
+      { id: 'balloons', name: 'Balloons', price: 180, icon: '🎈' },
+      { id: 'bats', name: 'Bat Swarm', price: 320, icon: '🦇', lv: 7 },
+      { id: 'dragon', name: 'Dragon Flight', price: 380, icon: '🐉', rarity: 'rare' },
+      { id: 'petals', name: 'Petal Storm', price: 450, icon: '🌸', lv: 11, rarity: 'rare' },
+      { id: 'crowns', name: 'Crown Rain', price: 700, icon: '👑', lv: 16, rarity: 'rare' },
       { id: 'lanterns', name: 'Sky Lanterns', gems: 35, icon: '🏮', rarity: 'epic' },
+      { id: 'ghosts', name: 'Ghost Parade', gems: 50, icon: '👻', lv: 9, rarity: 'epic' },
+      { id: 'banners', name: 'Banner March', icon: '🚩', pass: 20, rarity: 'epic' },
       { id: 'meteor', name: 'Meteor Shower', gems: 70, icon: '☄️', rarity: 'mythic' },
       { id: 'phoenix', name: 'Phoenix Rising', gems: 140, icon: '🐦‍🔥', rarity: 'legendary' }
     ]
@@ -778,14 +845,47 @@
     { id: 'dr-ring', set: 'dragon', slot: 'ring', name: 'Ember Ring', icon: '💍', stat: 'gems', val: 20 }
   ];
   var GEAR_BY = {}; GEAR.forEach(function (g) { GEAR_BY[g.id] = g; g.rarity = GEAR_SETS[g.set].rarity; });
-  var MATS = { coral: { name: 'Coral', icon: '🐚', from: 2 }, silk: { name: 'Spider Silk', icon: '🕸️', from: 3 }, scale: { name: 'Dragon Scale', icon: '🐉', from: 4 } };
+  var MATS = { shard: { name: 'Iron Shards', icon: '🔩', from: 0 }, coral: { name: 'Coral', icon: '🐚', from: 2 }, silk: { name: 'Spider Silk', icon: '🕸️', from: 3 }, scale: { name: 'Dragon Scale', icon: '🐉', from: 4 } };
   var RAR_RANK = { common: 1, rare: 2, epic: 3, mythic: 4, legendary: 5 };
   var GEAR_MAX_LV = 5;
-  var CRAFT = { coral: { mats: 3, gold: 100 }, weaver: { mats: 3, gold: 200 }, dragon: { mats: 3, gold: 300 } };
+  // 8.20: every set can be forged, each needs a knight level. Squire and Ranger use Iron Shards from salvage and wins.
+  var CRAFT = {
+    squire: { mat: 'shard', mats: 6, gold: 60, lv: 3 },
+    ranger: { mat: 'shard', mats: 14, gold: 160, lv: 6 },
+    coral: { mats: 4, gold: 250, lv: 9 },
+    weaver: { mats: 5, gold: 450, lv: 14 },
+    dragon: { mats: 6, gold: 800, lv: 20 }
+  };
+  function craftMat(setId) { return (CRAFT[setId] && CRAFT[setId].mat) || GEAR_SETS[setId].mat; }
+  var SALVAGE = { common: 2, rare: 4, epic: 7, mythic: 11, legendary: 16 };   // Iron Shards for a spare piece
   var SELL_GEMS = { common: 1, rare: 2, epic: 4, mythic: 8, legendary: 15 };
   /** A piece's stat at an upgrade level: +20% of its base per level above 1. */
   function gearVal(id, lv) { var g = GEAR_BY[id]; return g ? Math.round(g.val * (1 + 0.2 * ((lv || 1) - 1))) : 0; }
   function gearUpCost(id, lv) { var g = GEAR_BY[id]; return g ? (lv || 1) * 5 * RAR_RANK[g.rarity] : 0; }
+  /** 8.20 upgrade price: gold and Iron Shards (no gems), rising each level. */
+  function gearUpPrice(id, lv) {
+    var g = GEAR_BY[id]; lv = lv || 1;
+    return g ? { gold: lv * 30 * RAR_RANK[g.rarity], shard: lv * 2 + RAR_RANK[g.rarity] } : { gold: 0, shard: 0 };
+  }
+  /** Might: how strong your equipped gear is. Castle Climb floors ask for a certain Might. */
+  function gearMight(eq, lvls) {
+    var m = 0, sets = {};
+    eq = eq || {}; lvls = lvls || {};
+    Object.keys(GEAR_SLOTS).forEach(function (sl) {
+      var g = GEAR_BY[eq[sl]];
+      if (!g) return;
+      m += RAR_RANK[g.rarity] * 5 + ((lvls[g.id] || 1) - 1) * 2;
+      sets[g.set] = (sets[g.set] || 0) + 1;
+    });
+    Object.keys(sets).forEach(function (k) { if (sets[k] === 3) m += 5; });
+    return m;
+  }
+  /** Recommended Might for a Castle Climb floor (index). */
+  function floorMight(i) { return i < 2 ? 0 : Math.round(i * 3.1); }
+  /** Knight level each chapter needs. */
+  var CHAPTER_LEVEL = { 1: 1, 2: 8, 3: 14, 4: 20 };
+  /** Under-geared? Each boss starts with a head start of gold. */
+  function climbHeadStart(might, rec) { return rec > might ? Math.min(12, Math.ceil((rec - might) / 2)) : 0; }
   /** Total bonuses from what's equipped: { gold, xp, gems, set }. */
   function gearBonus(eq, lvls) {
     var out = { gold: 0, xp: 0, gems: 0, set: null };
@@ -819,10 +919,10 @@
     });
     return eq;
   }
-  /** A random gear drop after a win (about 1 in 4): mostly Squire, sometimes Ranger. */
-  function gearDrop(rng) {
+  /** A random gear drop after a win (about 1 in 5): mostly Squire, sometimes Ranger. */
+  function gearDrop(rng, sure) {
     var r = rngOr(rng);
-    if (r() > 0.25) return null;
+    if (!sure && r() > 0.2) return null;
     var pool = GEAR.filter(function (g) { return g.set === (r() < 0.3 ? 'ranger' : 'squire'); });
     return pool[Math.floor(r() * pool.length)].id;
   }
@@ -1298,12 +1398,13 @@
   }
  
   /** Remove the cards players used; every CARD_EVERY rounds deal a new one. Returns { id: 'a,b' }. */
-  function nextCards(cards, perPlayer, ids, roundN, rng, every, allowed) {
+  function nextCards(cards, perPlayer, ids, roundN, rng, every, allowed, spent) {
     var out = {};
     ids.forEach(function (id) {
       var list = cardList(cards && cards[id]);
       var used = perPlayer && perPlayer[id] && perPlayer[id].card;
-      if (used && list.indexOf(used) !== -1) list.splice(list.indexOf(used), 1);
+      if (used && list.indexOf(used) !== -1) { list.splice(list.indexOf(used), 1); if (spent) spent[id] = 1; }
+      if (spent && spent[id]) { out[id] = cardString(list); return; }
       var pool = allowed && allowed[id] ? allowed[id] : CARD_IDS;
       if (roundN % (every || CARD_EVERY) === 0 && list.length < MAX_CARDS && pool.length) list.push(pool[Math.floor(rngOr(rng)() * pool.length)]);
       out[id] = cardString(list);
@@ -1929,7 +2030,9 @@
     MAGIC: MAGIC, MAGIC_IDS: MAGIC_IDS, MAGIC_LEVEL: MAGIC_LEVEL, magicOpen: magicOpen,
     HERO_STORY: HERO_STORY, HERO_EMOTE: HERO_EMOTE, TALENTS: TALENTS, ULT_CHARGE: ULT_CHARGE, ULT_LEVEL: ULT_LEVEL, CARD_UP: CARD_UP,
     CARD_LEVEL: CARD_LEVEL, HERO_LEVEL: HERO_LEVEL, cardsOpen: cardsOpen, heroOpen: heroOpen, levelRewards: levelRewards,
-    KNIGHT_XP: KNIGHT_XP, knightLevel: knightLevel, levelXP: levelXP, MODE_LEVEL: MODE_LEVEL, modeOpen: modeOpen, modesAt: modesAt,
+    KNIGHT_XP: KNIGHT_XP, knightLevel: knightLevel, levelXP: levelXP, MAX_LEVEL: MAX_LEVEL, migrateXP: migrateXP, oldKnightLevel: oldKnightLevel,
+    gearUpPrice: gearUpPrice, gearMight: gearMight, floorMight: floorMight, CHAPTER_LEVEL: CHAPTER_LEVEL, climbHeadStart: climbHeadStart, SALVAGE: SALVAGE, craftMat: craftMat,
+    PASS_BIG: PASS_BIG, PASS_BONUS_XP: PASS_BONUS_XP, passBonusChests: passBonusChests, PASS_QUESTS: PASS_QUESTS, weekKey: weekKey, passQuestsFor: passQuestsFor, MODE_LEVEL: MODE_LEVEL, modeOpen: modeOpen, modesAt: modesAt,
     UNLOCK_COST: UNLOCK_COST, unlockCost: unlockCost,
     placeFlags: placeFlags, flagWinner: flagWinner,
     ringOf: ringOf, royaleClosed: royaleClosed, spreadLava: spreadLava, moveGhost: moveGhost, HERO_SKINS: HERO_SKINS,

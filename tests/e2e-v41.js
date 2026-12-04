@@ -84,7 +84,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.waitForSelector('.dragon-fly', { timeout: 2000 });
   await S.waitForTimeout(900);
   await shot(S, 'v41-05-shop');
-  assert.equal(await S.evaluate(() => window.__tb.profile.purse), 600 - 60 - 250 + 10);   // +10: the shop lesson
+  assert.equal(await S.evaluate(() => window.__tb.profile.purse), 600 - 90 - 380 + 10);   // +10: the shop lesson (8.20 prices)
   await S.click('#modal-shop .modal-x');
   await S.click('[data-tab="play"]');
   await S.click('#btn-solo');
@@ -109,7 +109,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   const code = (await A.textContent('#lobby-code')).trim();
   // B adds Arthur by code and joins his room from the friends list
   await B.click('#btn-friends');
-  await B.fill('#input-fc', 'aaaaaa');
+  await B.click('#fr-tabs [data-ft="add"]'); await B.fill('#input-fc', 'aaaaaa');
   await B.click('#btn-add-friend');
   await B.waitForSelector('#friend-list button[data-joinroom="' + code + '"]', { timeout: 5000 });
   // friendship works both ways: Arthur now has Bors without doing anything
@@ -119,7 +119,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await B.waitForSelector('#screen-lobby.active');
   // Arthur invites Cador (who is on the home screen) with one tap
   await A.click('#btn-invite');
-  await A.fill('#input-fc', 'CCCCCC');
+  await A.click('#fr-tabs [data-ft="add"]'); await A.fill('#input-fc', 'CCCCCC');
   await A.click('#btn-add-friend');
   await A.waitForSelector('#friend-list button[data-invite="CCCCCC"]', { timeout: 5000 });
   await A.click('#friend-list button[data-invite="CCCCCC"]');

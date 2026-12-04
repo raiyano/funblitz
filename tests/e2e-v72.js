@@ -29,7 +29,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.click('#btn-solo');
   await S.waitForSelector('#screen-lobby.active');
   assert.equal(await S.locator('[data-wx]').count(), 0, 'weather removed');
-  assert.match(await S.textContent('[data-map="dungeon"]'), /🔒 100/);
+  assert.match(await S.textContent('[data-map="dungeon"]'), /🔒 150/);
   assert.ok(await S.locator('[data-hz="all"]').isDisabled());
   await S.click('#btn-field');
   await S.click('[data-map="dungeon"]');                       // can't afford
@@ -39,7 +39,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   assert.equal(await S.evaluate(() => window.__tb.profile.purse), 300);
   await S.click('[data-map="dungeon"]');                       // buys
   await S.waitForFunction(() => window.__tb.room.map === 'dungeon');
-  assert.equal(await S.evaluate(() => window.__tb.profile.purse), 200 + 10, 'paid 100 (+10 training reward)');
+  assert.equal(await S.evaluate(() => window.__tb.profile.purse), 150 + 10, 'paid 150 (+10 training reward)');
   assert.ok(await S.evaluate(() => window.__tb.profile.unlocks.map.dungeon));
   assert.doesNotMatch(await S.textContent('[data-map="dungeon"]'), /🔒/);
   await shot('v72-02-lobby-unlocked');

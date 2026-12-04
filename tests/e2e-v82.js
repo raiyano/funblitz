@@ -19,11 +19,11 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.goto(BASE);
   await S.fill('#input-name', 'Percival');
   await S.waitForTimeout(400);
-  await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 420; p.purse = 1000; p.heroXp = { paladin: 300 }; });   // level 8
+  await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 4560; p.purse = 1000; p.heroXp = { paladin: 300 }; });   // level 17 (8.20 curve)
   // My Hero: paladin, story, talents, card upgrades
   await S.click('[data-tab="kingdom"]');
   await S.click('#btn-character');
-  assert.equal(await S.locator('.hero-card.locked').count(), 3);
+  assert.equal(await S.locator('.hero-card.locked').count(), 1);
   await S.click('[data-pick-hero="paladin"] .hc-story');
   assert.ok(await S.locator('[data-pick-hero="paladin"] .hc-story-t').isVisible());
   assert.equal(await S.evaluate(() => window.__tb.profile.hero), 'knight', 'opening a story does not pick the hero');
@@ -51,21 +51,14 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   r = await room();
   assert.equal(r.mode, 'arena'); assert.equal(r.round.values.length, 9);
   await S.waitForFunction(() => !document.getElementById('board').classList.contains('locked'), null, { timeout: 15000 });
-  assert.ok(await S.locator('#btn-ult').isVisible());
-  assert.match(await S.textContent('#btn-ult'), /0\/8/);
-  await setPath('ultm/$me', 8);
-  await S.waitForFunction(() => document.getElementById('btn-ult').classList.contains('full'));
+  assert.ok(await S.locator('#btn-ult').isHidden(), '8.20: the ultimate is retired (one power per match)');
   await S.click('#board .tile >> nth=4');
-  await S.click('#btn-ult');
-  assert.ok(await S.evaluate(() => window.__tb.sel.ult));
   await S.click('#emote-toggle');
   assert.equal(await S.textContent('#emote-hero'), '🦁');
   await shot('v82-02-arena-ult');
   await S.click('#emote-hero');
   await S.waitForFunction(() => window.__tb.room.round.phase === 'reveal', null, { timeout: 20000 });
   r = await room();
-  assert.ok(r.round.result[await me()].ult, 'ultimate fired');
-  assert.equal(r.ultm[await me()], 0);
   await S.waitForFunction(() => window.__tb.room.round.n === 2 || window.__tb.room.status === 'over', null, { timeout: 15000 });
   r = await room();
   if (r.status !== 'over') { assert.equal(r.round.values.length, 9, 'a fresh tiny board every round'); await setPath('scores/$me', 20); }

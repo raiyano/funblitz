@@ -29,15 +29,16 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.click('[data-tab="kingdom"]');
   await S.click('#btn-shop');
   await S.click('#shop-tabs [data-k="look"]');
-  assert.equal(await S.locator('#shop-grid .ware').count(), 7);
+  assert.equal(await S.locator('#shop-grid .ware').count(), 14);
   await S.click('#shop-grid .ware[data-id="viking"]');
   assert.equal(await S.evaluate(() => window.__tb.profile.equip.look), 'viking');
-  assert.equal(await S.evaluate(() => window.__tb.profile.purse), 500 - 120 + 10);  // +10: shop lesson
+  assert.equal(await S.evaluate(() => window.__tb.profile.purse), 500 - 180 + 10);  // +10: shop lesson
   await shot(S, 'v71-01-skins');
   await S.click('#modal-shop .modal-x');
   // ---- friends leaderboard
   await S.evaluate(() => { window.__tb.profile.friends.push({ fc: 'ZZZZZZ', name: 'Percival' }); });
   await S.click('[data-tab="friends"]');
+  await S.click('#fr-tabs [data-ft="board"]');
   assert.ok(await S.locator('#friend-board').isVisible());
   assert.equal(await S.locator('#friend-board .lb li').count(), 2);
   await S.click('#friend-board [data-bk="cl"]');

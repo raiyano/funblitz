@@ -17,8 +17,8 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.goto(BASE);
   await S.fill('#input-name', 'Tristan');
   await S.waitForTimeout(400);
-  await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 420; p.purse = 500; p.gems = 40;
-    p.gear.items = { 'sq-helm': 2, 'sq-armor': 1, 'sq-ring': 1, 'rg-armor': 1 }; p.gear.mats = { coral: 3 }; p.gear.fresh = 1; });
+  await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 1320; p.purse = 1000; p.gems = 40;
+    p.gear.items = { 'sq-helm': 2, 'sq-armor': 1, 'sq-ring': 1, 'rg-armor': 1 }; p.gear.mats = { coral: 4, shard: 10 }; p.gear.fresh = 1; });
   await S.click('[data-tab="kingdom"]');
   await S.evaluate(() => document.getElementById('btn-gear').click());   // refresh the kingdom first
   await S.click('#modal-gear .modal-x');
@@ -29,17 +29,18 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   let p = await prof();
   assert.deepEqual(p.gear.eq, { helm: 'sq-helm', armor: 'sq-armor', ring: 'sq-ring' });
   assert.match(await S.textContent('#gear-bonus'), /Squire set bonus/);
-  // upgrade with gems needs a second tap
+  // 8.20: upgrades cost gold + Iron Shards and need a second tap
   await S.click('[data-up="sq-helm"]');
-  assert.equal((await prof()).gems, 40);
+  assert.equal((await prof()).purse, 1000);
   await S.click('[data-up="sq-helm"]');
-  p = await prof(); assert.equal(p.gems, 35); assert.equal(p.gear.lv['sq-helm'], 2);
-  // sell the spare helm
+  p = await prof(); assert.equal(p.purse, 970); assert.equal(p.gear.mats.shard, 7); assert.equal(p.gear.lv['sq-helm'], 2);
+  // salvage the spare helm: shards + a gem
   await S.click('[data-sell="sq-helm"]');
-  p = await prof(); assert.equal(p.gear.items['sq-helm'], 1); assert.equal(p.gems, 36);
-  // craft a Coral Crown
+  p = await prof(); assert.equal(p.gear.items['sq-helm'], 1); assert.equal(p.gems, 41); assert.equal(p.gear.mats.shard, 9);
+  // forge a Coral Crown (level 9, 4 coral + 250 gold)
+  await S.click('#gear-tabs [data-gt="forge"]');
   await S.click('[data-craft="co-helm"]');
-  p = await prof(); assert.equal(p.gear.items['co-helm'], 1); assert.equal(p.gear.mats.coral, 0); assert.equal(p.purse, 400);
+  p = await prof(); assert.equal(p.gear.items['co-helm'], 1); assert.equal(p.gear.mats.coral, 0); assert.equal(p.purse, 720);
   await shot('v87-01-gear');
   await S.click('#modal-gear .modal-x');
   // shop: filter and sort; gem items ask before spending
