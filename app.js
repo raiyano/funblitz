@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.3.0)
+ * Trapdoor Blitz: Castle Edition (v8.4.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.3.0';
+  var APP_VERSION = '8.4.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -689,22 +689,73 @@ var FIREBASE_CONFIG = {
   function renderFloors() {
     var c = profile.climb;
     $('floors').innerHTML = L.CAMPAIGN.map(function (f, i) {
-      var open = i <= c.best, st = c.stars[i] || 0;
-      var head = (f.chapter || 1) !== ((L.CAMPAIGN[i + 1] || {}).chapter || 1) || i === L.CAMPAIGN.length - 1
-        ? '<li class="chapter-h">' + ((f.chapter || 1) === 2 ? '🌊 Chapter 2: The Sunken Keep' : '🏰 Chapter 1: The Castle') + '</li>' : '';
-      return head + '<li class="floor' + (open ? '' : ' locked') + (st ? ' done' : '') + '"><button data-floor="' + i + '"' + (open ? '' : ' disabled') + '>' +
-        '<span class="fl-ic">' + (open ? f.icon : '🔒') + '</span><span class="fl-t"><small>Floor ' + f.id + '</small><b>' + esc(f.name) + '</b>' +
+      var open = i <= c.best, st = c.stars[i] || 0, ch = f.chapter || 1, chap = L.CHAPTERS[ch] || {};
+      var head = ch !== ((L.CAMPAIGN[i + 1] || {}).chapter || 1) || i === L.CAMPAIGN.length - 1
+        ? '<li class="chapter-h">' + chap.icon + ' Chapter ' + ch + ': ' + esc(chap.name) + '<small>' + esc(chap.blurb) + '</small></li>' : '';
+      return head + '<li class="floor' + (open ? '' : ' locked') + (st ? ' done' : '') + (f.hearts ? ' bossfight' : '') + '"><button data-floor="' + i + '"' + (open ? '' : ' disabled') + '>' +
+        '<span class="fl-ic">' + (open ? f.icon : '🔒') + '</span><span class="fl-t"><small>Floor ' + f.id + (f.hearts ? ' · <b class="fl-boss">❤️ BOSS</b>' : '') + '</small><b>' + esc(f.name) + '</b>' +
         '<i>' + (open ? esc(f.boss.map(function (b) { return b.name; }).join(' & ')) : 'Beat floor ' + i + ' to open') + '</i></span>' +
-        '<span class="fl-st">' + (open ? '★★★'.slice(0, st) + '<em>' + '★★★'.slice(st) + '</em>' : '') + '</span></button></li>';
+        '<span class="fl-st">' + (open ? '★★★'.slice(0, st) + '<em>' + '★★★'.slice(st) + '</em>' : '') + '</span></button>' +
+        (st ? '<button class="fl-story" data-story="' + i + '" aria-label="Replay story">📖</button>' : '') + '</li>';
     }).reverse().join('');
   }
   $('btn-climb').addEventListener('click', function () { renderFloors(); $('modal-climb').hidden = false; });
   $('floors').addEventListener('click', function (e) {
+    var sb = e.target.closest('button[data-story]');
+    if (sb) { var sf = L.CAMPAIGN[+sb.dataset.story]; Story.play(sf, sf.intro.concat(sf.outro)); return; }
     var b = e.target.closest('button[data-floor]');
     if (!b || b.disabled) return;
     $('modal-climb').hidden = true;
-    createRoom(true, +b.dataset.floor);
+    var i = +b.dataset.floor;
+    Story.play(L.CAMPAIGN[i], L.CAMPAIGN[i].intro, function () { createRoom(true, i); }, 'Fight! ⚔');
   });
+
+  /** Story scenes: one speech bubble at a time. Tap Next (or the box) to go on. */
+  var Story = (function () {
+    var lines = [], at = 0, floor = null, done = null, lastLabel = '';
+    function who(key) {
+      if (key === 'you') {
+        var h = L.HEROES[profile.hero] || L.HEROES.knight;
+        return { name: getName() || 'You', icon: h.icon, role: 'You · ' + h.name };
+      }
+      if (key === 'boss' || key === 'boss2') {
+        var b = floor.boss[key === 'boss' ? 0 : 1] || floor.boss[0];
+        return { name: b.name, icon: key === 'boss' ? floor.icon : (L.HEROES[b.hero] || L.HEROES.knight).icon, role: floor.hearts ? 'Boss' : 'Floor ' + floor.id };
+      }
+      return L.CAST[key] || { name: '???', icon: '❔', role: '' };
+    }
+    function show() {
+      var l = lines[at], w = who(l[0]);
+      var ch = L.CHAPTERS[floor.chapter || 1];
+      $('story-chap').textContent = 'Chapter ' + (floor.chapter || 1) + ': ' + ch.name + ' · Floor ' + floor.id;
+      $('story-face').textContent = w.icon;
+      $('story-face').className = 'story-face' + (l[0] === 'you' ? ' me' : /^boss|morvane/.test(l[0]) ? ' foe' : '');
+      $('story-name').textContent = w.name;
+      $('story-role').textContent = w.role;
+      var ln = $('story-line');
+      ln.textContent = l[1];
+      ln.classList.remove('in'); void ln.offsetWidth; ln.classList.add('in');
+      $('story-dots').innerHTML = lines.map(function (_, i) { return '<i' + (i === at ? ' class="on"' : '') + '></i>'; }).join('');
+      $('story-next').textContent = at === lines.length - 1 ? lastLabel : 'Next ▶';
+      Sound.spin && Sound.spin();
+    }
+    function end() {
+      $('modal-story').hidden = true;
+      var d = done; done = null;
+      if (d) d();
+    }
+    function play(f, ls, then, label) {
+      if (!f || !ls || !ls.length) { if (then) then(); return; }
+      floor = f; lines = ls; at = 0; done = then || null; lastLabel = label || 'Continue ▶';
+      $('modal-story').hidden = false;
+      show();
+    }
+    function next() { if (at < lines.length - 1) { at++; show(); } else end(); }
+    $('story-next').addEventListener('click', function (e) { e.stopPropagation(); next(); });
+    $('story-skip').addEventListener('click', function (e) { e.stopPropagation(); end(); });
+    document.querySelector('#modal-story .story-box').addEventListener('click', next);
+    return { play: play };
+  })();
 
   // ------------------------------------------------------------ shop + cosmetics
   var shopKind = 'daily';
@@ -1386,8 +1437,15 @@ var FIREBASE_CONFIG = {
   function modeOf(r) {
     var m = L.MODES[r && r.mode] || L.MODES.classic;
     var f = r && typeof r.campaign === 'number' ? L.CAMPAIGN[r.campaign] : null;
-    if (f) return { id: 'climb', name: 'Floor ' + f.id + ': ' + f.name, desc: f.story, target: f.target, penalty: 3 };
+    if (f) return { id: 'climb', name: 'Floor ' + f.id + ': ' + f.name, desc: f.story, target: f.target, penalty: 3,
+      hardcore: !!f.hearts, hearts: f.hearts || 0, bossHearts: f.bossHearts || 0 };
     return m;
+  }
+  /** Hearts in a boss battle (1 in plain Hardcore). */
+  function heartsOf(r, id) {
+    var m = modeOf(r);
+    if (!m.hearts) return 1;
+    return r.players[id] && r.players[id].bot ? (m.bossHearts || m.hearts) : m.hearts;
   }
   function myWin(r) { return !!r && (r.teams ? !!r.winTeam && r.teams[myId] === r.winTeam : r.winner === myId); }
   var TEAM_NAME = { A: 'Azure', B: 'Crimson' };
@@ -1553,7 +1611,7 @@ var FIREBASE_CONFIG = {
             nr.hazard = floor.hazard || null;
             floor.boss.forEach(function (b, i) {
               var rec = botRecord(players, i + 1, t);
-              rec.name = b.name; rec.hero = b.hero; rec.level = b.level; rec.style = b.style || null; rec.title = 'Boss';
+              rec.name = b.name; rec.hero = b.hero; rec.level = b.level; rec.style = b.style || null; rec.title = 'Boss'; if (b.giant) rec.giant = true;
               players['boss' + i + Math.random().toString(36).slice(2, 6)] = rec;
             });
           } else if (solo) {
@@ -1872,7 +1930,7 @@ var FIREBASE_CONFIG = {
         var ready = L.abilityReady(lr.abil && lr.abil[id], rd.n);
         var bp = lr.players[id] || {};
         var mv = L.botMove(lr.round, lr.cards && lr.cards[id], null, { level: bp.level || lr.botLevel, memory: botMem, hero: hero, abilityReady: ready, style: bp.style || null });
-        if (bp.boss) {
+        if (bp.boss || bp.giant) {
           // The giant boss sets two traps every round, on the richest doors it can see.
           var open2 = L.activeTiles(L.markUsed(usedOf(lr.round), L.blockedDoors(lr.round)))
             .filter(function (i) { return i !== mv.claim && i !== mv.trap; });
@@ -2314,7 +2372,7 @@ var FIREBASE_CONFIG = {
           cur.players.boss = { name: bs.name, bot: true, boss: true, ready: true, online: true, seat: 99, joinedAt: now(),
             hero: 'knight', level: 'hard', style: 'topTrap', color: null, crest: bs.crest, title: 'Raid Boss', icon: bs.icon };
         }
-        cur.duel = null; cur.preBout = null; cur.caps = null; cur.out = null; cur.ultm = null; cur.chill = null;
+        cur.duel = null; cur.preBout = null; cur.caps = null; cur.out = null; cur.hits = null; cur.ultm = null; cur.chill = null;
         cur.hz = cur.hazard === 'random' ? L.HAZARD_IDS[Math.floor(Math.random() * L.HAZARD_IDS.length)] : (L.HAZARDS[cur.hazard] || cur.hazard === 'all' ? cur.hazard : null);
         cur.wx = null;   // weather was retired in 7.2
         if (mode.tourney) {
@@ -2441,7 +2499,13 @@ var FIREBASE_CONFIG = {
         if (!mode.noPowers) ids.forEach(function (id) { cur.ultm[id] = ult[id] ? 0 : Math.min(L.ULT_CHARGE, (cur.ultm[id] || 0) + 1); });
         if (mode.hardcore) {
           cur.out = cur.out || {};
-          ids.forEach(function (id) { if (out.perPlayer[id].outcome === 'trapped' && !out.perPlayer[id].transmuted) { cur.out[id] = 1; out.perPlayer[id].knockedOut = true; } });
+          cur.hits = cur.hits || {};
+          ids.forEach(function (id) {
+            if (out.perPlayer[id].outcome !== 'trapped' || out.perPlayer[id].transmuted) return;
+            cur.hits[id] = (cur.hits[id] || 0) + 1;
+            if (cur.hits[id] >= heartsOf(cur, id)) { cur.out[id] = 1; out.perPlayer[id].knockedOut = true; }
+            else out.perPlayer[id].heartLost = true;
+          });
         }
         if (mode.ctf) {
           cur.caps = cur.caps || {};
@@ -2516,7 +2580,14 @@ var FIREBASE_CONFIG = {
         } else {
           cur.winner = L.checkWinner(sc, mode.target) || null;
           if (mode.ctf && cur.caps) cur.winner = L.flagWinner(cur.caps, sc) || cur.winner;
-          if (mode.hardcore && cur.out && !cur.winner) {
+          if (mode.hardcore && mode.hearts && cur.out && !cur.winner) {
+            // Boss battle: you win when every boss is knocked out, and lose when you are.
+            var aliveH = ids.filter(function (id) { return !cur.out[id] && !cur.players[id].bot; });
+            var aliveB = ids.filter(function (id) { return !cur.out[id] && cur.players[id].bot; });
+            var pickBest = function (l) { l = l.length ? l : ids.slice(); l.sort(function (a, b) { return (sc[b] || 0) - (sc[a] || 0); }); return l[0]; };
+            if (!aliveH.length) cur.winner = pickBest(aliveB);
+            else if (!aliveB.length) cur.winner = pickBest(aliveH);
+          } else if (mode.hardcore && cur.out && !cur.winner) {
             var alive = ids.filter(function (id) { return !cur.out[id]; });
             var pool = alive.length ? alive : ids;
             if (alive.length <= 1) {
@@ -3279,7 +3350,7 @@ var FIREBASE_CONFIG = {
         '<span class="hp-shield">' + shieldSVG(lk[id].hex, lk[id].crest) + '<span class="hp-score">0</span></span>' +
         '<span class="hp-name">' + skinIc(r.players[id].sk) + (L.HEROES[r.players[id].hero] ? '<i class="hero-ic' + (r.players[id].hl ? ' look-' + r.players[id].hl : '') + '">' + L.HEROES[r.players[id].hero].icon + '</i>' : '') +
         esc(shortName(r, id) === 'You' ? 'You' : playerName(r, id)) + '</span>' +
-        '<span class="hp-tags"><span class="streak" hidden></span><span class="hp-cards" hidden></span><span class="hp-off" hidden>offline</span></span>' +
+        '<span class="hp-hearts" hidden></span><span class="hp-tags"><span class="streak" hidden></span><span class="hp-cards" hidden></span><span class="hp-off" hidden>offline</span></span>' +
         '<span class="emote-bubble" hidden></span></div>';
     }).join('');
     displayedScores = {};
@@ -3333,6 +3404,11 @@ var FIREBASE_CONFIG = {
       hp.querySelector('.hp-off').hidden = p.bot || p.online;
       hp.classList.toggle('offline', !p.bot && !p.online);
       hp.classList.toggle('out', !!(r.out && r.out[id]));
+      var hh = hp.querySelector('.hp-hearts'), hm = modeOf(r);
+      if (hh) {
+        hh.hidden = !hm.hearts || r.status === 'lobby';
+        if (hm.hearts) { var full = heartsOf(r, id), lost = Math.min(full, (r.hits && r.hits[id]) || 0); hh.innerHTML = Array(full - lost + 1).join('<i class="ht"></i>') + Array(lost + 1).join('<i class="ht lost"></i>'); }
+      }
       // Close to victory: the shield glows, and everyone hears about it once.
       var sc = (r.scores && r.scores[id]) || 0, target = modeOf(r).target;
       var near = !r.teams && r.status === 'playing' && sc >= target - NEAR_WIN && sc < target;
@@ -3561,6 +3637,7 @@ var FIREBASE_CONFIG = {
         if (p.drained && tileEl(p.claim)) floatText(tileEl(p.claim), '🪦 drained +' + p.drained, 'plus', 0.6);
         if (p.ultGain && tileEl(p.claim)) { floatText(tileEl(p.claim), '🌩️ TRIPLE!', 'plus', 0.2); FX.burstAt(tileEl(p.claim), 'gold', 60); }
         if (p.knockedOut && tileEl(p.claim)) floatText(tileEl(p.claim), '❤️ OUT!', 'minus', 0.7);
+        else if (p.heartLost && tileEl(p.claim)) floatText(tileEl(p.claim), '💔 −1 heart', 'minus', 0.7);
         if (p.warded && tileEl(p.claim)) floatText(tileEl(p.claim), '🔰 warded!', 'plus', 0.3);
         if (p.chilled && tileEl(p.claim)) floatText(tileEl(p.claim), '🥶 frozen next round', 'minus', 0.6);
         if (p.swapWith && tileEl(p.claim)) { floatText(tileEl(p.claim), '🎭 gold swapped!', 'plus', 0.6); FX.burstAt(tileEl(p.claim), 'curse', 30); }
@@ -3682,6 +3759,7 @@ var FIREBASE_CONFIG = {
     if (me.drained) mine += ' · 🪦 drained ' + me.drained;
     if (me.ultGain) mine += ' · 🌩️ triple gold!';
     if (me.knockedOut) mine = '❤️ Trapped! You’re out of the battle';
+    else if (me.heartLost) mine = '💔 Trapped! You lost a heart';
     if (me.chained != null) mine += ' · ⛓️ chain bonus';
     if (me.warded) mine += ' · 🔰 the trap fizzled';
     if (me.chilled) mine += ' · 🥶 you sit out next round';
@@ -4829,6 +4907,7 @@ var FIREBASE_CONFIG = {
         else if (remote && (remote._t || 0) > (local._t || 0)) next = remote;
         store('tb-uid', u.uid);
         ready = true;
+        if (!name && !(remote && remote._n) && u.displayName) { name = u.displayName.split(' ')[0].slice(0, 14); store('tb-name', name); var inp = $('input-name'); if (inp && !inp.value) inp.value = name; }
         if (next) {
           var n = next._n || name;
           delete next._n;
@@ -4866,15 +4945,21 @@ var FIREBASE_CONFIG = {
       if (/network/.test(c)) return 'No connection. Try again in a moment.';
       return (e && e.message) || 'Sign-in failed.';
     }
-    function signIn() {
-      load().then(function () {
-        var pr = new firebase.auth.GoogleAuthProvider();
-        return firebase.auth().signInWithPopup(pr).catch(function (e) {
-          if (/popup-blocked|operation-not-supported|web-storage/.test((e && e.code) || '')) return firebase.auth().signInWithRedirect(pr);
-          throw e;
-        });
-      }).catch(function (e) { var m = why(e); if (m) toast('☁️ ' + m); diag('account', (e && e.code) + ' ' + (e && e.message)); });
+    function popup() {
+      var pr = new firebase.auth.GoogleAuthProvider();
+      return firebase.auth().signInWithPopup(pr).catch(function (e) {
+        if (/popup-blocked|operation-not-supported|web-storage/.test((e && e.code) || '')) return firebase.auth().signInWithRedirect(pr);
+        throw e;
+      });
     }
+    function fail(e) { var m = why(e); if (m) toast('☁️ ' + m); diag('account', (e && e.code) + ' ' + (e && e.message)); }
+    /** One tap: the sign-in code is fetched ahead of time, so the Google window opens straight from the tap (no blocked popup). */
+    function signIn() {
+      if (!usable) return;
+      if (window.firebase && firebase.auth && loading) { try { popup().catch(fail); } catch (e) { fail(e); } return; }
+      load().then(popup).catch(fail);
+    }
+    function warm() { if (usable && !user) load().catch(function () {}); }
     row.addEventListener('click', function () {
       if (!usable) return;
       if (user) {
@@ -4882,16 +4967,19 @@ var FIREBASE_CONFIG = {
       } else signIn();
     });
     // Already signed in on this device: reconnect quietly once the game has loaded.
-    if (usable && store('tb-uid')) setTimeout(function () { load().catch(function () {}); }, 1500);
-    return { push: function () { push(false); }, signedIn: function () { return !!user; }, usable: usable, signIn: signIn,
+    if (usable && store('tb-uid')) setTimeout(function () { load().catch(function () {}); }, 300);
+    return { push: function () { push(false); }, signedIn: function () { return !!user || !!store('tb-uid'); }, usable: usable, signIn: signIn, warm: warm,
       onChange: function (f) { watchers.push(f); } };
   })();
 
   // Ask players to sign in so their progress is safe (after the tutorial, until they do or say "not now" twice).
   function syncSignin() {
     var later = profile.signLater || 0;
-    $('signin-card').hidden = !Account.usable || Account.signedIn() || !profile.tutDone || later >= 2 || (later === 1 && (profile.games || 0) < 3);
+    var card = $('signin-card');
+    card.hidden = !Account.usable || Account.signedIn() || !profile.tutDone || later >= 2 || (later === 1 && (profile.games || 0) < 3);
+    if (!card.hidden) Account.warm();
   }
+  $('btn-settings') && $('btn-settings').addEventListener('click', function () { Account.warm(); });
   $('btn-signin').addEventListener('click', function () { Account.signIn(); });
   $('signin-x').addEventListener('click', function () { profile.signLater = (profile.signLater || 0) + 1; saveProfile(); syncSignin(); toast('You can sign in any time from ⚙️ Settings.'); });
   Account.onChange(syncSignin);
@@ -4921,7 +5009,7 @@ var FIREBASE_CONFIG = {
     var c = room && room.campaign;
     if (typeof c !== 'number') return;
     leaveRoom();
-    createRoom(true, c + 1);
+    Story.play(L.CAMPAIGN[c + 1], L.CAMPAIGN[c + 1].intro, function () { createRoom(true, c + 1); }, 'Fight! ⚔');
   });
   $('btn-climb-map').addEventListener('click', function () { leaveRoom(); renderFloors(); $('modal-climb').hidden = false; });
 
@@ -4961,6 +5049,7 @@ var FIREBASE_CONFIG = {
       if (st && r.campaign + 1 > profile.climb.best) profile.climb.best = Math.min(L.CAMPAIGN.length - 1, r.campaign + 1);
       if (st && r.campaign === L.CAMPAIGN.length - 1) climbTop = true;
       climbNote = st ? '★★★'.slice(0, st) + ' Floor ' + L.CAMPAIGN[r.campaign].id + ' cleared! ' : '';
+      if (st && !had) { var fl = L.CAMPAIGN[r.campaign]; setTimeout(function () { if ($('modal-story').hidden) Story.play(fl, fl.outro, null, fl.final ? 'The end 👑' : 'Continue ▶'); }, 2600); }
     }
     profile.purse += gain;
     saveProfile();

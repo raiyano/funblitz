@@ -34,7 +34,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '8.3.0';
+    var BUILD = '8.4.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -176,9 +176,9 @@
       document.head.appendChild(l);
     })();
   </script>
-  <link rel="preload" href="app.min.js?v=8.3.0" as="script">
-  <link rel="preload" href="game-logic.min.js?v=8.3.0" as="script">
-  <link rel="stylesheet" href="style.min.css?v=8.3.0">
+  <link rel="preload" href="app.min.js?v=8.4.0" as="script">
+  <link rel="preload" href="game-logic.min.js?v=8.4.0" as="script">
+  <link rel="stylesheet" href="style.min.css?v=8.4.0">
 </head>
 <body>
   <div class="net-banner" id="net-banner" hidden role="status"></div>
@@ -281,9 +281,8 @@
           </div>
 
           <div class="signin-card" id="signin-card" hidden>
-            <span class="lc-ic">☁️</span>
-            <span class="lc-t"><b>Save your progress</b><small>Sign in with Google so your gold, levels and castle are never lost.</small></span>
-            <button class="btn primary sm" id="btn-signin">Sign in</button>
+            <span class="lc-t"><b>Save your progress</b><small>One tap. Your gold, levels and castle are never lost.</small></span>
+            <button class="g-btn" id="btn-signin"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.4 0 24 0 14.6 0 6.6 5.4 2.7 13.3l8 6.2C12.6 13.6 17.9 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.7 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-8-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l8-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.1 0-11.4-4.1-13.3-9.7l-8 6.2C6.6 42.6 14.6 48 24 48z"/></svg><span>Continue with Google</span></button>
             <button class="icon-btn sc-x" id="signin-x" aria-label="Not now">&times;</button>
           </div>
           <button class="learn-card" id="btn-learn" hidden>
@@ -314,7 +313,7 @@
             <p class="busy-note" id="busy-note"></p>
           </div>
 
-          <button class="wide-tile" id="btn-climb"><span class="wt-ic">🏯</span><span class="wt-t"><b>Story: Castle Climb</b><small>Beat 8 bosses, one floor at a time</small></span><span class="wt-go">›</span></button>
+          <button class="wide-tile" id="btn-climb"><span class="wt-ic">🏯</span><span class="wt-t"><b>Story: Castle Climb</b><small>Stop Morvane and win back the crown</small></span><span class="wt-go">›</span></button>
 
           <div class="quest-card" id="quest-card">
             <div class="quest-top"><span class="quest-label">Today's quest</span><span class="quest-streak" id="quest-streak"></span></div>
@@ -354,7 +353,7 @@
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v8.3.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v8.4.0</span></p>
       </div>
       <nav class="tabbar" id="tabbar" aria-label="Main menu">
         <button class="tab on" data-tab="play"><span>⚔️</span>Play</button>
@@ -651,9 +650,20 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="climb-title">
       <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
-      <h3 id="climb-title">Castle Climb</h3>
-      <p class="modal-sub">Fight your way up the castle, floor by floor. Each boss has its own tricks. Win flawlessly for 3 stars.</p>
+      <h3 id="climb-title">Story: Castle Climb</h3>
+      <p class="modal-sub">Morvane the Trap-Weaver stole the Queen’s crown. Climb floor by floor, free his servants and win it back. ❤️ floors are boss battles. Win flawlessly for 3 stars.</p>
       <ol class="floors" id="floors"></ol>
+    </div>
+  </div>
+
+  <!-- Story scenes -->
+  <div class="modal story-modal" id="modal-story" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="story-box" role="dialog" aria-modal="true" aria-live="polite">
+      <p class="story-chap" id="story-chap"></p>
+      <div class="story-who"><span class="story-face" id="story-face"></span><span class="story-id"><b id="story-name"></b><small id="story-role"></small></span></div>
+      <p class="story-line" id="story-line"></p>
+      <div class="story-btns"><button class="btn ghost sm" id="story-skip">Skip</button><span class="story-dots" id="story-dots"></span><button class="btn primary sm" id="story-next">Next ▶</button></div>
     </div>
   </div>
 
@@ -887,8 +897,8 @@
     }
   </script>
   <!-- The game loads the small (minified) copies. Edit the plain files, then run: node tools/build.js -->
-  <script src="game-logic.min.js?v=8.3.0"></script>
-  <script src="net.min.js?v=8.3.0"></script>
-  <script src="app.min.js?v=8.3.0"></script>
+  <script src="game-logic.min.js?v=8.4.0"></script>
+  <script src="net.min.js?v=8.4.0"></script>
+  <script src="app.min.js?v=8.4.0"></script>
 </body>
 </html>

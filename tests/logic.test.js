@@ -293,6 +293,7 @@ test('8.2 new heroes, ultimate, card upgrades, modes, chapter 2', () => {
   const rp = r2({ a: { claim: 3, card: 'rush' }, b: { claim: 0 } }, {}, { cards: { a: 'rush' }, cardUp: { a: 'rush' } });
   assert.equal(rp.perPlayer.a.delta, 12);
   assert.equal(L.MODE_IDS.length, 14); assert.ok(L.MODES.hardcore.hardcore && L.MODES.arena.arena);
-  assert.equal(L.CAMPAIGN.length, 13); assert.equal(L.CAMPAIGN[12].chapter, 2);
+  assert.equal(L.CAMPAIGN.length, 18); assert.equal(L.CAMPAIGN[12].chapter, 2); assert.equal(L.CAMPAIGN[17].chapter, 3);
+  L.CAMPAIGN.forEach(function (f) { assert.ok(f.intro && f.intro.length && f.outro && f.outro.length, "story for floor " + f.id); f.intro.concat(f.outro).forEach(function (l) { assert.ok(l[0] === "you" || l[0] === "boss" || (l[0] === "boss2" && f.boss.length > 1) || L.CAST[l[0]], "speaker " + l[0]); }); });
   assert.equal(L.HERO_IDS.length, 7); L.HERO_IDS.forEach(id => assert.ok(L.HERO_STORY[id] && L.HERO_EMOTE[id]));
 });
