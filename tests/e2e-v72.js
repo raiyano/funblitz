@@ -31,6 +31,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   assert.equal(await S.locator('[data-wx]').count(), 0, 'weather removed');
   assert.match(await S.textContent('[data-map="dungeon"]'), /🔒 100/);
   assert.ok(await S.locator('[data-hz="all"]').isDisabled());
+  await S.click('#btn-field');
   await S.click('[data-map="dungeon"]');                       // can't afford
   assert.equal((await room()).map, 'hall');
   await S.evaluate(() => { window.__tb.profile.purse = 300; });
@@ -42,11 +43,12 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   assert.ok(await S.evaluate(() => window.__tb.profile.unlocks.map.dungeon));
   assert.doesNotMatch(await S.textContent('[data-map="dungeon"]'), /🔒/);
   await shot('v72-02-lobby-unlocked');
+  await S.click('#modal-field .modal-x');
   // vote: only Classic is open at level 1
   await S.click('#btn-ready');
   await S.waitForSelector('#screen-vote.active');
   await S.waitForTimeout(1500);
-  assert.equal(await S.locator('.mode-card.locked').count(), 16);
+  assert.equal(await S.locator('.mode-card.locked').count(), 17);
   await S.click('.mode-card[data-mode="raid"]');
   assert.ok(!((await room()).vote.picks || {})[await S.evaluate(() => window.__tb.myId)], 'locked mode cannot be voted');
   await shot('v72-03-vote-locked');

@@ -33,7 +33,7 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   await shot(S, 'v811-02-gear-empty');
   await S.click('#modal-gear .modal-x');
   // one-thumb mode: windows open as bottom sheets with a big Close button
-  await S.click('#btn-settings');
+  await S.click('#btn-settings'); await S.click('#set-tabs [data-st="look"]');
   await S.click('#set-thumb');
   assert.ok(await S.evaluate(() => document.body.classList.contains('thumb')));
   assert.ok(await S.locator('#modal-settings .thumb-close').isVisible());

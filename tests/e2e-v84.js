@@ -31,7 +31,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   assert.equal(await S.locator('#floors li.bossfight').count(), 12);
   await shot('v84-02-chapters');
   // intro scene for the Tower Top boss battle
-  await S.click('#floors button[data-floor="7"]');
+  await S.click('#floors button[data-floor="7"]'); await S.click('#climb-go'); await S.waitForTimeout(1700);
   await S.waitForSelector('#modal-story:not([hidden])');
   assert.match(await S.textContent('#story-name'), /Dragon Lord/);
   await shot('v84-03-story');

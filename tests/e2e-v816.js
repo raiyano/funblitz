@@ -17,6 +17,8 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   await S.waitForTimeout(500);
   await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.climb.best = 10; p.purse = 0; });
   await S.click('#btn-court');
+  assert.equal(await S.locator('#court-body .court-step').count(), 5, 'the guide comes first');
+  await S.click('#court-body [data-go="court"]');
   // people: met characters open a profile, unmet ones are hidden
   assert.ok(await S.locator('#court-body [data-cast="wren"]').count());
   assert.ok(await S.locator('#court-body .cast-card.locked').count() >= 1, 'Ember not met yet');

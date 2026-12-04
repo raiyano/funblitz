@@ -22,7 +22,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   // a story choice (replaying floor 6's story)
   await S.click('#btn-climb');
   assert.equal(await S.locator('#floors .chapter-h').count(), 4);
-  await S.click('button[data-story="5"]');
+  await S.click('#floors button[data-floor="5"]'); await S.click('#climb-story');
   await S.waitForSelector('#modal-story:not([hidden])');
   assert.ok(await S.locator('#story-panel').isVisible());
   await S.click('#story-skip');                       // skipping still stops at the choice
@@ -34,13 +34,13 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.click('#story-next');
   await S.waitForSelector('#modal-story', { state: 'hidden' });
   // replaying again doesn't ask twice (or pay twice)
-  await S.click('button[data-story="5"]');
+  await S.click('#floors button[data-floor="5"]'); await S.click('#climb-story');
   await S.click('#story-skip');
   await S.waitForSelector('#modal-story', { state: 'hidden' });
   assert.equal(await S.evaluate(() => window.__tb.profile.purse), 20);
   await S.evaluate(() => { const st = window.__tb.profile.story; st.mort = 'mercy'; st.king = 'mercy'; st.witch = 'mercy'; });
   // the final boss: Morvane + a minion, fights across 3 boards
-  await S.click('#floors button[data-floor="17"]');
+  await S.click('#floors button[data-floor="17"]'); await S.click('#climb-go'); await S.waitForTimeout(1700);
   await S.waitForSelector('#sp-stamp:not([hidden])');
   assert.match(await S.textContent('#sp-stamp'), /FINAL BOSS/);
   await shot('v85-02-boss-intro');

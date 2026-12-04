@@ -25,8 +25,8 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
 
   // --- Treasure Hunt: A hosts, B joins by code
   await A.click('#btn-arcade');
-  assert.equal(await A.locator('#ar-online [data-host]').count(), 3);
-  await A.click('#ar-online [data-host="hunt"]');
+  assert.equal(await A.locator('#arcade-list [data-host]').count(), 3);
+  await A.click('#arcade-list [data-host="hunt"]');
   await A.waitForSelector('#ar-code');
   const code = (await A.textContent('#ar-code')).trim();
   assert.match(code, /^[A-Z2-9]{4}$/);
@@ -62,7 +62,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
 
   // --- Memory Duel (joined from a shared link)
   await A.click('#btn-arcade');
-  await A.click('#ar-online [data-host="memory"]');
+  await A.click('#arcade-list [data-host="memory"]');
   await A.waitForSelector('#ar-code');
   const code2 = (await A.textContent('#ar-code')).trim();
   await B.evaluate(c => window.__arcadeJoin(c), code2);
@@ -88,7 +88,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
 
   // --- Dragon's Hoard: open a door, bank, turn passes
   await A.click('#btn-arcade');
-  await A.click('#ar-online [data-host="hoard"]');
+  await A.click('#arcade-list [data-host="hoard"]');
   await A.waitForSelector('#ar-code');
   const code3 = (await A.textContent('#ar-code')).trim();
   await B.evaluate(c => window.__arcadeJoin(c), code3);

@@ -515,17 +515,22 @@
   $('ar-close').addEventListener('click', close);
   function menu() {
     var st = stats();
-    $('arcade-list').innerHTML = Object.keys(G).map(function (k) {
+    var tag = { hunt: 'Find the hidden chest', hoard: 'Push your luck', memory: 'Match the pairs' };
+    $('arcade-list').innerHTML = '<div class="ar-cards">' + Object.keys(G).map(function (k, n) {
       var g = G[k], s = st[k];
-      return '<button class="wide-tile ar-pick" data-game="' + k + '"><span class="wt-ic">' + g.icon + '</span><span class="wt-t"><b>' + esc(g.name) + '</b><small>' + esc(g.desc) + '</small>' +
-        '<small class="ar-rec">' + (s ? 'Won ' + s.w + ' of ' + s.p : 'New!') + ' · win +' + g.win + ' 🪙</small></span><span class="wt-go">▶</span></button>';
-    }).join('') +
-      '<div class="ar-online" id="ar-online"><b>🌐 Play a friend online</b><small>Open a table and send the code, or type a friend’s code.</small>' +
-      '<div class="ar-hostrow">' + Object.keys(G).map(function (k) { return '<button class="btn secondary sm" data-host="' + k + '">' + G[k].icon + ' ' + esc(G[k].name) + '</button>'; }).join('') + '</div>' +
+      return '<div class="ar-pick ar-card g-' + k + '" style="--n:' + n + '"><span class="arc-ic">' + api.ic(g.icon) + '</span><b>' + esc(g.name) + '</b>' +
+        '<small>' + tag[k] + '</small><span class="arc-rec">' + (s ? '🏆 ' + s.w + '/' + s.p : '✨ New') + '</span>' +
+        '<button class="arc-btn bot" data-game="' + k + '">🤖 vs Bot</button><button class="arc-btn friend" data-host="' + k + '">👥 vs Friend</button>' +
+        '<button class="arc-how" data-how="' + k + '" aria-label="How to play ' + esc(g.name) + '">?</button></div>';
+    }).join('') + '</div>' +
+      '<p class="arc-rule" id="arc-rule">Tap ? on a game to see how it works. Wins pay gold!</p>' +
+      '<div class="ar-online" id="ar-online"><b>👥 Got a friend’s code?</b>' +
       '<div class="ar-joinrow"><input id="ar-join-code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE" aria-label="Friend’s table code"><button class="btn primary sm" data-join>Join</button></div></div>';
     $('modal-arcade').hidden = false;
   }
   $('arcade-list').addEventListener('click', function (e) {
+    var hw = e.target.closest('[data-how]');
+    if (hw) { var gg = G[hw.dataset.how], r = $('arc-rule'); r.innerHTML = '<b>' + gg.icon + ' ' + esc(gg.name) + ':</b> ' + esc(gg.desc) + ' Win: +' + gg.win + ' 🪙'; r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop'); api.sound('tap'); return; }
     var h = e.target.closest('[data-host]');
     if (h) { host(h.dataset.host); return; }
     if (e.target.closest('[data-join]')) { join($('ar-join-code').value); return; }

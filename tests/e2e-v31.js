@@ -90,7 +90,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   assert.ok(lay[0] <= lay[1], 'no sideways scroll');
   await S.click('#btn-leave-result');
   await S.waitForSelector('#screen-home.active');
-  await S.click('#btn-armory');
+  await S.click('[data-tab="progress"]'); await S.click('#btn-trophies'); await S.click('#trophy-tabs [data-tt="deeds"]');
   await S.waitForTimeout(300);
   await S.evaluate(() => document.getElementById('deeds').scrollIntoView({ block: 'center' }));
   await shot(S, 'v31-06-armory-deeds');

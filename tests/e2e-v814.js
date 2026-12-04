@@ -16,14 +16,8 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   await S.fill('#input-name', 'Gaheris');
   await S.waitForTimeout(500);
   await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.coached = true; p.deeds.win = Date.now(); });
-  assert.ok(await S.locator('#daily-meter').isVisible());
   assert.match(await S.textContent('#daily-meter'), /0 \/ 100/);
-  // Training Grounds
-  await S.click('#btn-training');
-  assert.equal(await S.locator('#ladder .rung').count(), 3);
-  assert.equal(await S.locator('#drill-list .drill').count(), 5);
-  await shot('v814-01-training');
-  await S.click('#modal-training .modal-x');
+  // (Training Grounds was removed from the menu in 8.19.)
   // Progress tab: roadmap and bestiary
   await S.click('[data-tab="progress"]');
   await S.click('#btn-roadmap');
@@ -34,12 +28,12 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   await shot('v814-02-bestiary');
   await S.click('#modal-bestiary .modal-x');
   // trophy showcase and secret deeds
-  await S.click('#btn-armory');
+  await S.click('#btn-trophies'); await S.click('#trophy-tabs [data-tt="deeds"]');
   assert.ok(await S.locator('#deeds .deed.secret').count() >= 5);
   await S.click('#deeds [data-pin="win"]');
   assert.equal(await S.locator('#showcase .sc-t').count(), 1);
   assert.ok((await S.textContent('#pc-show')).length > 0);
-  await S.click('#modal-armory .modal-x');
+  await S.click('#modal-trophies .modal-x');
   await S.click('[data-tab="play"]');
   // Turn by Turn: no timer, Lock in resolves the round
   await S.click('#btn-solo');

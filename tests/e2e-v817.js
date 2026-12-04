@@ -22,8 +22,8 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   await S.click('#castle-tabs [data-cv="realm"]');
   assert.ok(await S.locator('#realm-view').isVisible());
   assert.ok(await S.locator('#castle-view').isHidden());
-  assert.equal(await S.locator('.rl-season').count(), 1);
-  assert.match(await S.textContent('.rl-season'), /Winter/, 'December is winter');
+  assert.equal(await S.locator('.rv-scene.s-winter').count(), 1, 'December is winter');
+  assert.match(await S.textContent('#realm-view'), /Winter/);
   await shot('v817-01-kingdom');
   // pretend 5 hours passed, then collect
   await S.evaluate(() => { window.__tb.profile.realm.t -= 5 * 3600000; window.__tb.profile.realm.guards = 3; });
@@ -41,14 +41,17 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   assert.ok(await S.evaluate(() => !!window.__tb.profile.realm.fed));
   assert.ok(await S.locator('[data-r="feed"][disabled]').count());
   // upgrade the farm
+  await S.click('#realm-tabs [data-rt="build"]');
   before = await S.evaluate(() => window.__tb.profile.purse);
   await S.click('[data-rb="farm"]');
   assert.equal(await S.evaluate(() => window.__tb.profile.realm.b.farm), 2);
   assert.ok(await S.evaluate(b => window.__tb.profile.purse < b, before));
   // tax setting
+  await S.click('#realm-tabs [data-rt="village"]');
   await S.click('[data-tax="low"]');
   assert.equal(await S.evaluate(() => window.__tb.profile.realm.tax), 'low');
   // council: once per day
+  await S.click('#realm-tabs [data-rt="council"]');
   await S.locator('#realm-council [data-council]').first().click();
   assert.ok(await S.evaluate(() => !!window.__tb.profile.realm.council));
   assert.equal(await S.locator('#realm-council [data-council]').count(), 0);
@@ -58,6 +61,7 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   assert.equal(await S.locator('[data-law]').count(), 0);
   // market + trade road
   await S.evaluate(() => { window.__tb.profile.realm.iron = 20; });
+  await S.click('#realm-tabs [data-rt="trade"]');
   before = await S.evaluate(() => window.__tb.profile.purse);
   await S.click('[data-sell="iron"]');
   assert.equal(await S.evaluate(b => window.__tb.profile.purse - b, before), 8);
@@ -65,6 +69,7 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   assert.ok(await S.evaluate(() => !!window.__tb.profile.realm.routes.ABC123));
   // hire a guard (room permitting)
   await S.evaluate(() => { window.__tb.profile.realm.guards = 0; });
+  await S.click('#realm-tabs [data-rt="village"]');
   await S.click('[data-r="guard"]');
   assert.equal(await S.evaluate(() => window.__tb.profile.realm.guards), 1);
   await shot('v817-02-kingdom-after');

@@ -35,10 +35,11 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   assert.ok(await S.locator('#dot-shop').isHidden());
   // settings: simple and advanced tabs, simple mode
   await S.click('#btn-settings');
+  await S.click('#set-tabs [data-st="look"]');
   assert.ok(await S.locator('#set-svol').isHidden());
-  await S.click('#set-tabs [data-st="advanced"]');
+  await S.click('#set-tabs [data-st="sound"]');
   assert.ok(await S.locator('#set-svol').isVisible());
-  await S.click('#set-tabs [data-st="simple"]');
+  await S.click('#set-tabs [data-st="look"]');
   await S.click('#set-simple');
   assert.ok(await S.evaluate(() => document.body.classList.contains('simple')));
   await shot('v89-02-settings');

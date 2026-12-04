@@ -1,6 +1,8 @@
-# Trapdoor Blitz: Castle Edition (v8.18.0)
+# Trapdoor Blitz: Castle Edition (v8.19.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.19 (simpler, less scrolling): the home screen fits a small phone (a short logo, Story, the Court and the Arcade as three small cards, and a top bar of five equal round buttons with your level on the shield). Settings has five short tabs (Sound, Music, Look, Save, More) with bigger, darker text. Kingdom and Progress are two-column card grids. The vs-computer screen shows players, skill, hero and one "Battlefield" button (halls, events and hazards moved into that pop-up), with a round back button. Training Grounds was removed from the menu. Banner & Crest now shows each crest properly (a duplicate icon id made every crest look the same) and fits one screen; deeds moved to the Trophy Hall, which has Stats, Trophies and Deeds tabs. Shop items show a real door in each skin and animated trap and victory previews. My Castle's Kingdom has a living village scene and four short tabs. Castle Climb and the Unlock Roadmap are winding roads from top to bottom, with a boss-battle intro. The Bestiary is a tap-to-see gallery, the Training Checklist shows the next lesson first, and the Season Pass has a tier medal, an animated bar and a swipeable reward track. Queen Amara's Court opens with a guide to what each part does. `tools/look.js` takes phone-size screenshots for checking layouts.
 
 New in 8.18 (online Arcade): the Arcade window now has **Play a friend online**. Open a table for Treasure Hunt, Dragon's Hoard or Memory Duel, then send the 4-letter code or link (`?arcade=CODE`); your friend types the code (in the Arcade or the normal Join box) or opens the link. Turns sync live through the same `rooms/` node the battles use, so no new database rules are needed. Rematch swaps who starts, and if one player leaves the other is told. Wins pay the same gold as beating Sir Botsworth. Note: the game state lives in the shared database, so a determined player could peek at it; it's meant for friendly games.
 
@@ -290,17 +292,25 @@ Open `http://localhost:8080` in two tabs. Create a room in one tab, then join it
     },
     "invites": {
       "$fc": { ".read": true, ".write": true }
+    },
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
     }
   }
 }
 ```
+
+The same rules are in `database.rules.json`. They cover everything the game uses: battle rooms and Arcade tables (`rooms`), timed moves (`moves`), the friends list (`presence`, `invites`) and Google saves (`profiles`).
 
 ### Google sign-in (optional, 7.1)
 
 1. Firebase console → **Build → Authentication** → **Get started**.
 2. **Sign-in method** tab → **Google** → turn on **Enable**, pick a support email → **Save**.
 3. **Settings** tab → **Authorized domains** → **Add domain** → `raiyano.github.io` (or wherever you host).
-4. Realtime Database → **Rules**: add this next to `presence` and `invites`, then **Publish**:
+4. The `profiles` rule below is already part of the full rules above (and `database.rules.json`):
 
 ```json
     "profiles": {

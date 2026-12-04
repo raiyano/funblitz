@@ -22,13 +22,13 @@ fs.mkdirSync(SHOTS, { recursive: true });
   assert.equal(p0.purse, 0); assert.equal(p0.games, 9);
   assert.equal(await S.getAttribute('#net-dot', 'data-s'), 'ok');
   // settings: advanced tools
-  await S.click('#btn-settings'); await S.click('#set-tabs [data-st="advanced"]');
+  await S.click('#btn-settings'); await S.click('#set-tabs [data-st="save"]');
   const [dl] = await Promise.all([S.waitForEvent('download'), S.click('#set-backup')]);
   const file = path.join(os.tmpdir(), 'tb-backup.json');
   await dl.saveAs(file);
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.equal(saved.app, 'trapdoor-blitz'); assert.equal(saved.profile.wins, 9);
-  await S.click('#set-perf');
+  await S.click('#set-tabs [data-st="look"]'); await S.click('#set-perf'); await S.click('#set-tabs [data-st="save"]');
   assert.equal(await S.evaluate(() => localStorage.getItem('tb-perf')), 'on');
   assert.ok(await S.evaluate(() => document.documentElement.classList.contains('lite')));
   await S.click('#set-offline');
@@ -47,7 +47,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
   }));
   assert.equal(pick, 'best');
   // delete my data: two taps, then a fresh start
-  await S.click('#btn-settings'); await S.click('#set-tabs [data-st="advanced"]');
+  await S.click('#btn-settings'); await S.click('#set-tabs [data-st="save"]');
   await S.click('#set-delete');
   assert.ok(await S.evaluate(() => !!localStorage.getItem('tb-profile')), 'first tap only asks');
   await S.click('#set-delete');

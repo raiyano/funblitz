@@ -52,7 +52,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.click('#btn-leave-lobby');
   await S.waitForSelector('#screen-home.active');
   assert.ok(await S.locator('#btn-learn').isHidden(), 'tutorial card hides after finishing');
-  await S.click('#btn-settings');
+  await S.click('#btn-settings'); await S.click('#set-tabs [data-st="help"]');
   assert.ok(await S.locator('#set-tutorial').isVisible(), 'replay lives in Settings');
   await S.click('#modal-settings .modal-x');
   // help: one topic open at a time

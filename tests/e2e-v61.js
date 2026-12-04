@@ -60,16 +60,18 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await A.click('#modal-pass .modal-x');
   // ---- trophies + profile card
   await A.click('#btn-trophies');
+  await A.click('#trophy-tabs [data-tt="trophies"]');
   assert.ok(await A.locator('.trophy').count() >= 30);
   assert.ok(await A.locator('.trophy.got').count() >= 1);
   await shot(A, 'v61-03-trophies');
+  await A.click('#trophy-tabs [data-tt="stats"]');
   await A.click('#btn-card-2');
   const px = await A.evaluate(() => { const c = document.getElementById('profile-canvas'); const d = c.getContext('2d').getImageData(540, 330, 1, 1).data; return d[3]; });
   assert.equal(px, 255, 'card is drawn');
   await shot(A, 'v61-04-card');
   await A.click('#modal-card .modal-x');
   // ---- themes
-  await A.click('#btn-settings'); await A.click('#set-tabs [data-st="advanced"]');
+  await A.click('#btn-settings'); await A.click('#set-tabs [data-st="look"]');
   await A.click('[data-theme="holiday"]');
   assert.equal(await A.evaluate(() => document.documentElement.getAttribute('data-theme')), 'holiday');
   await A.click('#modal-settings .modal-x');

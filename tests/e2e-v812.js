@@ -22,7 +22,7 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   await shot('v812-01-home');
   // soft clicks setting and the piano track
   await S.click('#btn-settings');
-  await S.click('#set-tabs [data-st="advanced"]');
+  await S.click('#set-tabs [data-st="help"]');
   assert.match(await S.textContent('#set-soft'), /On/);
   await S.click('#set-soft');
   assert.equal(await S.evaluate(() => localStorage.getItem('tb-soft')), '0');

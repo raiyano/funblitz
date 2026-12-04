@@ -38,7 +38,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.click('.ware[data-id="meteor"]');                     // 70 > 25: refused
   assert.equal(await S.evaluate(() => window.__tb.profile.equip.dance), 'phoenix');
   await S.click('#modal-shop .modal-x');
-  assert.match(await S.textContent('#purse-top'), /25/); assert.equal(await S.locator('#purse-top use[href="#i-gem"]').count(), 1);
+  assert.match(await S.getAttribute('#purse-top', 'title'), /25 gems/);
   // magic doors show up outside Classic
   await S.click('[data-tab="play"]');
   await S.click('#btn-solo');

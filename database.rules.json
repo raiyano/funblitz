@@ -1,0 +1,35 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": true,
+        ".write": true,
+        ".validate": "$code.matches(/^[A-HJ-NP-Z2-9]{4}$/)"
+      }
+    },
+    "moves": {
+      "$code": {
+        ".read": true,
+        "$round": {
+          "$pid": {
+            ".write": "!newData.exists() || now < root.child('rooms').child($code).child('round/deadline').val() + 750",
+            ".validate": "!newData.exists() || newData.hasChildren()"
+          }
+        },
+        ".write": "!newData.exists()"
+      }
+    },
+    "presence": {
+      "$fc": { ".read": true, ".write": true }
+    },
+    "invites": {
+      "$fc": { ".read": true, ".write": true }
+    },
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}
