@@ -9,11 +9,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
   <title>Trapdoor Blitz: Castle Edition</title>
-  <meta name="description" content="A quick, free party game for 2 to 8 friends on any phone. Claim the gold, set the trap, outwit thy rivals. No download.">
+  <meta name="description" content="A quick, free party game for 2 to 8 friends on any phone. Claim the gold, set the trap, outwit your rivals. No download.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Trapdoor Blitz">
   <meta property="og:title" content="⚔️ Trapdoor Blitz: Castle Edition">
-  <meta property="og:description" content="Claim the gold. Set the trap. Outwit thy rivals. A free party game for 2 to 8 friends, right in the browser.">
+  <meta property="og:description" content="Claim the gold. Set the trap. Outwit your rivals. A free party game for 2 to 8 friends, right in the browser.">
   <meta property="og:url" content="https://raiyano.github.io/funblitz/">
   <meta property="og:image" content="https://raiyano.github.io/funblitz/og-image.jpg">
   <meta property="og:image:secure_url" content="https://raiyano.github.io/funblitz/og-image.jpg">
@@ -23,7 +23,7 @@
   <meta property="og:image:alt" content="Trapdoor Blitz: a castle board of gold trapdoors">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="⚔️ Trapdoor Blitz: Castle Edition">
-  <meta name="twitter:description" content="Claim the gold. Set the trap. Outwit thy rivals.">
+  <meta name="twitter:description" content="Claim the gold. Set the trap. Outwit your rivals.">
   <meta name="twitter:image" content="https://raiyano.github.io/funblitz/og-image.jpg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -34,7 +34,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '6.1.0';
+    var BUILD = '7.0.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -165,7 +165,7 @@
   <link rel="preconnect" href="https://fun-blitz-default-rtdb.firebaseio.com" crossorigin>
   <!-- Fonts load without blocking the first paint. -->
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=6.1.0">
+  <link rel="stylesheet" href="style.css?v=7.0.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -221,75 +221,99 @@
     <!-- ============================== HOME ============================== -->
     <section id="screen-home" class="screen active">
       <div class="home-wrap">
-        <button class="icon-btn sound-btn settings-btn" id="btn-settings" aria-label="Settings: sound, music, vibration">⚙️</button>
-        <button class="icon-btn help-btn" id="btn-help" aria-label="How to play">?</button>
+        <header class="topbar">
+          <button class="icon-btn sound-btn settings-btn" id="btn-settings" aria-label="Settings">⚙️</button>
+          <button class="profile-chip" id="btn-armory" aria-label="Your banner and rank">
+            <span class="pc-shield" id="pc-shield"></span>
+            <span class="pc-text"><b id="pc-title">Squire</b><small id="pc-sub">0 wins</small></span>
+          </button>
+          <span class="purse-chip" id="purse-top">0 🪙</span>
+          <button class="icon-btn help-btn" id="btn-help" aria-label="How to play">?</button>
+        </header>
 
-        <div class="logo">
-          <div class="crest" aria-hidden="true">
-            <svg class="crest-shield" viewBox="0 0 24 24"><use href="#i-shield" fill="url(#g-crimson)" stroke="url(#g-gold)" stroke-width="1.2"/></svg>
-            <svg class="crest-sword s1" viewBox="0 0 24 24"><use href="#i-sword" fill="url(#g-gold)"/></svg>
-            <svg class="crest-sword s2" viewBox="0 0 24 24"><use href="#i-sword" fill="url(#g-gold)"/></svg>
-            <svg class="crest-crown" viewBox="0 0 24 24"><use href="#i-crown" fill="url(#g-gold)"/></svg>
-          </div>
-          <h1><span class="t1">Trapdoor</span><span class="t2">Blitz</span></h1>
-          <p class="tagline">Claim the gold. Set the trap. Outwit thy rivals.</p>
-        </div>
-
-        <button class="profile-chip" id="btn-armory" aria-label="Open the armory">
-          <span class="pc-shield" id="pc-shield"></span>
-          <span class="pc-text"><b id="pc-title">Squire</b><small id="pc-sub">0 wins · tap to change banner</small></span>
-          <span class="pc-arrow">›</span>
-        </button>
-
-        <div class="parchment card">
-          <label class="field">
-            <span>Thy name</span>
-            <input id="input-name" type="text" maxlength="14" autocomplete="nickname"
-                   autocapitalize="words" spellcheck="false" placeholder="e.g. Sir Nova" enterkeyhint="go">
-          </label>
-
-          <button class="btn primary" id="btn-create">Create Room</button>
-          <button class="btn bot" id="btn-solo"><svg viewBox="0 0 24 24"><use href="#i-bot"/></svg>Play vs Computer</button>
-
-          <div class="divider"><span>or join a friend</span></div>
-
-          <div class="join-row">
-            <input id="input-code" type="text" maxlength="4" autocomplete="off"
-                   autocapitalize="characters" spellcheck="false" placeholder="CODE"
-                   inputmode="text" aria-label="Room code" enterkeyhint="go">
-            <button class="btn secondary" id="btn-join">Join Room</button>
+        <!-- ===== PLAY ===== -->
+        <div class="tab-panel on" data-panel="play">
+          <div class="logo">
+            <div class="crest" aria-hidden="true">
+              <svg class="crest-shield" viewBox="0 0 24 24"><use href="#i-shield" fill="url(#g-crimson)" stroke="url(#g-gold)" stroke-width="1.2"/></svg>
+              <svg class="crest-sword s1" viewBox="0 0 24 24"><use href="#i-sword" fill="url(#g-gold)"/></svg>
+              <svg class="crest-sword s2" viewBox="0 0 24 24"><use href="#i-sword" fill="url(#g-gold)"/></svg>
+              <svg class="crest-crown" viewBox="0 0 24 24"><use href="#i-crown" fill="url(#g-gold)"/></svg>
+            </div>
+            <h1><span class="t1">Trapdoor</span><span class="t2">Blitz</span></h1>
+            <p class="tagline">Grab the gold. Set traps. Beat your friends.</p>
           </div>
 
-          <p class="error" id="home-error" role="alert"></p>
-          <p class="busy-note" id="busy-note"></p>
+          <button class="learn-card" id="btn-learn" hidden>
+            <span class="lc-ic">🎓</span>
+            <span class="lc-t"><b>New here? Learn to play</b><small>A quick hands-on lesson. Takes 1 minute.</small></span>
+            <span class="lc-go">Start ▶</span>
+          </button>
+
+          <div class="parchment card play-card">
+            <label class="field">
+              <span>Your name</span>
+              <input id="input-name" type="text" maxlength="14" autocomplete="nickname"
+                     autocapitalize="words" spellcheck="false" placeholder="e.g. Sir Nova" enterkeyhint="go">
+            </label>
+
+            <button class="btn bot big-choice" id="btn-solo"><span class="bc-ic">🤖</span><span class="bc-t">Play vs Computer<small>Practice any time, no friends needed</small></span></button>
+            <button class="btn primary big-choice" id="btn-create"><span class="bc-ic">👥</span><span class="bc-t">Create Room<small>Get a code to share with friends</small></span></button>
+
+            <div class="divider"><span>got a room code?</span></div>
+            <div class="join-row">
+              <input id="input-code" type="text" maxlength="4" autocomplete="off"
+                     autocapitalize="characters" spellcheck="false" placeholder="CODE"
+                     inputmode="text" aria-label="Room code" enterkeyhint="go">
+              <button class="btn secondary" id="btn-join">Join</button>
+            </div>
+
+            <p class="error" id="home-error" role="alert"></p>
+            <p class="busy-note" id="busy-note"></p>
+          </div>
+
+          <button class="wide-tile" id="btn-climb"><span class="wt-ic">🏯</span><span class="wt-t"><b>Story: Castle Climb</b><small>Beat 8 bosses, one floor at a time</small></span><span class="wt-go">›</span></button>
+
+          <div class="quest-card" id="quest-card">
+            <div class="quest-top"><span class="quest-label">Today's quest</span><span class="quest-streak" id="quest-streak"></span></div>
+            <div class="quest-row"><b id="quest-text">…</b><span id="quest-prog">0/1</span></div>
+            <div class="quest-bar"><div class="quest-fill" id="quest-fill"></div></div>
+          </div>
         </div>
 
-        <div class="home-row">
-          <button class="home-tile" id="btn-climb"><span>🏯</span>Castle Climb</button>
-          <button class="home-tile" id="btn-shop"><span>🛒</span>Shop <small id="purse-home">0🪙</small></button>
-          <button class="home-tile" id="btn-friends"><span>👥</span>Friends <small id="friends-online"></small></button>
-        </div>
-        <div class="home-row">
-          <button class="home-tile" id="btn-castle"><span>🏰</span>My Castle <small id="castle-lv"></small></button>
-          <button class="home-tile" id="btn-pass"><span>🎟️</span>Season Pass <small id="pass-tier"></small></button>
-          <button class="home-tile" id="btn-trophies"><span>🏆</span>Trophies <small id="trophy-count"></small></button>
+        <!-- ===== KINGDOM ===== -->
+        <div class="tab-panel" data-panel="kingdom">
+          <h2 class="tab-h">Your Kingdom</h2>
+          <button class="wide-tile big" id="btn-castle"><span class="wt-ic">🏰</span><span class="wt-t"><b>My Castle</b><small>Build it up with gold. Friends can visit.</small></span><span class="wt-go"><small id="castle-lv"></small> ›</span></button>
+          <button class="wide-tile" id="btn-shop"><span class="wt-ic">🛒</span><span class="wt-t"><b>Shop</b><small>Door skins, trap effects, victory dances</small></span><span class="wt-go"><small id="purse-home">0🪙</small> ›</span></button>
+          <button class="wide-tile" id="btn-armory-2"><span class="wt-ic">🛡️</span><span class="wt-t"><b>Banner & Crest</b><small>Pick your colors and see your rank</small></span><span class="wt-go">›</span></button>
         </div>
 
-        <button class="train-card" id="train-card">
-          <span class="tr-ic">📜</span>
-          <span class="tr-t"><b>Squire’s Training</b><small id="train-sub">Learn every trick, earn gold</small></span>
-          <span class="tr-prog" id="train-prog">0/12</span>
-          <span class="tr-bar"><i id="train-fill"></i></span>
-        </button>
-        <div class="quest-card" id="quest-card">
-          <div class="quest-top"><span class="quest-label">Daily quest</span><span class="quest-streak" id="quest-streak"></span></div>
-          <div class="quest-row"><b id="quest-text">…</b><span id="quest-prog">0/1</span></div>
-          <div class="quest-bar"><div class="quest-fill" id="quest-fill"></div></div>
+        <!-- ===== PROGRESS ===== -->
+        <div class="tab-panel" data-panel="progress">
+          <h2 class="tab-h">Your Progress</h2>
+          <button class="wide-tile big" id="btn-pass"><span class="wt-ic">🎟️</span><span class="wt-t"><b>Season Pass</b><small>Free rewards for every battle</small></span><span class="wt-go"><small id="pass-tier"></small> ›</span></button>
+          <button class="wide-tile" id="btn-trophies"><span class="wt-ic">🏆</span><span class="wt-t"><b>Trophies & Stats</b><small>Records, hero levels, achievements</small></span><span class="wt-go"><small id="trophy-count"></small> ›</span></button>
+          <button class="wide-tile" id="train-card"><span class="wt-ic">📜</span><span class="wt-t"><b>Training Checklist</b><small id="train-sub">Try every feature, earn gold</small></span><span class="wt-go"><small id="train-prog">0/12</small> ›</span></button>
+          <button class="wide-tile" id="btn-card-home"><span class="wt-ic">🪪</span><span class="wt-t"><b>Profile Card</b><small>A picture of your stats to share</small></span><span class="wt-go">›</span></button>
+          <span id="train-fill" hidden></span>
+        </div>
+
+        <!-- ===== FRIENDS ===== -->
+        <div class="tab-panel" data-panel="friends">
+          <h2 class="tab-h">Friends <small id="friends-online"></small></h2>
+          <div class="friends-host" id="friends-host"></div>
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v6.1.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v7.0.0</span></p>
       </div>
+      <nav class="tabbar" id="tabbar" aria-label="Main menu">
+        <button class="tab on" data-tab="play"><span>⚔️</span>Play</button>
+        <button class="tab" data-tab="kingdom"><span>🏰</span>Kingdom</button>
+        <button class="tab" data-tab="progress"><span>🏆</span>Progress<i class="tab-dot" id="dot-progress" hidden></i></button>
+        <button class="tab" data-tab="friends" id="btn-friends"><span>👥</span>Friends<i class="tab-dot" id="dot-friends" hidden></i></button>
+      </nav>
     </section>
 
     <!-- ============================== LOBBY ============================= -->
@@ -316,7 +340,7 @@
             </div>
           </div>
           <div class="opts">
-            <div class="opt-row"><span>Thy hero</span><div class="chips hero-chips" id="hero-chips"></div></div>
+            <div class="opt-row"><span>Your hero</span><div class="chips hero-chips" id="hero-chips"></div></div>
             <div class="opt-row"><span>Hall</span><div class="chips" id="map-chips"></div></div>
             <div class="opt-row"><span>Event</span><div class="chips" id="event-chips"></div></div>
             <div class="opt-row"><span>Weather</span><div class="chips" id="weather-chips"></div></div>
@@ -377,7 +401,7 @@
       <div class="tray">
         <button class="abil-btn" id="btn-ability" hidden></button>
         <div class="cards" id="cards" aria-label="Power-up cards"></div>
-        <button class="emote-toggle team-toggle" id="team-toggle" aria-label="Talk to thy teammate" hidden>📣</button>
+        <button class="emote-toggle team-toggle" id="team-toggle" aria-label="Talk to your teammate" hidden>📣</button>
         <div class="emotes team-chat" id="team-chat" hidden>
           <button data-t="0">⬅ I take the left</button>
           <button data-t="1">➡ I take the right</button>
@@ -456,30 +480,83 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="help-title">
       <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
-      <h3 id="help-title">The Rules of the Keep</h3>
-      <ol class="rules">
-        <li><b>9 seconds</b> per round. Everyone moves at the same time (2 to 4 players, or play the computer).</li>
-        <li>Tap a door to <b class="g">CLAIM</b> it, then another door to <b class="r">TRAP</b> it. <b>Press and hold</b> any door to trap it straight away.</li>
-        <li>Claim a safe door: win its <b>gold</b>. Claim a door someone trapped: <b class="r">it collapses</b> and you lose gold.</li>
-        <li>Two or more claim the same door: <b>CLASH!</b> Nobody there scores.</li>
-        <li>Every door that was claimed or trapped <b>falls away</b> for good. When too few remain, a fresh hall is built.</li>
-        <li><b class="gold">Crown door</b>: double gold. <b class="gold">Treasure chest</b>: 10 gold, gone after one round. <b>? Mystery door</b>: anything from −2 to +8. And beware: one door in every hall is secretly <b class="r">cursed</b> and takes gold instead.</li>
-        <li>Claim safely 3 rounds in a row and every safe claim after that earns <b>+1</b> 🔥.</li>
-        <li>Every 3rd round each knight draws a <b>power-up card</b> (hold up to 3, play one per round): <b>Shield</b> blocks traps on thy claim, <b>Scout</b> reveals a rival's trap and the cursed door, <b>Double Trap</b> sets a second trap, <b>Gold Rush</b> doubles a safe claim.</li>
-        <li>When everyone is ready, <b>vote for the mode</b>: Classic (25 gold), Quick Skirmish (15), Sudden Death (traps cost 6), Best of 3, <b>Chaos Hall</b> (mystery doors everywhere and a chest every round) or <b>Marathon</b> (first to 40, cards every 2 rounds).</li>
-        <li><b>Team Battle</b> (4 knights): two teams of two share their gold; first team to 40 wins. Thy traps never catch thy teammate. Tap 📣 to send thy teammate a private message or point at a door.</li>
-        <li><b>Castle Climb</b>: a story climb through 8 floors of bosses, each with its own trap tricks.</li>
-        <li><b>Shop</b>: spend the gold thou earnest on door skins, trapdoor effects and victory dances. <b>Friends</b>: add friends by code, see who is online, and invite them with one tap.</li>
-        <li>Pick thy <b>hero</b> in the room. 🛡️ <b>Knight</b> (Vigil): see a rival's trap. 🗡️ <b>Thief</b> (Pickpocket): a safe claim also steals 3 gold from the richest rival. 🔮 <b>Mage</b> (Frost): freeze a door so nobody can use it this round. Each ability is ready again 4 rounds after use.</li>
-        <li>The host picks the <b>hall</b>: Great Hall, Dungeon (stone pillars), Tower Ring, or Moat &amp; Bridges.</li>
-        <li><b>Weekly events</b> change every Monday: 🐉 Dragon's Lair (claim the dragon's door: −5, trap it: +3), 🌕 Gold Moon (+1 on every door), ❄️ Winterfest (two doors freeze each round). The host can switch it off.</li>
-        <li><b>Tournament</b>: up to 8 knights in one room play a 1v1 bracket. Computer knights fill empty seats; everyone else watches the live bout.</li>
-        <li>Join a room mid-battle to <b>watch</b>. After a match, <b>Watch replay</b> or <b>Share replay</b> sends a link that plays the whole battle back.</li>
-        <li>A new <b>daily quest</b> waits on the home screen every day. Finish them on back-to-back days to build a streak.</li>
-        <li>A knight within 5 gold of victory glows on the scoreboard. Watch out for them!</li>
-        <li>Win matches to rise from Squire to King and unlock banner colors and crests in the Armory. Complete <b>Deeds</b> (like claiming a chest or beating a Hard computer) for extra crests.</li>
-        <li>Playing the computer? Pick <b>Easy</b>, <b>Normal</b> or <b>Hard</b> in the room. Hard knights learn thy habits as you play.</li>
-      </ol>
+      <h3 id="help-title">How to Play</h3>
+      <p class="help-lead">Tap a topic to open it.</p>
+      <div class="help" id="help-list">
+        <details open><summary><span>🎯</span>The basics</summary>
+          <ul>
+            <li>Each round lasts <b>9 seconds</b>. Everyone picks at the same time.</li>
+            <li><b class="g">CLAIM</b> a door to win its gold.</li>
+            <li><b class="r">TRAP</b> a door. Anyone who claims it <b class="r">loses 3</b>.</li>
+            <li>Same door claimed by two players? <b>Clash</b>: nobody scores.</li>
+            <li>Used doors fall away. First to the <b>gold target</b> wins.</li>
+            <li>Tip: <b>press and hold</b> a door to trap it fast.</li>
+          </ul>
+          <button class="btn secondary sm" id="help-tutorial">🎓 Play the 1-minute tutorial</button>
+        </details>
+        <details><summary><span>💰</span>Special doors</summary>
+          <ul>
+            <li>👑 <b>Crown</b>: double gold.</li>
+            <li>🧰 <b>Chest</b>: 10 gold.</li>
+            <li>❓ <b>Mystery</b>: anything from −2 to +8.</li>
+            <li>☠️ One door per hall is secretly <b>cursed</b>: it takes gold.</li>
+            <li>🔥 3 safe claims in a row: +1 bonus on each one after.</li>
+          </ul>
+        </details>
+        <details><summary><span>🃏</span>Power cards</summary>
+          <ul>
+            <li>You get a card every 3 rounds. Tap it before the timer ends.</li>
+            <li>🛡️ <b>Shield</b>: traps can’t hurt your claim.</li>
+            <li>👁️ <b>Scout</b>: see a rival’s trap.</li>
+            <li>💀 <b>Double Trap</b>: set two traps.</li>
+            <li>💰 <b>Gold Rush</b>: a safe claim pays double.</li>
+          </ul>
+        </details>
+        <details><summary><span>🦸</span>Heroes</summary>
+          <ul>
+            <li>Pick a hero in the room. Its power is the button at the bottom left, ready every 4 rounds.</li>
+            <li>🛡️ <b>Knight</b>: see one rival’s trap.</li>
+            <li>🗡️ <b>Thief</b>: a safe claim also steals 3 gold.</li>
+            <li>🔮 <b>Mage</b>: freeze a door so no one can use it.</li>
+            <li>Heroes level up as you play. Levels 3, 6 and 10 add a glow.</li>
+          </ul>
+        </details>
+        <details><summary><span>🎮</span>Game modes</summary>
+          <ul>
+            <li>Everyone votes for a mode before the battle.</li>
+            <li><b>Classic</b> to 25 · <b>Quick</b> to 15 · <b>Sudden Death</b>: traps cost 6.</li>
+            <li><b>Best of 3</b> · <b>Chaos</b>: lots of mystery doors · <b>Marathon</b> to 40.</li>
+            <li>🐲 <b>Boss Raid</b>: everyone vs a giant boss.</li>
+            <li>🤝 <b>Teams</b>: 2 vs 2, shared gold (needs 4 players).</li>
+            <li>🏟️ <b>Tournament</b>: 1 vs 1 bracket, up to 8 players.</li>
+            <li>A tie? A quick <b>sudden-death duel</b> decides it.</li>
+          </ul>
+        </details>
+        <details><summary><span>🌦️</span>Weather, halls and events</summary>
+          <ul>
+            <li>The room host picks these before the battle.</li>
+            <li>🌫️ <b>Fog</b> hides some gold · 🌧️ <b>Rain</b>: claims can slip · ⛈️ <b>Storm</b> shuffles gold.</li>
+            <li><b>Halls</b> change the board shape: pillars, towers, moats.</li>
+            <li><b>Weekly event</b>: a dragon door, gold moon or frozen doors.</li>
+          </ul>
+        </details>
+        <details><summary><span>🏰</span>Rewards and progress</summary>
+          <ul>
+            <li>Every battle pays <b>gold</b> and <b>season XP</b>.</li>
+            <li>Spend gold in the <b>Shop</b> or on <b>My Castle</b> (Kingdom tab).</li>
+            <li><b>Season Pass</b>, <b>Trophies</b> and the <b>Training checklist</b> are in the Progress tab.</li>
+            <li>Win battles to rank up from Squire to King.</li>
+          </ul>
+        </details>
+        <details><summary><span>👥</span>Playing with friends</summary>
+          <ul>
+            <li><b>Create Room</b>, then share the 4-letter code. Friends tap <b>Join</b>.</li>
+            <li>In the Friends tab, tap <b>Send my link</b>. Whoever opens it becomes your friend.</li>
+            <li>Tap 😀 in a battle to send an emoji or throw a tomato.</li>
+            <li>Join a full room to watch. After a battle you can share a replay.</li>
+          </ul>
+        </details>
+      </div>
     </div>
   </div>
 
@@ -509,7 +586,7 @@
     <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="climb-title">
       <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
       <h3 id="climb-title">Castle Climb</h3>
-      <p class="modal-sub">Fight thy way up the castle, floor by floor. Each boss has its own tricks. Win flawlessly for 3 stars.</p>
+      <p class="modal-sub">Fight your way up the castle, floor by floor. Each boss has its own tricks. Win flawlessly for 3 stars.</p>
       <ol class="floors" id="floors"></ol>
     </div>
   </div>
@@ -520,7 +597,7 @@
     <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="shop-title">
       <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
       <h3 id="shop-title">The Merchant</h3>
-      <p class="modal-sub">Thy purse: <b id="purse-shop">0</b> 🪙 gold. Earn gold by playing: thy score plus 10 for a win, and more for Castle Climb stars.</p>
+      <p class="modal-sub">Your purse: <b id="purse-shop">0</b> 🪙 gold. Earn gold by playing: your score plus 10 for a win, and more for Castle Climb stars.</p>
       <div class="shop-tabs" id="shop-tabs">
         <button data-k="skin" class="on">Doors</button><button data-k="fall">Trapdoors</button><button data-k="dance">Victory</button>
       </div>
@@ -534,8 +611,9 @@
     <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="friends-title">
       <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
       <h3 id="friends-title">Friends</h3>
+      <div id="friends-body">
       <div class="fc-card">
-        <small>Thy friend code</small>
+        <small>Your friend code</small>
         <b class="fc" id="my-fc">------</b>
         <div class="fc-actions">
           <button class="btn primary sm" id="btn-share-fc">📤 Send my link</button>
@@ -550,8 +628,9 @@
       <p class="error" id="friends-error"></p>
       <div class="rules-help" id="friends-rules" hidden></div>
       <ul class="friend-list" id="friend-list"></ul>
-      <h4 class="set-h" id="recent-h" hidden>Knights thou hast fought</h4>
+      <h4 class="set-h" id="recent-h" hidden>Knights you played against</h4>
       <ul class="friend-list recent" id="recent-list"></ul>
+      </div>
     </div>
   </div>
 
@@ -627,9 +706,18 @@
     </div>
   </div>
 
+  <!-- First-time tutorial: a scripted, hands-on mini game -->
+  <div class="tutorial" id="tutorial" hidden>
+    <div class="tu-top"><span class="tu-dots" id="tu-dots"></span><button class="link-btn" id="tu-skip">Skip</button></div>
+    <div class="tu-scores"><span class="tu-you">You <b id="tu-you">0</b></span><span class="tu-rival">🧙 Sir Tutor <b id="tu-rival">0</b></span></div>
+    <div class="tu-board" id="tu-board"></div>
+    <div class="tu-modes"><button class="tu-mode claim on" id="tu-claim">⚔️ CLAIM</button><button class="tu-mode trap" id="tu-trap">💀 TRAP</button></div>
+    <div class="tu-bubble" id="tu-bubble"><span class="tu-face">🧙</span><p id="tu-text"></p><button class="btn primary sm" id="tu-next">Next ▶</button></div>
+  </div>
+
   <!-- Invite popup -->
   <div class="invite-pop" id="invite-pop" hidden>
-    <span id="invite-text">A friend invites thee!</span>
+    <span id="invite-text">A friend invites you!</span>
     <button class="btn primary" id="invite-join">Join</button>
     <button class="icon-btn" id="invite-no" aria-label="Dismiss">✕</button>
   </div>
@@ -644,12 +732,13 @@
         <button class="set-row" id="set-sound"><span>🔊 Sound effects</span><b>On</b></button>
         <button class="set-row" id="set-music"><span>🎵 Castle music</span><b>On</b></button>
         <button class="set-row" id="set-vibe"><span>📳 Vibration</span><b>On</b></button>
+        <button class="set-row" id="set-tutorial" hidden><span>🎓 Replay the tutorial</span><b>▶</b></button>
         <label class="set-slider"><span>🔉 Effects</span><input type="range" id="set-svol" min="0" max="100" step="5"></label>
         <label class="set-slider"><span>🎶 Music</span><input type="range" id="set-mvol" min="0" max="100" step="5"></label>
       </div>
       <h4 class="set-h">Theme</h4>
       <div class="tracks themes" id="set-themes"></div>
-      <h4 class="set-h">Choose thy music</h4>
+      <h4 class="set-h">Choose your music</h4>
       <div class="tracks" id="set-tracks"></div>
     </div>
   </div>
@@ -684,8 +773,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=6.1.0"></script>
-  <script src="net.js?v=6.1.0"></script>
-  <script src="app.js?v=6.1.0"></script>
+  <script src="game-logic.js?v=7.0.0"></script>
+  <script src="net.js?v=7.0.0"></script>
+  <script src="app.js?v=7.0.0"></script>
 </body>
 </html>

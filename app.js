@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v6.1.0)
+ * Trapdoor Blitz: Castle Edition (v7.0.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '6.1.0';
+  var APP_VERSION = '7.0.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -251,6 +251,28 @@ var FIREBASE_CONFIG = {
     });
   }
   show('home');
+
+  // Offline caching for fast repeat loads (skipped in local test mode).
+  if ('serviceWorker' in navigator && !forceLocal && /^https:|^http:\/\/localhost/.test(location.href)) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+
+  // ------------------------------------------------------------ home tabs
+  var curTab = 'play';
+  function setTab(t) {
+    curTab = t;
+    document.querySelectorAll('#tabbar .tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === t); });
+    document.querySelectorAll('#screen-home .tab-panel').forEach(function (p) { p.classList.toggle('on', p.dataset.panel === t); });
+    if (t === 'friends') { hostFriends(true); renderFriends(); }
+    var sc = document.querySelector('#screen-home');
+    if (sc) sc.scrollTop = 0;
+  }
+  $('tabbar').addEventListener('click', function (e) {
+    var b = e.target.closest('.tab');
+    if (!b) return;
+    if (b.dataset.tab !== curTab) { Sound.tap('claim'); buzz(6); }
+    setTab(b.dataset.tab);
+  });
  
   function showError(msg, offerCheck) {
     els.homeError.textContent = msg || '';
@@ -636,6 +658,7 @@ var FIREBASE_CONFIG = {
   function applyCosmetics() {
     L.SHOP.skin.forEach(function (x) { document.body.classList.toggle('skin-' + x.id, profile.equip.skin === x.id); });
     $('purse-home').textContent = profile.purse + '🪙';
+    $('purse-top').textContent = profile.purse + ' 🪙';
   }
   function renderShop() {
     $('purse-shop').textContent = profile.purse;
@@ -661,7 +684,7 @@ var FIREBASE_CONFIG = {
     var x = L.shopItem(shopKind, b.dataset.id);
     profile.owned[shopKind] = profile.owned[shopKind] || {};
     if (!profile.owned[shopKind][x.id]) {
-      if (profile.purse < x.price) { toast('Thou needest ' + (x.price - profile.purse) + ' more gold.'); Sound.tap('trap'); return; }
+      if (profile.purse < x.price) { toast('You need ' + (x.price - profile.purse) + ' more gold.'); Sound.tap('trap'); return; }
       profile.purse -= x.price;
       profile.owned[shopKind][x.id] = 1;
       Sound.coins(8); FX.burstAt(b, 'gold', 30); buzz([20, 30, 20]);
@@ -789,7 +812,7 @@ var FIREBASE_CONFIG = {
         mainNet.remove('invites/' + profile.fc + '/' + from).catch(function () {});
         if (!isFriend(from) && from !== profile.fc) {
           addFriend(from, x.n, true);
-          toast('👥 ' + (x.n || 'A knight') + ' is now thy friend!');
+          toast('👥 ' + (x.n || 'A knight') + ' is now your friend!');
         }
         return;
       }
@@ -801,7 +824,7 @@ var FIREBASE_CONFIG = {
     lastInvite = best;
     mainNet.remove('invites/' + profile.fc + '/' + best.from).catch(function () {});
     if (roomCode === best.room) return;
-    $('invite-text').textContent = '👥 ' + best.name + ' invites thee to a battle!';
+    $('invite-text').textContent = '👥 ' + best.name + ' invites you to a battle!';
     $('invite-pop').hidden = false;
     Sound.card(); buzz([30, 60, 30]);
     clearTimeout(onInvites._t);
@@ -821,7 +844,7 @@ var FIREBASE_CONFIG = {
   function isOn(v) { return !!v && !v.off; }
   function friendRow(f, v, canInvite) {
     var online = isOn(v);
-    var where = !friendsOk ? 'Code ' + f.fc : !online ? 'Offline' : v.r ? (v.r === roomCode ? 'In thy room' : 'Waiting in a room') :
+    var where = !friendsOk ? 'Code ' + f.fc : !online ? 'Offline' : v.r ? (v.r === roomCode ? 'In your room' : 'Waiting in a room') :
       v.s === 'playing' || v.s === 'vote' || v.s === 'over' ? 'In a battle' : 'Online';
     var btn = !online ? '' : canInvite && v.r !== roomCode ? '<button class="btn primary sm" data-invite="' + f.fc + '">Invite</button>'
       : v.r && v.r !== roomCode ? '<button class="btn secondary sm" data-joinroom="' + v.r + '">Join</button>' : '';
@@ -846,7 +869,7 @@ var FIREBASE_CONFIG = {
         '<button class="btn secondary sm" data-addrecent="' + esc(x.fc) + '" data-name="' + esc(x.name) + '">＋ Add</button></li>';
     }).join('');
     $('friends-online').textContent = friendsOk && on ? on + ' online' : '';
-    $('btn-friends').classList.toggle('has-on', !!(friendsOk && on));
+    $('dot-friends').hidden = !(friendsOk && on);
     var rh = $('friends-rules');
     rh.hidden = friendsOk !== false;
     if (friendsOk === false && !rh.innerHTML) {
@@ -867,8 +890,8 @@ var FIREBASE_CONFIG = {
     var fc = codeFrom(raw);
     $('friends-error').textContent = '';
     if (fc.length !== 6) { friendErr('A friend code has 6 letters and numbers.'); return false; }
-    if (fc === profile.fc) { friendErr('That is thine own code! Send it to a friend instead.'); return false; }
-    if (isFriend(fc)) { friendErr('Already thy friend.'); return false; }
+    if (fc === profile.fc) { friendErr('That’s your own code! Send it to a friend instead.'); return false; }
+    if (isFriend(fc)) { friendErr('Already your friend.'); return false; }
     profile.friends.push({ fc: fc, name: name || '' });
     saveProfile();
     watchFriend(fc);
@@ -888,8 +911,16 @@ var FIREBASE_CONFIG = {
     profile.recent = profile.recent.slice(0, 8);
     saveProfile();
   }
-  function openFriends() { renderFriends(); $('friends-error').textContent = ''; $('modal-friends').hidden = false; }
-  $('btn-friends').addEventListener('click', openFriends);
+  /** The friends list lives in the Friends tab on the home screen, and in a window everywhere else. */
+  function hostFriends(inTab) {
+    var body = $('friends-body'), host = inTab ? $('friends-host') : $('modal-friends').querySelector('.modal-card');
+    if (body.parentNode !== host) host.appendChild(body);
+  }
+  function openFriends() {
+    renderFriends(); $('friends-error').textContent = '';
+    if (document.body.getAttribute('data-screen') === 'home') { hostFriends(true); setTab('friends'); }
+    else { hostFriends(false); $('modal-friends').hidden = false; }
+  }
   $('btn-invite').addEventListener('click', openFriends);
   $('btn-add-friend').addEventListener('click', function () {
     if (addFriend($('input-fc').value)) { $('input-fc').value = ''; toast('👥 Friend added!'); }
@@ -902,7 +933,7 @@ var FIREBASE_CONFIG = {
     var url = friendLink(), text = 'Be my friend in Trapdoor Blitz! ⚔️';
     tut('friend');
     if (navigator.share) navigator.share({ title: 'Trapdoor Blitz', text: text, url: url }).catch(function () {});
-    else copyText(text + ' ' + url).then(function (ok) { toast(ok ? '📤 Link copied! Paste it to thy friend.' : url); });
+    else copyText(text + ' ' + url).then(function (ok) { toast(ok ? '📤 Link copied! Paste it to your friend.' : url); });
   });
   function onFriendListClick(e) {
     var b = e.target.closest('button');
@@ -918,7 +949,7 @@ var FIREBASE_CONFIG = {
       var fr = profile.friends.filter(function (x) { return x.fc === b.dataset.visit; })[0] || {};
       visitCastle(fr.name || fv.n, fv.c);
     } else if (b.dataset.addrecent) {
-      if (addFriend(b.dataset.addrecent, b.dataset.name)) toast('👥 ' + b.dataset.name + ' is now thy friend!');
+      if (addFriend(b.dataset.addrecent, b.dataset.name)) toast('👥 ' + b.dataset.name + ' is now your friend!');
     } else if (b.dataset.invite) {
       mainNet.set('invites/' + b.dataset.invite + '/' + profile.fc, { n: getName() || 'Knight', r: roomCode, t: mainNet.serverNow() }).then(function () {
         b.textContent = 'Sent ✓'; b.disabled = true; Sound.card();
@@ -939,7 +970,7 @@ var FIREBASE_CONFIG = {
         saveProfile();
         sendFriendRequest(fc);
         watchFriend(fc);
-        toast('👥 ' + (n || 'A knight') + ' is now thy friend!');
+        toast('👥 ' + (n || 'A knight') + ' is now your friend!');
         Sound.card();
       }
     }, 400);
@@ -1244,12 +1275,12 @@ var FIREBASE_CONFIG = {
     var title = L.titleFor(profile.wins);
     $('pc-shield').innerHTML = shieldSVG(colorHex(profile.color), profile.crest);
     $('pc-title').textContent = title + (getName() ? ' ' + getName() : '');
-    $('pc-sub').textContent = profile.wins + (profile.wins === 1 ? ' win' : ' wins') + ' · tap to change banner';
+    $('pc-sub').textContent = profile.wins + (profile.wins === 1 ? ' win' : ' wins');
     $('armory-shield').innerHTML = shieldSVG(colorHex(profile.color), profile.crest);
     $('armory-rank').textContent = title;
     $('armory-stats').textContent = profile.wins + ' wins of ' + profile.games + ' matches';
     var next = L.TITLES.filter(function (t) { return t[0] > profile.wins; })[0];
-    $('armory-next').textContent = next ? 'Next title: ' + next[1] + ' at ' + next[0] + ' wins' : 'Thou art King. Long may thou reign!';
+    $('armory-next').textContent = next ? 'Next title: ' + next[1] + ' at ' + next[0] + ' wins' : 'You are King. Long may you reign!';
     $('swatches').innerHTML = L.COLORS.map(function (c) {
       var open = unlocked(c);
       return '<button class="swatch' + (c.id === profile.color ? ' on' : '') + (open ? '' : ' locked') + '" data-color="' + c.id + '"' +
@@ -1274,6 +1305,7 @@ var FIREBASE_CONFIG = {
   applyCosmetics();
   els.name.addEventListener('input', renderProfile);
   $('btn-armory').addEventListener('click', function () { renderProfile(); $('modal-armory').hidden = false; });
+  $('btn-armory-2').addEventListener('click', function () { renderProfile(); $('modal-armory').hidden = false; });
   $('modal-armory').addEventListener('click', function (e) {
     var b = e.target.closest('.swatch');
     if (!b || b.disabled) return;
@@ -1305,7 +1337,7 @@ var FIREBASE_CONFIG = {
       var A = ['Sir', 'Lady', 'Dame', 'Lord'], B = ['Nova', 'Ember', 'Rook', 'Wren', 'Thorn', 'Ash', 'Bram', 'Ivy', 'Gale', 'Finch'];
       n = A[Math.floor(Math.random() * A.length)] + ' ' + B[Math.floor(Math.random() * B.length)];
       els.name.value = n;
-      toast('🛡 Thou art ' + n + '! Change thy name on the home screen.');
+      toast('🛡 Your name is ' + n + '. You can change it on the home screen.');
     }
     store('tb-name', n);
     return n;
@@ -1404,7 +1436,7 @@ var FIREBASE_CONFIG = {
       if (!seated && (existing.status !== 'lobby' || Object.keys(existing.players).length >= L.ROOM_MAX)) {
         return withTimeout(net.set('rooms/' + code + '/watchers/' + myId, { name: name, t: now() }), 10000, 'joining as a watcher').then(function () {
           enterRoom(code, true);
-          toast(existing.status !== 'lobby' ? '👁 A battle is on. Thou art watching.' : '👁 The table is full. Thou art watching.');
+          toast(existing.status !== 'lobby' ? '👁 A battle is on. You are watching.' : '👁 The table is full. You are watching.');
         });
       }
       var warm = net.on('rooms/' + code, function () {});
@@ -1655,7 +1687,7 @@ var FIREBASE_CONFIG = {
   els.addBot.addEventListener('click', addBot);
   els.playerList.addEventListener('click', function (e) {
     var f = e.target.closest('[data-addf]');
-    if (f) { if (addFriend(f.dataset.addf, f.dataset.name)) { toast('👥 ' + f.dataset.name + ' is now thy friend!'); if (room) renderLobby(room); } return; }
+    if (f) { if (addFriend(f.dataset.addf, f.dataset.name)) { toast('👥 ' + f.dataset.name + ' is now your friend!'); if (room) renderLobby(room); } return; }
     var b = e.target.closest('[data-kick]');
     if (!b || !room || room.hostId !== myId || room.status !== 'lobby') return;
     net.remove('rooms/' + roomCode + '/players/' + b.dataset.kick);
@@ -2156,7 +2188,7 @@ var FIREBASE_CONFIG = {
       els.ready.textContent = ids.length < L.ROOM_MAX ? 'Take a seat' : 'Table is full';
       els.ready.disabled = ids.length >= L.ROOM_MAX;
       els.ready.classList.remove('is-ready');
-      els.lobbyHint.textContent = 'Thou art watching. Take a seat to join the next battle.';
+      els.lobbyHint.textContent = 'You are watching. Take a seat to join the next battle.';
       els.lobbyCrowns.textContent = crownsLine(r);
       return;
     }
@@ -2176,7 +2208,7 @@ var FIREBASE_CONFIG = {
     else if (humans.some(function (id) { return !r.players[id].online; })) hint = 'Someone went offline…';
     else if (me.ready && !waiting.length) hint = 'All ready. To the vote!';
     else if (me.ready) hint = 'Waiting for ' + waiting.map(function (id) { return playerName(r, id); }).join(', ') + '…';
-    else hint = 'Tap Ready when thou art set. Up to 4 knights per battle, or up to 8 for a Tournament.';
+    else hint = 'Tap Ready when you’re set. Up to 4 knights per battle, or up to 8 for a Tournament.';
     if (ids.length > L.MAX_PLAYERS) hint = '🏆 ' + ids.length + ' knights: this will be a Tournament! ' + hint.replace(/Tap Ready.*$/, 'Tap Ready.');
     els.lobbyHint.textContent = hint;
     els.lobbyCrowns.textContent = crownsLine(r);
@@ -2415,10 +2447,10 @@ var FIREBASE_CONFIG = {
     if (!room || !room.round || room.round.phase !== 'choose') return;
     if (sel.claim === null) coach('👆 Tap a door to CLAIM its gold');
     else if (sel.trap === null) coach('💀 Now tap another door to TRAP it. A rival who claims it loses gold!');
-    else if (myCards(room).length && !sel.card) coach('🃏 Thou hast a power-up card! Tap it below to use it this round.');
-    else if (room.round.n >= 2 && L.abilityReady(room.abil && room.abil[myId], room.round.n) && !sel.ab && isLesson(room)) coach('✨ Thy hero power is ready: tap the button at the bottom left.');
+    else if (myCards(room).length && !sel.card) coach('🃏 You have a power-up card! Tap it below to use it this round.');
+    else if (room.round.n >= 2 && L.abilityReady(room.abil && room.abil[myId], room.round.n) && !sel.ab && isLesson(room)) coach('✨ Your hero power is ready: tap the button at the bottom left.');
     else if (room.round.n >= 3 && isLesson(room) && !profile.train.sticker) coach('😀 Tap the smiley to throw a tomato at Old Sir Tutor!');
-    else coach('✓ All set! Change thy mind until the sand runs out.');
+    else coach('✓ All set! Change your mind until the sand runs out.');
   }
   function isLesson(r) { return !!(r && r.solo && r.players && Object.keys(r.players).some(function (id) { return r.players[id].name === 'Old Sir Tutor'; })); }
 
@@ -2432,9 +2464,9 @@ var FIREBASE_CONFIG = {
       els.status.className = 'status-line ' + m;
       var needTrap2 = sel.card === 'double' && sel.trap !== null && sel.trap2 === null;
       if (sel.claim !== null && sel.trap !== null && !needTrap2) {
-        els.status.textContent = 'Set! Change thy mind until the sand runs out';
+        els.status.textContent = 'Set! Change your mind until the sand runs out';
       } else if (needTrap2 && m === 'trap') {
-        els.status.textContent = 'Double Trap: set thy second trap';
+        els.status.textContent = 'Double Trap: set your second trap';
       } else {
         els.status.textContent = m === 'claim' ? 'Tap a door to CLAIM' : 'Tap another door to TRAP (or hold any door)';
       }
@@ -2624,7 +2656,7 @@ var FIREBASE_CONFIG = {
         sendMove(); renderAbility();
       }).catch(function (e) { diag('vigil', 'failed: ' + (e && e.message)); });
     } else if (h.ab === 'freeze') {
-      if (rd.frozen) { toast(rd.frozen.by === myId ? 'Thou hast already frozen a door.' : 'A door is already frozen this round.'); return; }
+      if (rd.frozen) { toast(rd.frozen.by === myId ? 'You already frozen a door.' : 'A door is already frozen this round.'); return; }
       aiming = !aiming;
       if (aiming) toast('🔮 Tap a door to freeze it. Nobody can use it this round.');
       renderAbility();
@@ -2660,7 +2692,7 @@ var FIREBASE_CONFIG = {
     FX.burstAt(b, 'spark', 14);
     if (c === 'double') { mode = 'trap'; toast('Double Trap! Set two traps this round.'); }
     else if (c === 'rush') toast('Gold Rush! A safe claim pays double this round.');
-    else toast('Shield raised! Traps can’t hurt thy claim this round.');
+    else toast('Shield raised! Traps can’t hurt your claim this round.');
     paintSelection(); sendMove();
   });
  
@@ -2678,7 +2710,7 @@ var FIREBASE_CONFIG = {
       });
       var cursed = (rd.kinds || '').indexOf('c');
       if (!traps.length && (cursed === -1 || L.isUsed(usedOf(rd), cursed))) {
-        toast('No rival traps set yet. Try thy Scout again in a moment.');
+        toast('No rival traps set yet. Try your Scout again in a moment.');
         return;
       }
       sel.card = 'scout';
@@ -2766,7 +2798,7 @@ var FIREBASE_CONFIG = {
       if (near && matchTrack.id === r.matchId && !matchTrack.nearSeen[id]) {
         matchTrack.nearSeen[id] = 1;
         revealTimers.push(setTimeout(function () {
-          toast(id === myId ? '⚔ Thou art ' + (target - sc) + ' gold from victory!' : '⚠ ' + playerName(r, id) + ' is ' + (target - sc) + ' gold from victory!');
+          toast(id === myId ? '⚔ You are ' + (target - sc) + ' gold from victory!' : '⚠ ' + playerName(r, id) + ' is ' + (target - sc) + ' gold from victory!');
           Sound.near();
         }, 1300));
       }
@@ -2925,7 +2957,7 @@ var FIREBASE_CONFIG = {
     });
     if (typeof me.slip === 'number') {
       revealTimers.push(setTimeout(function () {
-        toast('🌧️ Thy boot slipped on the wet stone! Thou landed on the next door.');
+        toast('🌧️ Your boot slipped on the wet stone! You landed on the next door.');
         var a = tileEl(me.slip); if (a) { a.classList.add('slipped-from'); }
       }, 300));
     }
@@ -2941,9 +2973,9 @@ var FIREBASE_CONFIG = {
       var tips = ['Every door that was claimed or trapped falls away for good. Crowns pay ×2!',
         'Purple ? doors are a gamble: anything from −2 to +8 gold!',
         'Watch the sand timer at the top. When it runs out, everyone reveals at once!',
-        'Thy rivals think too: rich doors are often trapped. Outwit them!'];
+        'Your rivals think too: rich doors are often trapped. Outwit them!'];
       if (rd.n < (isLesson(r) ? 4 : 2)) coach(tips[(rd.n - 1) % tips.length]);
-      else { coach('Thou knowest the way. Good luck, knight!'); profile.coached = true; saveProfile(); revealTimers.push(setTimeout(function () { $('coach').hidden = true; }, 3000)); }
+      else { coach('You’ve got it. Good luck, knight!'); profile.coached = true; saveProfile(); revealTimers.push(setTimeout(function () { $('coach').hidden = true; }, 3000)); }
     }
  
     ids.forEach(function (id, k) {
@@ -3070,7 +3102,7 @@ var FIREBASE_CONFIG = {
     if (me.outcome === 'clash') mine = 'You clashed!';
     else if (me.outcome === 'trapped') mine = 'You fell in a trap ' + me.delta;
     else if (me.outcome === 'cursed') mine = 'Cursed! ' + me.delta;
-    else if (me.outcome === 'dragon') mine = 'The dragon bit thee ' + me.delta;
+    else if (me.outcome === 'dragon') mine = 'The dragon bit you ' + me.delta;
     else if (me.outcome === 'claim') mine = 'You ' + (me.delta > 0 ? '+' : '') + me.delta + (me.chest ? ' treasure!' : me.crown ? ' crown!' : '') + (me.rush ? ' gold rush!' : '') + (me.shielded ? ' (shielded)' : '');
     else mine = 'You made no claim';
     if (!res[myId]) return spectatorSummary(r, res, ids);
@@ -3087,7 +3119,7 @@ var FIREBASE_CONFIG = {
     }
     var sprung = ids.filter(function (id) { return res[id] && res[id].outcome === 'trapped'; }).length;
     var caught = me.caught || 0;
-    return mine + (caught ? ' · thy trap caught ' + caught + '!' : sprung ? ' · ' + sprung + ' trap' + (sprung > 1 ? 's' : '') + ' sprung' : '');
+    return mine + (caught ? ' · your trap caught ' + caught + '!' : sprung ? ' · ' + sprung + ' trap' + (sprung > 1 ? 's' : '') + ' sprung' : '');
   }
  
   function spectatorSummary(r, res, ids) {
@@ -3243,7 +3275,7 @@ var FIREBASE_CONFIG = {
     copyText(url).then(function (ok) { toast(ok ? '🔗 Replay link ready to share!' : 'Could not copy the link.'); });
   });
 
-  // ------------------------------------------------------------ team chat (only thy teammate sees it)
+  // ------------------------------------------------------------ team chat (only your teammate sees it)
   var TEAM_MSG = ['⬅ I take the left', '➡ I take the right', '👑 Trap the crown!', '⚠ Careful!'];
   var pingAim = false, seenTeamMsg = 0;
   function myTeam(r) { return r && r.teams && r.teams[myId]; }
@@ -3253,14 +3285,14 @@ var FIREBASE_CONFIG = {
     var b = e.target.closest('button[data-t]');
     if (!b || !room || !myTeam(room)) return;
     els.teamChat.hidden = true;
-    if (b.dataset.t === 'ping') { pingAim = true; toast('📍 Tap a door to point at it for thy teammate.'); return; }
+    if (b.dataset.t === 'ping') { pingAim = true; toast('📍 Tap a door to point at it for your teammate.'); return; }
     sendTeam({ m: +b.dataset.t });
   });
   function sendTeam(x) {
     x.by = myId; x.t = now();
     net.set('rooms/' + roomCode + '/teamchat/' + myTeam(room), x);
     Sound.emote();
-    toast('📣 Sent to thy teammate');
+    toast('📣 Sent to your teammate');
   }
   function renderTeamChat(r) {
     var t = myTeam(r);
@@ -3318,7 +3350,7 @@ var FIREBASE_CONFIG = {
     if (!rivals.length) return;
     setThrowAim(+b.dataset.s);
     if (rivals.length === 1) return throwAt(rivals[0]);
-    toast('🎯 Tap a rival\'s shield to throw thy ' + STICKERS[throwAim][0]);
+    toast('🎯 Tap a rival\'s shield to throw your ' + STICKERS[throwAim][0]);
   });
   els.players.addEventListener('click', function (e) {
     if (throwAim < 0) return;
@@ -3492,9 +3524,9 @@ var FIREBASE_CONFIG = {
       tt = 'BATTLE OVER'; eb = playerName(r, r.winner) + ' claims the crown';
     } else {
       tt = interlude ? (win ? 'GAME WON' : 'GAME LOST') : win ? 'VICTORY' : 'DEFEAT';
-      eb = win ? 'Thou hast outwitted them all' : playerName(r, r.winner) + (interlude ? ' takes this game' : ' claims the crown');
+      eb = win ? 'You outsmarted them all' : playerName(r, r.winner) + (interlude ? ' takes this game' : ' claims the crown');
     }
-    if (r.round && r.round.duelWon && !tour) eb = (win ? '⚔ Thou won the sudden-death duel!' : '⚔ ' + playerName(r, r.winner) + ' won the sudden-death duel');
+    if (r.round && r.round.duelWon && !tour) eb = (win ? '⚔ You won the sudden-death duel!' : '⚔ ' + playerName(r, r.winner) + ' won the sudden-death duel');
     title.textContent = tt;
     title.className = 'result-title ' + (win ? 'win' : 'lose');
     document.querySelector('.result-card').classList.toggle('lost', !win);
@@ -3551,7 +3583,7 @@ var FIREBASE_CONFIG = {
       nextGameTimer = setInterval(tickBtn, 250);
     } else {
       rb.disabled = !canGo || !!r.rematch;
-      rb.textContent = !canGo ? 'Thy rivals have left' : r.rematch ? 'To battle…' :
+      rb.textContent = !canGo ? 'Your rivals have left' : r.rematch ? 'To battle…' :
         typeof r.campaign === 'number' ? (win ? 'Fight again' : 'Try again') : 'Rematch';
     }
  
@@ -3684,7 +3716,7 @@ var FIREBASE_CONFIG = {
     renderTraining();
     var x = L.TRAINING.filter(function (t) { return t.id === id; })[0];
     setTimeout(function () {
-      toast(all ? '🎓 Training complete! +' + (L.TRAIN_GOLD + L.TRAIN_BONUS) + ' 🪙 Thou art a true knight!' : '📜 Lesson learned: ' + x.icon + ' +' + L.TRAIN_GOLD + ' 🪙 (' + trainCount() + '/' + L.TRAINING.length + ')');
+      toast(all ? '🎓 Training complete! +' + (L.TRAIN_GOLD + L.TRAIN_BONUS) + ' 🪙 You are a true knight!' : '📜 Lesson learned: ' + x.icon + ' +' + L.TRAIN_GOLD + ' 🪙 (' + trainCount() + '/' + L.TRAINING.length + ')');
       Sound.chest();
     }, 600);
   }
@@ -3721,7 +3753,7 @@ var FIREBASE_CONFIG = {
     else if (how === 'armory') $('btn-armory').click();
     else if (how === 'climb') $('btn-climb').click();
     else if (how === 'shop') $('btn-shop').click();
-    else if (how === 'friends') $('btn-friends').click();
+    else if (how === 'friends') openFriends();
     else if (how === 'settings') $('btn-settings').click();
   });
   renderTraining();
@@ -3773,6 +3805,7 @@ var FIREBASE_CONFIG = {
     var t = L.tierOf(profile.season.xp);
     $('pass-tier').textContent = 'Tier ' + t + (t > (profile.season.got || 0) ? ' 🎁' : '');
     $('btn-pass').classList.toggle('has-gift', t > (profile.season.got || 0));
+    $('dot-progress').hidden = !(t > (profile.season.got || 0));
     $('trophy-count').textContent = trophies().filter(function (x) { return x.got; }).length + '/' + trophies().length;
   }
 
@@ -3834,7 +3867,7 @@ var FIREBASE_CONFIG = {
   }
   function renderCastle() {
     var c = profile.castle;
-    $('castle-sub').textContent = 'Castle level ' + L.castleLevel(c) + ' of ' + (L.CASTLE.length * 3) + '. Thy friends can visit it from their friends list.';
+    $('castle-sub').textContent = 'Castle level ' + L.castleLevel(c) + ' of ' + (L.CASTLE.length * 3) + '. Your friends can visit it from their friends list.';
     $('castle-scene').innerHTML = castleHTML(c);
     $('purse-castle').textContent = profile.purse;
     $('castle-parts').innerHTML = L.CASTLE.map(function (p) {
@@ -3850,7 +3883,7 @@ var FIREBASE_CONFIG = {
     if (!b) return;
     var id = b.dataset.build, lv = profile.castle[id] || 0, cost = L.CASTLE_COST[lv + 1];
     if (lv >= 3) return;
-    if (profile.purse < cost) { toast('Thou needest ' + (cost - profile.purse) + ' more gold. Play battles to earn it!'); Sound.tap('trap'); return; }
+    if (profile.purse < cost) { toast('You need ' + (cost - profile.purse) + ' more gold. Play battles to earn it!'); Sound.tap('trap'); return; }
     profile.purse -= cost;
     profile.castle[id] = lv + 1;
     saveProfile(); applyCosmetics(); renderCastle(); renderKeepTiles(); updatePresence();
@@ -3859,14 +3892,14 @@ var FIREBASE_CONFIG = {
     Sound.chest(); FX.burstAt(sc, 'gold', 30); buzz([20, 40, 20]);
     var part = L.CASTLE.filter(function (x) { return x.id === id; })[0];
     toast('🏰 Built: ' + part.levels[lv + 1] + '!');
-    if (L.castleLevel(profile.castle) === L.CASTLE.length * 3) toast('🏰 Thy castle is complete! A true palace!');
+    if (L.castleLevel(profile.castle) === L.CASTLE.length * 3) toast('🏰 Your castle is complete! A true palace!');
   });
   function visitCastle(name, code) {
     $('visit-title').textContent = (name || 'A friend') + '’s castle';
     var c = L.castleFrom(code);
     $('visit-scene').innerHTML = castleHTML(c);
     $('visit-sub').textContent = 'Castle level ' + L.castleLevel(c) + ' of ' + (L.CASTLE.length * 3) + '. ' +
-      (L.castleLevel(c) > L.castleLevel(profile.castle) ? 'Bigger than thine! Time to build.' : 'Thine own castle is a match for it.');
+      (L.castleLevel(c) > L.castleLevel(profile.castle) ? 'Bigger than yours! Time to build.' : 'Yours is just as grand.');
     $('modal-visit').hidden = false;
     Sound.hall();
   }
@@ -3881,7 +3914,7 @@ var FIREBASE_CONFIG = {
       { icon: '⛈️', name: 'Weathered', desc: 'Win a battle in fog, rain or a storm', got: (rec.weather || 0) > 0 },
       { icon: '🏯', name: 'Top of the Tower', desc: 'Clear every Castle Climb floor', got: Object.keys(profile.climb.stars || {}).length >= L.CAMPAIGN.length },
       { icon: '🎓', name: 'Graduate', desc: 'Finish Squire’s Training', got: trainCount() === L.TRAINING.length },
-      { icon: '🏰', name: 'Palace Builder', desc: 'Build every part of thy castle to the top', got: L.castleLevel(profile.castle) === L.CASTLE.length * 3 },
+      { icon: '🏰', name: 'Palace Builder', desc: 'Build every part of your castle to the top', got: L.castleLevel(profile.castle) === L.CASTLE.length * 3 },
       { icon: '🎟️', name: 'Season Champion', desc: 'Reach tier 30 of a season pass', got: L.tierOf(profile.season.xp) >= L.PASS_TIERS || !!rec.season30 },
       { icon: '🌟', name: 'Hero of Legend', desc: 'Raise a hero to level 10', got: L.HERO_IDS.some(function (h) { return heroLv(h) >= 10; }) }
     ]);
@@ -3947,6 +3980,7 @@ var FIREBASE_CONFIG = {
   function openCard() { $('modal-armory').hidden = true; $('modal-trophies').hidden = true; drawCard(); $('modal-card').hidden = false; }
   $('btn-profile-card').addEventListener('click', openCard);
   $('btn-card-2').addEventListener('click', openCard);
+  $('btn-card-home').addEventListener('click', openCard);
   function cardBlob(cb) { $('profile-canvas').toBlob(cb, 'image/png'); }
   $('btn-card-save').addEventListener('click', function () {
     var a = document.createElement('a');
@@ -3987,9 +4021,111 @@ var FIREBASE_CONFIG = {
   // December: offer the festive look once.
   if (new Date().getMonth() === 11 && !store('tb-theme') && !store('tb-holiday-offer')) {
     store('tb-holiday-offer', '1');
-    setTimeout(function () { toast('🎄 Try the Holiday theme in ⚙️ Settings!'); }, 2500);
+    setTimeout(function () { if (profile.tutDone && !document.body.classList.contains('tutoring')) toast('🎄 Try the Holiday theme in ⚙️ Settings!'); else store('tb-holiday-offer', ''); }, 6000);
   }
   renderKeepTiles();
+
+  // ------------------------------------------------------------ first-time tutorial (hands-on, offline, scripted)
+  var Tut = (function () {
+    var el = $('tutorial'), board = $('tu-board'), text = $('tu-text'), next = $('tu-next');
+    var st = null;
+    var VALUES = [3, 2, 4, 1, 5, 2, 3, 1, 4];
+    var STEPS = 8;
+    function paintBoard() {
+      board.innerHTML = VALUES.map(function (v, i) {
+        var gone = st.gone.indexOf(i) !== -1;
+        var c = 'tu-door' + (gone ? ' gone' : '') + (st.claim === i ? ' claimed' : '') + (st.trap === i ? ' trapped' : '') + (st.hi === i ? ' hi' : '') +
+          (st.rivalClaim === i ? ' rclaim' : '') + (st.rivalTrap === i && st.showRival ? ' rtrap' : '');
+        return '<button class="' + c + '" data-i="' + i + '"' + (gone ? ' disabled' : '') + '><span class="tu-coin v' + v + '">' + v + '</span>' +
+          (st.claim === i ? '<i class="tu-mark me">⚔️</i>' : '') + (st.trap === i ? '<i class="tu-mark me">💀</i>' : '') +
+          (st.rivalClaim === i ? '<i class="tu-mark rv">🧙⚔️</i>' : '') + (st.rivalTrap === i && st.showRival ? '<i class="tu-mark rv">🧙💀</i>' : '') + '</button>';
+      }).join('');
+      $('tu-you').textContent = st.you; $('tu-rival').textContent = st.rival;
+      $('tu-claim').classList.toggle('on', st.mode === 'claim'); $('tu-trap').classList.toggle('on', st.mode === 'trap');
+      $('tu-trap').classList.toggle('hi', st.hiTrap); 
+      $('tu-dots').innerHTML = Array.apply(null, Array(STEPS)).map(function (_, k) { return '<i class="' + (k <= st.step ? 'on' : '') + '"></i>'; }).join('');
+    }
+    function say(msg, showNext) {
+      text.innerHTML = msg;
+      next.hidden = !showNext;
+      var b = $('tu-bubble'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+      paintBoard();
+    }
+    function go(step) {
+      st.step = step; st.hi = null; st.hiTrap = false;
+      switch (step) {
+        case 0: say('Hi! I’m <b>Sir Tutor</b>. Every door hides <b>gold</b>. Let’s play a quick round together.', true); break;
+        case 1: st.hi = 4; st.mode = 'claim'; say('First, <b>CLAIM</b> a door to take its gold. Tap the <b>5</b>!', false); break;
+        case 2: st.hiTrap = true; say('Nice! Now set a <b>TRAP</b>. Tap the red TRAP button.', false); break;
+        case 3: st.hi = 2; say('Trap a door you think I’ll grab. Hint: I love big doors… like that <b>4</b>!', false); break;
+        case 4:
+          st.rivalClaim = st.trap; st.showRival = true;
+          st.you += VALUES[st.claim]; st.rival -= 3;
+          Sound.score(true);
+          say('Everyone reveals at the same time… You got <b>+' + VALUES[st.claim] + '</b>! And I walked right into your trap: I lose <b>3</b>. 😵', true);
+          FX.burstAt(board.children[st.claim], 'gold', 20);
+          break;
+        case 5:
+          st.gone = [st.claim, st.trap]; st.claim = null; st.trap = null; st.rivalClaim = null; st.showRival = false; st.mode = 'claim';
+          var open = VALUES.map(function (_, i) { return i; }).filter(function (i) { return st.gone.indexOf(i) !== -1 ? false : true; });
+          open.sort(function (a, b) { return VALUES[b] - VALUES[a]; });
+          st.rivalTrap = open[0];
+          say('Used doors fall away. Now it’s my turn to be sneaky: I set a trap somewhere. <b>Claim a door</b> and hope it’s safe!', false);
+          break;
+        case 6:
+          st.showRival = true;
+          if (st.claim === st.rivalTrap) { st.you -= 3; Sound.explosion(); say('Ouch! That was my trap: you lose <b>3</b>. Big doors are often trapped, so be clever!', true); }
+          else { st.you += VALUES[st.claim]; Sound.score(false); say('Safe! <b>+' + VALUES[st.claim] + '</b>. My trap was on the biggest door. Big doors are risky!', true); }
+          break;
+        case 7:
+          say('Also good to know:<br>🃏 <b>Cards</b> give a power-up every few rounds.<br>✨ Your <b>hero</b> has a special power.<br>🏆 First to the <b>gold target</b> wins!<br><br>You’re ready! Here’s <b>50 🪙</b> to start.', true);
+          next.textContent = 'Play a real battle ▶';
+          break;
+      }
+    }
+    function start() {
+      st = { step: 0, you: 0, rival: 0, claim: null, trap: null, gone: [], mode: 'claim', hi: null, hiTrap: false, rivalClaim: null, rivalTrap: null, showRival: false };
+      next.textContent = 'Next ▶';
+      el.hidden = false;
+      document.body.classList.add('tutoring');
+      go(0);
+    }
+    function finish(play) {
+      el.hidden = true;
+      document.body.classList.remove('tutoring');
+      if (!profile.tutDone) { profile.tutDone = true; profile.purse += 50; saveProfile(); applyCosmetics(); toast('🎓 Tutorial done! +50 🪙'); Sound.chest(); }
+      syncLearn();
+      if (play) $('btn-solo').click();
+    }
+    board.addEventListener('click', function (e) {
+      var b = e.target.closest('.tu-door');
+      if (!b || b.disabled) return;
+      var i = +b.dataset.i;
+      if (st.step === 1) { st.claim = i; Sound.tap('claim'); buzz(10); go(2); }
+      else if (st.step === 3 && i !== st.claim) { st.trap = i; Sound.tap('trap'); buzz(10); go(4); }
+      else if (st.step === 5) { st.claim = i; Sound.tap('claim'); go(6); }
+    });
+    $('tu-trap').addEventListener('click', function () { if (st.step === 2) { st.mode = 'trap'; Sound.tap('trap'); go(3); } });
+    $('tu-claim').addEventListener('click', function () {});
+    next.addEventListener('click', function () { if (st.step === 7) finish(true); else go(st.step + 1); });
+    $('tu-skip').addEventListener('click', function () { finish(false); });
+    return { start: start };
+  })();
+  function syncLearn() {
+    $('btn-learn').hidden = !!profile.tutDone;
+    $('set-tutorial').hidden = !profile.tutDone;
+  }
+  $('btn-learn').addEventListener('click', function () { Tut.start(); });
+  $('set-tutorial').addEventListener('click', function () { $('modal-settings').hidden = true; Tut.start(); });
+  $('help-tutorial').addEventListener('click', function () { $('modal-help').hidden = true; Tut.start(); });
+  // Only one help topic open at a time keeps it short.
+  $('help-list').addEventListener('toggle', function (e) {
+    if (!e.target.open) return;
+    Array.prototype.forEach.call($('help-list').querySelectorAll('details'), function (d) { if (d !== e.target) d.open = false; });
+  }, true);
+  // Players from before the tutorial existed who already know the game skip the big card.
+  if (profile.tutDone === undefined && profile.games >= 3) { profile.tutDone = true; saveProfile(); }
+  syncLearn();
 
   var recordedShown = null;
   function renderClimbRow(r) {

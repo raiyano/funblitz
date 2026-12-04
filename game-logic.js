@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '6.1.0';
+  var VERSION = '7.0.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -78,15 +78,15 @@
   // ---------------------------------------------------------- training quest (tutorial)
   var TRAINING = [
     { id: 'play',    icon: '⚔️', text: 'Win a battle against a computer knight', how: 'lesson' },
-    { id: 'trap',    icon: '💀', text: 'Catch a rival in thy trap', how: 'lesson' },
-    { id: 'card',    icon: '🃏', text: 'Use a power-up card (thou gettest one every few rounds)', how: 'lesson' },
-    { id: 'ability', icon: '✨', text: 'Use thy hero’s special power (the button bottom-left)', how: 'lesson' },
+    { id: 'trap',    icon: '💀', text: 'Catch a rival in your trap', how: 'lesson' },
+    { id: 'card',    icon: '🃏', text: 'Use a power-up card (you get one every few rounds)', how: 'lesson' },
+    { id: 'ability', icon: '✨', text: 'Use your hero’s special power (the button bottom-left)', how: 'lesson' },
     { id: 'sticker', icon: '🍅', text: 'Throw a sticker at a rival with the 😀 button', how: 'lesson' },
-    { id: 'armory',  icon: '🛡️', text: 'Change thy banner or crest in the Armory', how: 'armory' },
+    { id: 'armory',  icon: '🛡️', text: 'Change your banner or crest in the Armory', how: 'armory' },
     { id: 'climb',   icon: '🏯', text: 'Clear Castle Climb floor 1', how: 'climb' },
     { id: 'shop',    icon: '🛒', text: 'Buy or equip something at the Merchant', how: 'shop' },
     { id: 'music',   icon: '🎵', text: 'Pick a music piece in Settings', how: 'settings' },
-    { id: 'friend',  icon: '👥', text: 'Add a friend, or send thy friend link', how: 'friends' },
+    { id: 'friend',  icon: '👥', text: 'Add a friend, or send your friend link', how: 'friends' },
     { id: 'weather', icon: '⛈️', text: 'Fight in fog, rain or a storm (pick Weather in the room)', how: 'lesson' },
     { id: 'raid',    icon: '🐲', text: 'Play a Boss Raid (vote for it before a battle)', how: 'lesson' }
   ];
@@ -119,7 +119,7 @@
   ];
   function heroLook(level) { var out = null; HERO_LOOKS.forEach(function (x) { if (level >= x.lv) out = x.id; }); return out; }
 
-  // ---------------------------------------------------------- thy castle
+  // ---------------------------------------------------------- your castle
   var CASTLE = [
     { id: 'walls',  name: 'Walls',   levels: ['Wooden fence', 'Stone walls', 'Granite walls', 'Marble walls'] },
     { id: 'keep',   name: 'Keep',    levels: ['Hut', 'Keep', 'Great keep', 'Palace'] },
@@ -226,25 +226,25 @@
       story: 'A grumbling old guard blocks the castle gate. He always guards his richest door. Claim the others!' },
     { id: 2, name: 'The Cellar', icon: '🐀', target: 15, map: 'dungeon', event: null,
       boss: [{ name: 'The Rat King', level: 'normal', hero: 'thief', style: 'cheap' }],
-      story: 'The Rat King nibbles at small doors and sets his traps on crowns and chests. Greed will cost thee here.' },
+      story: 'The Rat King nibbles at small doors and sets his traps on crowns and chests. Greed will cost you here.' },
     { id: 3, name: 'The Jesters’ Court', icon: '🃏', target: 20, map: 'hall', event: null,
       boss: [{ name: 'Jester Pip', level: 'easy', hero: 'thief' }, { name: 'Jester Pop', level: 'normal', hero: 'knight' }],
       story: 'Two jesters tumble out at once. They are silly, but there are two of them.' },
     { id: 4, name: 'The Well', icon: '🧙', target: 20, map: 'moat', event: 'frost',
       boss: [{ name: 'Witch of the Well', level: 'normal', hero: 'mage' }],
-      story: 'Ice creeps over the moat. The Witch freezes the very doors thou wantest most.' },
+      story: 'Ice creeps over the moat. The Witch freezes the very doors you want most.' },
     { id: 5, name: 'The Armory', icon: '🤖', target: 25, map: 'dungeon', event: null,
       boss: [{ name: 'The Iron Golem', level: 'hard', hero: 'knight', style: 'topTrap' }],
       story: 'The Iron Golem never forgets. It traps the richest door every single round.' },
     { id: 6, name: 'The Gallery', icon: '🥷', target: 25, map: 'tower', event: 'goldmoon',
       boss: [{ name: 'The Shadow Thief', level: 'hard', hero: 'thief' }],
-      story: 'Gold glitters on every door, and the Shadow Thief wants all of it. Keep thy purse close.' },
+      story: 'Gold glitters on every door, and the Shadow Thief wants all of it. Keep your purse close.' },
     { id: 7, name: 'The Throne Room', icon: '👑', target: 25, map: 'hall', event: null,
       boss: [{ name: 'Sir Valor', level: 'hard', hero: 'knight' }, { name: 'Dame Vex', level: 'hard', hero: 'thief' }, { name: 'Lord Rime', level: 'normal', hero: 'mage' }],
       story: 'The King’s three champions stand before the throne. Outwit all three.' },
     { id: 8, name: 'The Tower Top', icon: '🐲', target: 30, map: 'tower', event: 'dragon',
       boss: [{ name: 'The Dragon Lord', level: 'hard', hero: 'mage', style: 'topTrap' }],
-      story: 'At the top of the tower waits the Dragon Lord, with his dragon curled on a door. Win, and the castle is thine.' }
+      story: 'At the top of the tower waits the Dragon Lord, with his dragon curled on a door. Win, and the castle is yours.' }
   ];
   /** Stars for a won floor: 1 win, 2 win by 10+, 3 win without hitting a trap or curse. */
   function climbStars(won, margin, hit) { return !won ? 0 : hit === 0 ? 3 : margin >= 10 ? 2 : 1; }
@@ -272,7 +272,7 @@
     ]
   };
   function shopItem(kind, id) { return (SHOP[kind] || []).filter(function (x) { return x.id === id; })[0] || null; }
-  /** Gold earned for a finished match: thy positive score, +10 for a win. */
+  /** Gold earned for a finished match: your positive score, +10 for a win. */
   function matchPurse(score, won) { return Math.max(0, score || 0) + (won ? 10 : 0); }
 
   // ---------------------------------------------------------- friends
@@ -281,7 +281,7 @@
   function normalizeFriendCode(raw) { return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[01IO]/g, '').slice(0, 6); }
  
   var CARDS = {
-    shield: { id: 'shield', name: 'Shield', desc: 'Traps can’t hurt thy claim this round' },
+    shield: { id: 'shield', name: 'Shield', desc: 'Traps can’t hurt your claim this round' },
     scout:  { id: 'scout', name: 'Scout', desc: 'Reveal a rival’s trap and any cursed doors' },
     double: { id: 'double', name: 'Double Trap', desc: 'Set a second trap this round' },
     rush:   { id: 'rush', name: 'Gold Rush', desc: 'A safe claim pays double this round' }
@@ -777,7 +777,7 @@
   var QUESTS = [
     { id: 'win1', icon: '⚔️', text: 'Win a match', need: 1, stat: 'wins' },
     { id: 'gold60', icon: '🪙', text: 'Earn 60 gold across matches', need: 60, stat: 'gold' },
-    { id: 'traps4', icon: '☠️', text: 'Catch 4 knights in thy traps', need: 4, stat: 'sprung' },
+    { id: 'traps4', icon: '☠️', text: 'Catch 4 knights in your traps', need: 4, stat: 'sprung' },
     { id: 'treasure2', icon: '💰', text: 'Claim 2 crowns or chests', need: 2, stat: 'treasure' },
     { id: 'safe8', icon: '🛡️', text: 'Make 8 safe claims', need: 8, stat: 'safe' },
     { id: 'cards3', icon: '🂠', text: 'Play 3 power-up cards', need: 3, stat: 'cards' },

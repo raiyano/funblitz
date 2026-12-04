@@ -70,6 +70,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.waitForSelector('#screen-home.active');
   // shop
   await S.evaluate(() => { window.__tb.profile.purse = 600; });
+  await S.click('[data-tab="kingdom"]');
   await S.click('#btn-shop');
   await S.click('.ware[data-id="iron"]');
   assert.ok(await S.evaluate(() => document.body.classList.contains('skin-iron')));
@@ -80,6 +81,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await shot(S, 'v41-05-shop');
   assert.equal(await S.evaluate(() => window.__tb.profile.purse), 600 - 60 - 250 + 10);   // +10: the shop lesson
   await S.click('#modal-shop .modal-x');
+  await S.click('[data-tab="play"]');
   await S.click('#btn-solo');
   await S.waitForSelector('#screen-lobby.active');
   await S.click('#btn-ready');

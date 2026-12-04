@@ -25,6 +25,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.waitForTimeout(500);
   // ---- Squire's Training: card on home, list, practice battle with Old Sir Tutor
   assert.match(await S.textContent('#train-prog'), /^0\/12$/);
+  await S.click('[data-tab="progress"]');
   await S.click('#train-card');
   assert.equal(await S.locator('#train-list li').count(), 12);
   await shot(S, 'v60-01-training');

@@ -22,6 +22,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await A.waitForTimeout(500);
   // ---- castle: build two parts
   await A.evaluate(() => { window.__tb.profile.purse = 400; });
+  await A.click('[data-tab="kingdom"]');
   await A.click('#btn-castle');
   assert.equal(await A.locator('.cs-hut').count(), 1, 'a hut to start');
   await A.click('[data-build="keep"]');
@@ -32,6 +33,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await A.click('#modal-castle .modal-x');
   assert.match(await A.textContent('#castle-lv'), /Lv 2/);
   // ---- a battle earns season XP and hero XP
+  await A.click('[data-tab="play"]');
   await A.click('#btn-solo');
   await A.waitForSelector('#screen-lobby.active');
   assert.match(await A.textContent('#hero-chips'), /Lv 1/);
@@ -48,6 +50,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await A.click('#btn-leave-result');
   // ---- season pass: claim
   await A.evaluate(() => { window.__tb.profile.season.xp = 1050; });
+  await A.click('[data-tab="progress"]');
   await A.click('#btn-pass');
   assert.equal(await A.locator('#pass-tiers li').count(), 30);
   await A.click('#btn-pass-claim');
