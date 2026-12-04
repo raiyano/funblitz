@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v7.1.0)
+ * Trapdoor Blitz: Castle Edition (v7.2.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '7.1.0';
+  var APP_VERSION = '7.2.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -151,6 +151,12 @@ var FIREBASE_CONFIG = {
              climb: p.climb || { best: 0, stars: {} }, fc: p.fc || null, friends: p.friends || [] };
   })();
   profile.owned.look = profile.owned.look || { none: 1 };
+  // Knight level (unlocks modes). Older players start with credit for the battles they already fought.
+  if (typeof profile.xp !== 'number') profile.xp = (profile.games || 0) * 30 + (profile.wins || 0) * 15;
+  profile.unlocks = profile.unlocks || { map: {}, event: {}, hz: {} };
+  var unlockAll = forceLocal && /[?&]all=1/.test(location.search);   // test hook: everything open
+  function myLevel() { return unlockAll ? 99 : L.knightLevel(profile.xp); }
+  function owns(kind, id) { return unlockAll || !L.unlockCost(kind, id) || !!(profile.unlocks[kind] && profile.unlocks[kind][id]); }
   profile.equip.look = profile.equip.look || 'none';
   function saveProfile() { profile._t = Date.now(); store('tb-profile', JSON.stringify(profile)); if (typeof Account !== 'undefined') Account.push(); }
   /** Equipped hero skin id, or null for the classic look. */
@@ -1321,7 +1327,7 @@ var FIREBASE_CONFIG = {
     var title = L.titleFor(profile.wins);
     $('pc-shield').innerHTML = shieldSVG(colorHex(profile.color), profile.crest);
     $('pc-title').textContent = title + (getName() ? ' ' + getName() : '');
-    $('pc-sub').textContent = profile.wins + (profile.wins === 1 ? ' win' : ' wins');
+    $('pc-sub').textContent = 'Level ' + myLevel() + ' · ' + profile.wins + (profile.wins === 1 ? ' win' : ' wins');
     $('armory-shield').innerHTML = shieldSVG(colorHex(profile.color), profile.crest);
     $('armory-rank').textContent = title;
     $('armory-stats').textContent = profile.wins + ' wins of ' + profile.games + ' matches';
@@ -1427,8 +1433,8 @@ var FIREBASE_CONFIG = {
           players[myId] = myPlayerRecord(name, 0, t);
           var nr = { code: code, hostId: myId, createdAt: t, status: 'lobby', players: players };
           nr.botLevel = profile.botLevel;
-          nr.map = L.MAPS[profile.map] ? profile.map : 'hall';
-          nr.event = L.eventFor();
+          nr.map = L.MAPS[profile.map] && owns('map', profile.map) ? profile.map : 'hall';
+          nr.event = owns('event', L.eventFor()) ? L.eventFor() : null;
           if (floor) {
             nr.solo = true;
             nr.campaign = climbIdx;
@@ -1806,29 +1812,25 @@ var FIREBASE_CONFIG = {
       return '<button class="chip' + (on ? ' on' : '') + '" ' + attr + '="' + id + '"' + (dis ? ' disabled' : '') + '>' +
         '<span>' + icon + '</span>' + name + (badge ? '<i>' + badge + '</i>' : '') + '</button>';
     }
+    function lock(kind, id) { return owns(kind, id) ? '' : '🔒 ' + L.unlockCost(kind, id); }
     var hh = L.HERO_IDS.map(function (id) { var h = L.HEROES[id]; return chip('data-hero', id, h.icon, h.name, hero === id, !me, 'Lv ' + heroLv(id)); }).join('');
-    var mh = L.MAP_IDS.map(function (id) { var m = L.MAPS[id]; return chip('data-map', id, m.icon, m.name, (r.map || 'hall') === id, !isHost); }).join('');
+    var mh = L.MAP_IDS.map(function (id) { var m = L.MAPS[id]; return chip('data-map', id, m.icon, m.name, (r.map || 'hall') === id, !isHost, isHost ? lock('map', id) : ''); }).join('');
     var eh = chip('data-event', 'off', '🚫', 'Off', !r.event, !isHost) + L.EVENT_IDS.map(function (id) {
-      var e = L.EVENTS[id]; return chip('data-event', id, e.icon, e.name, r.event === id, !isHost, id === week ? 'this week' : '');
+      var e = L.EVENTS[id]; return chip('data-event', id, e.icon, e.name, r.event === id, !isHost, isHost ? lock('event', id) : '');
     }).join('');
     if ($('hero-chips').innerHTML !== hh) $('hero-chips').innerHTML = hh;
     if ($('map-chips').innerHTML !== mh) $('map-chips').innerHTML = mh;
     if ($('event-chips').innerHTML !== eh) $('event-chips').innerHTML = eh;
-    var wh = chip('data-wx', 'off', '☀️', 'Clear', !r.weather, !isHost) + L.WEATHER_IDS.map(function (id) {
-      var w = L.WEATHER[id]; return chip('data-wx', id, w.icon, w.name, r.weather === id, !isHost);
-    }).join('') + chip('data-wx', 'random', '🎲', 'Random', r.weather === 'random', !isHost);
-    if ($('weather-chips').innerHTML !== wh) $('weather-chips').innerHTML = wh;
+    var allHz = L.HAZARD_IDS.every(function (id) { return owns('hz', id); });
     var zh = chip('data-hz', 'off', '🚫', 'Off', !r.hazard, !isHost) + L.HAZARD_IDS.map(function (id) {
-      var z = L.HAZARDS[id]; return chip('data-hz', id, z.icon, z.name, r.hazard === id, !isHost);
-    }).join('') + chip('data-hz', 'all', '🎪', 'All', r.hazard === 'all', !isHost);
+      var z = L.HAZARDS[id]; return chip('data-hz', id, z.icon, z.name, r.hazard === id, !isHost, isHost ? lock('hz', id) : '');
+    }).join('') + chip('data-hz', 'all', '🎪', 'All', r.hazard === 'all', !isHost || !allHz);
     if ($('hazard-chips').innerHTML !== zh) $('hazard-chips').innerHTML = zh;
     var h = L.HEROES[hero], m = L.MAPS[r.map] || L.MAPS.hall, e = L.EVENTS[r.event];
     var lines = {
       hero: h ? h.icon + ' ' + h.name + ': ' + h.abName + ' (' + h.desc + ', every ' + L.ABILITY_EVERY + ' rounds)' : '',
       map: m.icon + ' ' + m.name + ': ' + m.desc,
       event: e ? e.icon + ' ' + e.name + ': ' + e.desc : '🚫 No event this battle',
-      wx: L.WEATHER[r.weather] ? L.WEATHER[r.weather].icon + ' ' + L.WEATHER[r.weather].name + ': ' + L.WEATHER[r.weather].desc :
-        r.weather === 'random' ? '🎲 Random weather: fog, rain or storm' : '☀️ Clear skies',
       hz: L.HAZARDS[r.hazard] ? L.HAZARDS[r.hazard].icon + ' ' + L.HAZARDS[r.hazard].name + ': ' + L.HAZARDS[r.hazard].desc :
         r.hazard === 'all' ? '🎪 Bombs, lava and a ghost, all at once!' : '🚫 No hazards on the board'
     };
@@ -1838,6 +1840,8 @@ var FIREBASE_CONFIG = {
     var b = e.target.closest('.chip');
     if (!b || b.disabled || !room || room.status !== 'lobby') return;
     var isHost = room.hostId === myId;
+    var lk = b.dataset.map ? ['map', b.dataset.map] : b.dataset.event ? ['event', b.dataset.event] : b.dataset.hz ? ['hz', b.dataset.hz] : null;
+    if (lk && isHost && !owns(lk[0], lk[1])) { buyUnlock(lk[0], lk[1], b); return; }
     if (b.dataset.hero) {
       profile.hero = b.dataset.hero; saveProfile(); optHint = 'hero';
       net.set('rooms/' + roomCode + '/players/' + myId + '/hero', b.dataset.hero);
@@ -1847,9 +1851,6 @@ var FIREBASE_CONFIG = {
     } else if (b.dataset.map && isHost) {
       profile.map = b.dataset.map; saveProfile(); optHint = 'map';
       net.set('rooms/' + roomCode + '/map', b.dataset.map);
-    } else if (b.dataset.wx && isHost) {
-      optHint = 'wx';
-      net.set('rooms/' + roomCode + '/weather', b.dataset.wx === 'off' ? null : b.dataset.wx);
     } else if (b.dataset.hz && isHost) {
       optHint = 'hz';
       net.set('rooms/' + roomCode + '/hazard', b.dataset.hz === 'off' ? null : b.dataset.hz);
@@ -1861,6 +1862,32 @@ var FIREBASE_CONFIG = {
     buzz(8);
     renderOptions(room);
   });
+
+  /** Room options cost gold once: first tap asks, second tap buys. */
+  var unlockAsk = null;
+  function unlockName(kind, id) { var x = kind === 'map' ? L.MAPS[id] : kind === 'event' ? L.EVENTS[id] : L.HAZARDS[id]; return x ? x.icon + ' ' + x.name : id; }
+  function buyUnlock(kind, id, el) {
+    var cost = L.unlockCost(kind, id), key = kind + ':' + id;
+    if (profile.purse < cost) { toast('🔒 ' + unlockName(kind, id) + ' costs ' + cost + ' 🪙. You have ' + profile.purse + '. Win battles to earn more!'); Sound.tap('trap'); unlockAsk = null; return; }
+    if (!unlockAsk || unlockAsk.key !== key || Date.now() - unlockAsk.t > 5000) {
+      unlockAsk = { key: key, t: Date.now() };
+      toast('🔓 Unlock ' + unlockName(kind, id) + ' for ' + cost + ' 🪙? Tap it again to buy.');
+      Sound.tap('claim');
+      return;
+    }
+    unlockAsk = null;
+    profile.purse -= cost;
+    profile.unlocks[kind] = profile.unlocks[kind] || {};
+    profile.unlocks[kind][id] = 1;
+    saveProfile(); applyCosmetics(); tut('unlock');
+    Sound.coins(8); FX.burstAt(el, 'gold', 30); buzz([20, 30, 20]);
+    toast('🔓 Unlocked ' + unlockName(kind, id) + ' for good!');
+    var path = kind === 'map' ? 'map' : kind === 'event' ? 'event' : 'hazard';
+    if (kind === 'map') profile.map = id;
+    net.set('rooms/' + roomCode + '/' + path, id);
+    optHint = kind === 'hz' ? 'hz' : kind;
+    renderOptions(room);
+  }
 
   function renderBotLevel(r) {
     var hasBots = botIds(r).length > 0;
@@ -1910,7 +1937,8 @@ var FIREBASE_CONFIG = {
     if (!code) return;
     net.transaction('rooms/' + code, function (cur) {
       if (!cur || cur.status !== 'vote' || !cur.vote || cur.vote.result) return;
-      var t = roomIds(cur).length > L.MAX_PLAYERS ? { mode: 'tourney', tied: ['tourney'] } : L.tallyVotes(cur.vote.picks || {});
+      var t = roomIds(cur).length > L.MAX_PLAYERS ? { mode: 'tourney', tied: ['tourney'] }
+        : Object.keys(cur.vote.picks || {}).length ? L.tallyVotes(cur.vote.picks) : { mode: 'classic', tied: ['classic'] };
       if (t.mode === 'teams' && roomIds(cur).length !== 4) t = { mode: 'classic', tied: ['classic'] };
       cur.vote.result = t.mode;
       cur.vote.tied = t.tied;
@@ -2022,7 +2050,7 @@ var FIREBASE_CONFIG = {
         }
         cur.duel = null; cur.preBout = null; cur.caps = null;
         cur.hz = cur.hazard === 'random' ? L.HAZARD_IDS[Math.floor(Math.random() * L.HAZARD_IDS.length)] : (L.HAZARDS[cur.hazard] || cur.hazard === 'all' ? cur.hazard : null);
-        cur.wx = cur.weather === 'random' ? L.WEATHER_IDS[Math.floor(Math.random() * L.WEATHER_IDS.length)] : (L.WEATHER[cur.weather] ? cur.weather : null);
+        cur.wx = null;   // weather was retired in 7.2
         if (mode.tourney) {
           if (!nextGame || !cur.tourney) seedTourney(cur);
           var nb = runBracket(cur);
@@ -2410,8 +2438,9 @@ var FIREBASE_CONFIG = {
       els.voteBanner.hidden = true;
       els.modeGrid.innerHTML = L.MODE_IDS.map(function (k, i) {
         var m = L.MODES[k];
-        return '<button class="mode-card" data-mode="' + k + '" style="--i:' + i + '"><span class="mc-icon">' + MODE_ICON[k] + '</span>' +
-          '<b>' + m.name + '</b><small>' + (MODE_SHORT[k] || m.desc) + '</small><span class="voters"></span></button>';
+        var open = L.modeOpen(k, myLevel());
+        return '<button class="mode-card' + (open ? '' : ' locked') + '" data-mode="' + k + '" style="--i:' + i + '"><span class="mc-icon">' + (open ? MODE_ICON[k] : '🔒') + '</span>' +
+          '<b>' + m.name + '</b><small>' + (open ? (MODE_SHORT[k] || m.desc) : 'Level ' + L.MODE_LEVEL[k]) + '</small><span class="voters"></span></button>';
       }).join('');
       Sound.hall();
     }
@@ -2440,6 +2469,10 @@ var FIREBASE_CONFIG = {
   els.modeGrid.addEventListener('click', function (e) {
     var b = e.target.closest('.mode-card');
     if (!b || !room || room.status !== 'vote' || (room.vote && room.vote.result)) return;
+    if (b.classList.contains('locked')) {
+      toast('🔒 ' + L.MODES[b.dataset.mode].name + ' opens at level ' + L.MODE_LEVEL[b.dataset.mode] + '. You’re level ' + myLevel() + '. Play battles to level up!');
+      Sound.tap('trap'); return;
+    }
     net.set('rooms/' + roomCode + '/vote/picks/' + myId, b.dataset.mode);
     Sound.tap('claim');
     FX.burstAt(b, 'spark', 12);
@@ -3958,6 +3991,13 @@ var FIREBASE_CONFIG = {
     var notes = [];
     var sc = (r.scores && r.scores[myId]) || 0;
     var xp = L.matchXP(sc, won, r.raid ? 10 : 0);
+    var lvB = L.knightLevel(profile.xp);
+    profile.xp += xp;
+    var lvA = L.knightLevel(profile.xp);
+    for (var lv = lvB + 1; lv <= lvA; lv++) {
+      var opened = L.modesAt(lv).map(function (k) { return MODE_ICON[k] + ' ' + L.MODES[k].name; });
+      notes.push('⭐ Level ' + lv + '!' + (opened.length ? ' New mode' + (opened.length > 1 ? 's' : '') + ': ' + opened.join(', ') : ''));
+    }
     var beforeTier = L.tierOf(profile.season.xp);
     profile.season.xp += xp;
     var afterTier = L.tierOf(profile.season.xp);
@@ -3974,13 +4014,23 @@ var FIREBASE_CONFIG = {
     rec.best = Math.max(rec.best || 0, sc);
     if (r.raid && won) rec.raids = (rec.raids || 0) + 1;
     if (r.round && r.round.duelWon === myId) rec.duels = (rec.duels || 0) + 1;
-    if (r.wx && won) rec.weather = (rec.weather || 0) + 1;
     saveProfile();
     renderKeepTiles();
     if (afterTier > beforeTier) setTimeout(function () { Sound.chest(); }, 1400);
     return notes;
   }
+  function renderLevel() {
+    var lv = myLevel(), xp = profile.xp || 0, a = L.levelXP(lv), b = L.levelXP(lv + 1);
+    $('lv-num').textContent = lv;
+    $('lv-fill').style.width = Math.max(4, Math.min(100, (xp - a) / Math.max(1, b - a) * 100)) + '%';
+    $('lv-xp').textContent = (xp - a) + ' / ' + (b - a) + ' XP';
+    var nextLv = null;
+    for (var l = lv + 1; l <= 8 && !nextLv; l++) if (L.modesAt(l).length) nextLv = l;
+    $('lv-next').textContent = unlockAll || !nextLv ? 'Every battle mode is open!' :
+      'Level ' + nextLv + ' opens: ' + L.modesAt(nextLv).map(function (k) { return MODE_ICON[k] + ' ' + L.MODES[k].name; }).join(', ');
+  }
   function renderKeepTiles() {
+    renderLevel();
     $('castle-lv').textContent = 'Lv ' + L.castleLevel(profile.castle);
     var t = L.tierOf(profile.season.xp);
     $('pass-tier').textContent = 'Tier ' + t + (t > (profile.season.got || 0) ? ' 🎁' : '');
@@ -4091,7 +4141,7 @@ var FIREBASE_CONFIG = {
     return list.concat([
       { icon: '🐲', name: 'Dragonslayer', desc: 'Win a Boss Raid', got: (rec.raids || 0) > 0 },
       { icon: '⚔️', name: 'Last One Standing', desc: 'Win a sudden-death duel', got: (rec.duels || 0) > 0 },
-      { icon: '⛈️', name: 'Weathered', desc: 'Win a battle in fog, rain or a storm', got: (rec.weather || 0) > 0 },
+      { icon: '🔓', name: 'Collector', desc: 'Unlock a hall, event or hazard', got: ['map', 'event', 'hz'].some(function (k) { return Object.keys(profile.unlocks[k] || {}).length > 0; }) },
       { icon: '🏯', name: 'Top of the Tower', desc: 'Clear every Castle Climb floor', got: Object.keys(profile.climb.stars || {}).length >= L.CAMPAIGN.length },
       { icon: '🎓', name: 'Graduate', desc: 'Finish Squire’s Training', got: trainCount() === L.TRAINING.length },
       { icon: '🏰', name: 'Palace Builder', desc: 'Build every part of your castle to the top', got: L.castleLevel(profile.castle) === L.CASTLE.length * 3 },
@@ -4209,23 +4259,36 @@ var FIREBASE_CONFIG = {
 
   // ------------------------------------------------------------ first-time tutorial (hands-on, offline, scripted)
   var Tut = (function () {
-    var el = $('tutorial'), board = $('tu-board'), text = $('tu-text'), next = $('tu-next');
+    var el = $('tutorial'), board = $('tu-board'), text = $('tu-text'), next = $('tu-next'), card = $('tu-card');
     var st = null;
-    var VALUES = [3, 2, 4, 1, 5, 2, 3, 1, 4];
-    var STEPS = 8;
+    // Each lesson has its own little hall of 9 doors.
+    var HALLS = {
+      basics: [3, 2, 4, 1, 5, 2, 3, 1, 4],
+      clash: [2, 1, 3, 4, 5, 1, 2, 3, 2],
+      special: [2, 3, 1, 1, 4, 2, 3, 2, 1],
+      shield: [1, 2, 1, 3, 5, 2, 1, 3, 2]
+    };
+    var STEPS = 19;
+    function hall(name, crown, myst) { st.vals = HALLS[name].slice(); st.gone = []; st.crown = crown == null ? null : crown; st.myst = myst == null ? null : myst; reset(); }
+    function reset() { st.claim = null; st.trap = null; st.rivalClaim = null; st.rivalTrap = null; st.showRival = false; st.mode = 'claim'; st.shield = false; }
+    function worth(i) { return i === st.crown ? st.vals[i] * 2 : st.vals[i]; }
     function paintBoard() {
-      board.innerHTML = VALUES.map(function (v, i) {
+      board.innerHTML = st.vals.map(function (v, i) {
         var gone = st.gone.indexOf(i) !== -1;
         var c = 'tu-door' + (gone ? ' gone' : '') + (st.claim === i ? ' claimed' : '') + (st.trap === i ? ' trapped' : '') + (st.hi === i ? ' hi' : '') +
-          (st.rivalClaim === i ? ' rclaim' : '') + (st.rivalTrap === i && st.showRival ? ' rtrap' : '');
-        return '<button class="' + c + '" data-i="' + i + '"' + (gone ? ' disabled' : '') + '><span class="tu-coin v' + v + '">' + v + '</span>' +
+          (st.rivalClaim === i ? ' rclaim' : '') + (st.rivalTrap === i && st.showRival ? ' rtrap' : '') + (i === st.crown ? ' crown' : '');
+        var coin = i === st.myst ? '<span class="tu-coin myst">?</span>' : '<span class="tu-coin v' + v + '">' + v + '</span>';
+        return '<button class="' + c + '" data-i="' + i + '"' + (gone ? ' disabled' : '') + '>' + coin +
+          (i === st.crown ? '<i class="tu-crown">👑×2</i>' : '') +
           (st.claim === i ? '<i class="tu-mark me">⚔️</i>' : '') + (st.trap === i ? '<i class="tu-mark me">💀</i>' : '') +
           (st.rivalClaim === i ? '<i class="tu-mark rv">🧙⚔️</i>' : '') + (st.rivalTrap === i && st.showRival ? '<i class="tu-mark rv">🧙💀</i>' : '') + '</button>';
       }).join('');
       $('tu-you').textContent = st.you; $('tu-rival').textContent = st.rival;
       $('tu-claim').classList.toggle('on', st.mode === 'claim'); $('tu-trap').classList.toggle('on', st.mode === 'trap');
-      $('tu-trap').classList.toggle('hi', st.hiTrap); 
+      $('tu-trap').classList.toggle('hi', st.hiTrap);
+      card.hidden = !st.cardShown; card.classList.toggle('hi', !!st.hiCard); card.classList.toggle('on', st.shield);
       $('tu-dots').innerHTML = Array.apply(null, Array(STEPS)).map(function (_, k) { return '<i class="' + (k <= st.step ? 'on' : '') + '"></i>'; }).join('');
+      $('tu-chapter').textContent = st.chapter || '';
     }
     function say(msg, showNext) {
       text.innerHTML = msg;
@@ -4233,40 +4296,68 @@ var FIREBASE_CONFIG = {
       var b = $('tu-bubble'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
       paintBoard();
     }
+    function gold(i, n) { if (board.children[i]) FX.burstAt(board.children[i], n > 0 ? 'gold' : 'fire', n > 0 ? 20 : 30); }
     function go(step) {
-      st.step = step; st.hi = null; st.hiTrap = false;
+      st.step = step; st.hi = null; st.hiTrap = false; st.hiCard = false;
       switch (step) {
-        case 0: say('Hi! I’m <b>Sir Tutor</b>. Every door hides <b>gold</b>. Let’s play a quick round together.', true); break;
-        case 1: st.hi = 4; st.mode = 'claim'; say('First, <b>CLAIM</b> a door to take its gold. Tap the <b>5</b>!', false); break;
-        case 2: st.hiTrap = true; say('Nice! Now set a <b>TRAP</b>. Tap the red TRAP button.', false); break;
-        case 3: st.hi = 2; say('Trap a door you think I’ll grab. Hint: I love big doors… like that <b>4</b>!', false); break;
+        // ---- Lesson 1: claim and trap
+        case 0: st.chapter = 'Lesson 1 of 5 · Claim and trap'; say('Hi! I’m <b>Sir Tutor</b>. 🧙<br>Every door hides <b>gold</b>. Each round, you pick <b>one door to take</b> and <b>one door to trap</b>. Let’s try!', true); break;
+        case 1: st.hi = 4; st.mode = 'claim'; say('<b>CLAIM</b> means “I take this door’s gold”.<br>Tap the <b>5</b>!', false); break;
+        case 2: st.hiTrap = true; say('Nice! Now switch to <b>TRAP</b>. Tap the red TRAP button.', false); break;
+        case 3: st.hi = 2; say('Put a trap where you think <b>I</b> will go. I love big doors… try the <b>4</b>!', false); break;
         case 4:
           st.rivalClaim = st.trap; st.showRival = true;
-          st.you += VALUES[st.claim]; st.rival -= 3;
-          Sound.score(true);
-          say('Everyone reveals at the same time… You got <b>+' + VALUES[st.claim] + '</b>! And I walked right into your trap: I lose <b>3</b>. 😵', true);
-          FX.burstAt(board.children[st.claim], 'gold', 20);
+          st.you += worth(st.claim); st.rival -= 3;
+          Sound.score(true); gold(st.claim, 1);
+          say('Everyone shows their picks <b>at the same time</b>.<br>You got <b>+' + worth(st.claim) + '</b>! And I walked into your trap: I lose <b>3</b>. 😵', true);
           break;
+        // ---- Lesson 2: doors fall, rivals trap too
         case 5:
-          st.gone = [st.claim, st.trap]; st.claim = null; st.trap = null; st.rivalClaim = null; st.showRival = false; st.mode = 'claim';
-          var open = VALUES.map(function (_, i) { return i; }).filter(function (i) { return st.gone.indexOf(i) !== -1 ? false : true; });
-          open.sort(function (a, b) { return VALUES[b] - VALUES[a]; });
+          st.chapter = 'Lesson 2 of 5 · Watch out for traps';
+          st.gone = [st.claim, st.trap]; reset();
+          var open = st.vals.map(function (_, i) { return i; }).filter(function (i) { return st.gone.indexOf(i) === -1; });
+          open.sort(function (a, b) { return st.vals[b] - st.vals[a]; });
           st.rivalTrap = open[0];
-          say('Used doors fall away. Now it’s my turn to be sneaky: I set a trap somewhere. <b>Claim a door</b> and hope it’s safe!', false);
+          say('See? Used doors <b>fall away</b> for good.<br>Now I’ve hidden a trap too. <b>Claim any door</b> and hope it’s safe!', false);
           break;
         case 6:
           st.showRival = true;
-          if (st.claim === st.rivalTrap) { st.you -= 3; Sound.explosion(); say('Ouch! That was my trap: you lose <b>3</b>. Big doors are often trapped, so be clever!', true); }
-          else { st.you += VALUES[st.claim]; Sound.score(false); say('Safe! <b>+' + VALUES[st.claim] + '</b>. My trap was on the biggest door. Big doors are risky!', true); }
+          if (st.claim === st.rivalTrap) { st.you -= 3; Sound.explosion(); gold(st.claim, -1); say('Ouch! My trap: you lose <b>3</b>.<br>Lesson: the <b>biggest doors are often trapped</b>. Sometimes a small safe door is smarter!', true); }
+          else { st.you += worth(st.claim); Sound.score(false); gold(st.claim, 1); say('Safe! <b>+' + worth(st.claim) + '</b>.<br>My trap was on the <b>biggest</b> door. Big doors are risky, because everyone wants them!', true); }
           break;
-        case 7:
-          say('Also good to know:<br>🃏 <b>Cards</b> give a power-up every few rounds.<br>✨ Your <b>hero</b> has a special power.<br>🏆 First to the <b>gold target</b> wins!<br><br>You’re ready! Here’s <b>50 🪙</b> to start.', true);
+        // ---- Lesson 3: clash
+        case 7: st.chapter = 'Lesson 3 of 5 · Clash'; hall('clash'); st.hi = 4; say('New hall! 🏰 What if <b>two knights pick the same door</b>? Let’s find out. Tap the <b>5</b>. (Psst… I’m going for it too.)', false); break;
+        case 8:
+          st.rivalClaim = st.claim; Sound.clash();
+          if (board.children[st.claim]) FX.burstAt(board.children[st.claim], 'steel', 30);
+          say('<b>CLASH!</b> ⚔️ We both grabbed it, so <b>nobody</b> gets the gold.<br>Tip: think about what your rivals will pick!', true);
+          break;
+        // ---- Lesson 4: crowns and mystery doors
+        case 9: st.chapter = 'Lesson 4 of 5 · Special doors'; hall('special', 4, 6); st.hi = 4; say('Some doors are special.<br>A <b>👑 crown door</b> pays <b>double</b>. That 4 is worth 8! Tap it.', false); break;
+        case 10: st.you += worth(st.claim); Sound.score(true); gold(st.claim, 1); say('<b>+' + worth(st.claim) + '</b>! 👑 Crowns are worth grabbing, but rivals love them too.', true); break;
+        case 11: st.gone.push(st.claim); reset(); st.hi = 6; say('A purple <b>? door</b> is a gamble: anything from <b>−2 to +8</b> gold. Feeling lucky? Tap the <b>?</b>', false); break;
+        case 12: st.you += 6; st.myst = null; st.vals[6] = 6; Sound.chest(); gold(st.claim, 1); say('Lucky! <b>+6</b> 🎲<br>Next time it could be <b>−2</b>. Use ? doors when you need a big swing.', true); break;
+        // ---- Lesson 5: power cards
+        case 13: st.chapter = 'Lesson 5 of 5 · Power cards'; hall('shield'); st.cardShown = true; st.rivalTrap = 4; st.hiCard = true; say('Every few rounds you get a <b>power card</b> 🃏.<br>I’m sure to trap the 5 again… so tap your <b>🛡️ Shield</b> card first!', false); break;
+        case 14: st.hi = 4; say('Shield up! Traps can’t hurt you this round. Now <b>claim the 5</b>.', false); break;
+        case 15:
+          st.showRival = true; st.you += worth(st.claim); Sound.shield(); gold(st.claim, 1);
+          say('🛡️ <b>Blocked!</b> My trap did nothing and you got <b>+' + worth(st.claim) + '</b>.<br>Other cards: 👁️ <b>Scout</b> spots a trap, 💀 <b>Double Trap</b> sets two, 💰 <b>Gold Rush</b> pays double.', true);
+          break;
+        // ---- wrap up
+        case 16: st.chapter = 'Almost done'; st.cardShown = false; say('✨ Your <b>hero</b> has a special power too. Its button sits at the bottom left in battle, and it’s ready every few rounds.', true); break;
+        case 17: say('🏆 The first to the <b>gold target</b> wins (Classic is 25).<br>⭐ Every battle gives XP. <b>Level up</b> to open new modes, and spend gold to unlock new halls and hazards!', true); break;
+        case 18:
+          st.chapter = 'You’re ready!';
+          say('You scored <b>' + st.you + '</b> gold in practice. Here’s <b>50 🪙</b> and <b>25 XP</b> to start!' +
+            (Account.usable ? '<br>☁️ <b>Sign in with Google</b> (in Settings) so your progress is never lost.' : ''), true);
           next.textContent = 'Play a real battle ▶';
           break;
       }
     }
     function start() {
-      st = { step: 0, you: 0, rival: 0, claim: null, trap: null, gone: [], mode: 'claim', hi: null, hiTrap: false, rivalClaim: null, rivalTrap: null, showRival: false };
+      st = { step: 0, you: 0, rival: 0, vals: HALLS.basics.slice(), gone: [], crown: null, myst: null, hi: null, hiTrap: false, cardShown: false };
+      reset();
       next.textContent = 'Next ▶';
       el.hidden = false;
       document.body.classList.add('tutoring');
@@ -4275,7 +4366,11 @@ var FIREBASE_CONFIG = {
     function finish(play) {
       el.hidden = true;
       document.body.classList.remove('tutoring');
-      if (!profile.tutDone) { profile.tutDone = true; profile.purse += 50; saveProfile(); applyCosmetics(); toast('🎓 Tutorial done! +50 🪙'); Sound.chest(); }
+      if (!profile.tutDone) {
+        profile.tutDone = true; profile.purse += 50; profile.xp = Math.max(profile.xp || 0, 25);
+        saveProfile(); applyCosmetics(); renderProfile(); renderKeepTiles();
+        toast('🎓 Tutorial done! +50 🪙 · Level 2: Quick Skirmish and Speed Blitz are open!'); Sound.chest();
+      }
       syncLearn();
       if (play) $('btn-solo').click();
     }
@@ -4283,24 +4378,29 @@ var FIREBASE_CONFIG = {
       var b = e.target.closest('.tu-door');
       if (!b || b.disabled) return;
       var i = +b.dataset.i;
-      if (st.step === 1) { st.claim = i; Sound.tap('claim'); buzz(10); go(2); }
-      else if (st.step === 3 && i !== st.claim) { st.trap = i; Sound.tap('trap'); buzz(10); go(4); }
-      else if (st.step === 5) { st.claim = i; Sound.tap('claim'); go(6); }
+      var want = { 1: 'any', 3: 'any', 5: 'any', 7: 4, 9: 4, 11: 6, 14: 4 }[st.step];
+      if (want === undefined) return;
+      if (want !== 'any' && i !== want) { if (board.children[want]) { board.children[want].classList.remove('hi'); void board.offsetWidth; board.children[want].classList.add('hi'); } return; }
+      if (st.step === 3) { if (i === st.claim) return; st.trap = i; Sound.tap('trap'); buzz(10); go(4); return; }
+      st.claim = i; Sound.tap('claim'); buzz(10);
+      go(st.step + 1);
     });
     $('tu-trap').addEventListener('click', function () { if (st.step === 2) { st.mode = 'trap'; Sound.tap('trap'); go(3); } });
     $('tu-claim').addEventListener('click', function () {});
-    next.addEventListener('click', function () { if (st.step === 7) finish(true); else go(st.step + 1); });
+    card.addEventListener('click', function () { if (st.step === 13) { st.shield = true; Sound.shield(); go(14); } });
+    next.addEventListener('click', function () { if (st.step === STEPS - 1) finish(true); else go(st.step + 1); });
     $('tu-skip').addEventListener('click', function () { finish(false); });
     return { start: start };
   })();
   function syncLearn() {
+    if (typeof Account !== 'undefined' && Account) syncSignin();
     $('btn-learn').hidden = !!profile.tutDone;
     $('set-tutorial').hidden = !profile.tutDone;
   }
   // ------------------------------------------------------------ optional Google sign-in (keeps progress across devices)
   var Account = (function () {
     var AUTH_JS = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js';
-    var user = null, loading = null, pushT = null, ready = false;
+    var user = null, loading = null, pushT = null, ready = false, watchers = [];
     var row = $('set-google');
     var usable = !useLocal && configured;
     row.hidden = !usable;
@@ -4317,6 +4417,7 @@ var FIREBASE_CONFIG = {
         firebase.auth().onAuthStateChanged(function (u) {
           user = u;
           paint();
+          watchers.forEach(function (f) { f(); });
           if (u) sync(u); else { ready = false; store('tb-uid', ''); }
         });
       });
@@ -4407,9 +4508,19 @@ var FIREBASE_CONFIG = {
     });
     // Already signed in on this device: reconnect quietly once the game has loaded.
     if (usable && store('tb-uid')) setTimeout(function () { load().catch(function () {}); }, 1500);
-    return { push: function () { push(false); }, signedIn: function () { return !!user; } };
+    return { push: function () { push(false); }, signedIn: function () { return !!user; }, usable: usable, signIn: signIn,
+      onChange: function (f) { watchers.push(f); } };
   })();
 
+  // Ask players to sign in so their progress is safe (after the tutorial, until they do or say "not now" twice).
+  function syncSignin() {
+    var later = profile.signLater || 0;
+    $('signin-card').hidden = !Account.usable || Account.signedIn() || !profile.tutDone || later >= 2 || (later === 1 && (profile.games || 0) < 3);
+  }
+  $('btn-signin').addEventListener('click', function () { Account.signIn(); });
+  $('signin-x').addEventListener('click', function () { profile.signLater = (profile.signLater || 0) + 1; saveProfile(); syncSignin(); toast('You can sign in any time from ⚙️ Settings.'); });
+  Account.onChange(syncSignin);
+  syncSignin();
   $('btn-learn').addEventListener('click', function () { Tut.start(); });
   $('set-tutorial').addEventListener('click', function () { $('modal-settings').hidden = true; Tut.start(); });
   $('help-tutorial').addEventListener('click', function () { $('modal-help').hidden = true; Tut.start(); });
@@ -4463,7 +4574,6 @@ var FIREBASE_CONFIG = {
     noteRecent(r);
     if (myWin(r) && botIds(r).length) tut('play');
     if (r.raid) tut('raid');
-    if (r.wx) tut('weather');
     var gain = L.matchPurse(r.scores && r.scores[myId], myWin(r));
     var climbTop = false, climbNote = '';
     if (typeof r.campaign === 'number' && r.scores) {

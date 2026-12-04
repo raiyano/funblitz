@@ -34,7 +34,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '7.1.0';
+    var BUILD = '7.2.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -165,7 +165,7 @@
   <link rel="preconnect" href="https://fun-blitz-default-rtdb.firebaseio.com" crossorigin>
   <!-- Fonts load without blocking the first paint. -->
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=7.1.0">
+  <link rel="stylesheet" href="style.css?v=7.2.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -234,19 +234,47 @@
         <!-- ===== PLAY ===== -->
         <div class="tab-panel on" data-panel="play">
           <div class="logo">
-            <div class="crest" aria-hidden="true">
-              <svg class="crest-shield" viewBox="0 0 24 24"><use href="#i-shield" fill="url(#g-crimson)" stroke="url(#g-gold)" stroke-width="1.2"/></svg>
-              <svg class="crest-sword s1" viewBox="0 0 24 24"><use href="#i-sword" fill="url(#g-gold)"/></svg>
-              <svg class="crest-sword s2" viewBox="0 0 24 24"><use href="#i-sword" fill="url(#g-gold)"/></svg>
-              <svg class="crest-crown" viewBox="0 0 24 24"><use href="#i-crown" fill="url(#g-gold)"/></svg>
-            </div>
+            <svg class="emblem" viewBox="0 0 220 150" aria-hidden="true">
+              <defs>
+                <linearGradient id="em-stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a7560"/><stop offset="1" stop-color="#4a3a2c"/></linearGradient>
+                <linearGradient id="em-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6cf"/><stop offset=".45" stop-color="#f2cf6a"/><stop offset="1" stop-color="#a8741a"/></linearGradient>
+                <radialGradient id="em-glow" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#fff3b0"/><stop offset=".45" stop-color="#ffb83a"/><stop offset="1" stop-color="#8a3a08" stop-opacity="0"/></radialGradient>
+                <linearGradient id="em-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8423a"/><stop offset="1" stop-color="#7a1414"/></linearGradient>
+              </defs>
+              <!-- ground -->
+              <path d="M18 133h184" stroke="#2a1608" stroke-width="4" stroke-linecap="round"/>
+              <!-- castle -->
+              <g stroke="#2a1608" stroke-width="3" stroke-linejoin="round">
+                <path fill="url(#em-stone)" d="M40 132V58h-6V44h10v8h8v-8h10v8h8v-8h10v14h-6v14h52V58h-6V44h10v8h8v-8h10v8h8v-8h10v14h-6v74z"/>
+                <path fill="#3a2a1e" d="M56 132V96a14 14 0 0 1 28 0v36M136 132V96a14 14 0 0 1 28 0v36" opacity=".55"/>
+                <path fill="url(#em-red)" d="M60 44V22l22 8-22 8M160 44V22l-22 8 22 8" stroke-width="2"/>
+              </g>
+              <!-- the gate, and an open trapdoor in front of it spilling gold -->
+              <path d="M90 132V102a20 20 0 0 1 40 0v30z" fill="#1a0d06" stroke="#2a1608" stroke-width="3"/>
+              <ellipse class="em-glow" cx="114" cy="128" rx="36" ry="20" fill="url(#em-glow)"/>
+              <path d="M96 128h44l-6 12h-32z" fill="#0a0402" stroke="url(#em-gold)" stroke-width="3" stroke-linejoin="round"/>
+              <path class="em-lid" d="M96 128l-22-22 4-6 26 28z" fill="#8a5428" stroke="#2a1608" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="M84 112l10 10" stroke="#4b2a12" stroke-width="2"/>
+              <g class="em-coins" stroke="#7a4a00" stroke-width="1.5">
+                <circle cx="108" cy="118" r="6" fill="url(#em-gold)"/><circle cx="124" cy="110" r="7" fill="url(#em-gold)"/><circle cx="114" cy="100" r="5.5" fill="url(#em-gold)"/><circle cx="133" cy="98" r="4.5" fill="url(#em-gold)"/>
+              </g>
+              <!-- crown on top -->
+              <path class="em-crown" d="M92 16l6 10 6-14 6 14 6-14 6 14 6-10-4 18H96z" fill="url(#em-gold)" stroke="#5a3a08" stroke-width="2" stroke-linejoin="round"/>
+            </svg>
             <h1><span class="t1">Trapdoor</span><span class="t2">Blitz</span></h1>
+            <p class="logo-ribbon">Castle Edition</p>
             <p class="tagline">Grab the gold. Set traps. Beat your friends.</p>
           </div>
 
+          <div class="signin-card" id="signin-card" hidden>
+            <span class="lc-ic">☁️</span>
+            <span class="lc-t"><b>Save your progress</b><small>Sign in with Google so your gold, levels and castle are never lost.</small></span>
+            <button class="btn primary sm" id="btn-signin">Sign in</button>
+            <button class="icon-btn sc-x" id="signin-x" aria-label="Not now">&times;</button>
+          </div>
           <button class="learn-card" id="btn-learn" hidden>
             <span class="lc-ic">🎓</span>
-            <span class="lc-t"><b>New here? Learn to play</b><small>A quick hands-on lesson. Takes 1 minute.</small></span>
+            <span class="lc-t"><b>New here? Learn to play</b><small>5 short hands-on lessons. Takes 2 minutes.</small></span>
             <span class="lc-go">Start ▶</span>
           </button>
 
@@ -292,6 +320,10 @@
         <!-- ===== PROGRESS ===== -->
         <div class="tab-panel" data-panel="progress">
           <h2 class="tab-h">Your Progress</h2>
+          <div class="level-card" id="level-card">
+            <span class="lv-badge"><small>LEVEL</small><b id="lv-num">1</b></span>
+            <span class="lv-t"><span class="lv-bar"><i id="lv-fill"></i></span><small id="lv-xp">0 / 25 XP</small><b id="lv-next"></b></span>
+          </div>
           <button class="wide-tile big" id="btn-pass"><span class="wt-ic">🎟️</span><span class="wt-t"><b>Season Pass</b><small>Free rewards for every battle</small></span><span class="wt-go"><small id="pass-tier"></small> ›</span></button>
           <button class="wide-tile" id="btn-trophies"><span class="wt-ic">🏆</span><span class="wt-t"><b>Trophies & Stats</b><small>Records, hero levels, achievements</small></span><span class="wt-go"><small id="trophy-count"></small> ›</span></button>
           <button class="wide-tile" id="train-card"><span class="wt-ic">📜</span><span class="wt-t"><b>Training Checklist</b><small id="train-sub">Try every feature, earn gold</small></span><span class="wt-go"><small id="train-prog">0/12</small> ›</span></button>
@@ -306,7 +338,7 @@
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v7.1.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v7.2.0</span></p>
       </div>
       <nav class="tabbar" id="tabbar" aria-label="Main menu">
         <button class="tab on" data-tab="play"><span>⚔️</span>Play</button>
@@ -343,7 +375,6 @@
             <div class="opt-row"><span>Your hero</span><div class="chips hero-chips" id="hero-chips"></div></div>
             <div class="opt-row"><span>Hall</span><div class="chips" id="map-chips"></div></div>
             <div class="opt-row"><span>Event</span><div class="chips" id="event-chips"></div></div>
-            <div class="opt-row"><span>Weather</span><div class="chips" id="weather-chips"></div></div>
             <div class="opt-row"><span>Hazards</span><div class="chips" id="hazard-chips"></div></div>
             <p class="opt-desc" id="opt-desc"></p>
           </div>
@@ -493,7 +524,7 @@
             <li>Used doors fall away. First to the <b>gold target</b> wins.</li>
             <li>Tip: <b>press and hold</b> a door to trap it fast.</li>
           </ul>
-          <button class="btn secondary sm" id="help-tutorial">🎓 Play the 1-minute tutorial</button>
+          <button class="btn secondary sm" id="help-tutorial">🎓 Play the tutorial</button>
         </details>
         <details><summary><span>💰</span>Special doors</summary>
           <ul>
@@ -539,12 +570,12 @@
             <li>A tie? A quick <b>sudden-death duel</b> decides it.</li>
           </ul>
         </details>
-        <details><summary><span>🌦️</span>Weather, hazards and events</summary>
+        <details><summary><span>💣</span>Halls, hazards and events</summary>
           <ul>
             <li>The room host picks these before the battle.</li>
-            <li>🌫️ <b>Fog</b> hides some gold · 🌧️ <b>Rain</b>: claims can slip · ⛈️ <b>Storm</b> shuffles gold.</li>
+            <li>🔒 Each one costs <b>gold once</b> to unlock, then it’s yours for good. Tap a locked one twice to buy it.</li>
             <li><b>Halls</b> change the board shape: pillars, towers, moats.</li>
-            <li><b>Weekly event</b>: a dragon door, gold moon or frozen doors.</li>
+            <li><b>Events</b>: a dragon door, a gold moon or frozen doors.</li>
             <li>💣 <b>Bomb</b>: claim it for +3, and the doors around it blow away (−2 to anyone on them).</li>
             <li>🌋 <b>Lava</b> spreads one door each round. Lava doors can’t be used.</li>
             <li>👻 <b>Ghost</b> drifts around, taking 1 gold from doors. Its own door pays nothing.</li>
@@ -552,6 +583,8 @@
         </details>
         <details><summary><span>🏰</span>Rewards and progress</summary>
           <ul>
+            <li>⭐ Every battle gives <b>XP</b>. New players start with <b>Classic</b>; more modes open as you <b>level up</b> (see the Progress tab).</li>
+            <li>☁️ <b>Sign in with Google</b> in Settings so you never lose your progress.</li>
             <li>Every battle pays <b>gold</b> and <b>season XP</b>.</li>
             <li>Spend gold in the <b>Shop</b> or on <b>My Castle</b> (Kingdom tab).</li>
             <li><b>Season Pass</b>, <b>Trophies</b> and the <b>Training checklist</b> are in the Progress tab.</li>
@@ -726,9 +759,11 @@
   <!-- First-time tutorial: a scripted, hands-on mini game -->
   <div class="tutorial" id="tutorial" hidden>
     <div class="tu-top"><span class="tu-dots" id="tu-dots"></span><button class="link-btn" id="tu-skip">Skip</button></div>
+    <div class="tu-chapter" id="tu-chapter"></div>
     <div class="tu-scores"><span class="tu-you">You <b id="tu-you">0</b></span><span class="tu-rival">🧙 Sir Tutor <b id="tu-rival">0</b></span></div>
     <div class="tu-board" id="tu-board"></div>
     <div class="tu-modes"><button class="tu-mode claim on" id="tu-claim">⚔️ CLAIM</button><button class="tu-mode trap" id="tu-trap">💀 TRAP</button></div>
+    <button class="tu-card" id="tu-card" hidden><span>🛡️</span><b>Shield</b></button>
     <div class="tu-bubble" id="tu-bubble"><span class="tu-face">🧙</span><p id="tu-text"></p><button class="btn primary sm" id="tu-next">Next ▶</button></div>
   </div>
 
@@ -791,8 +826,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=7.1.0"></script>
-  <script src="net.js?v=7.1.0"></script>
-  <script src="app.js?v=7.1.0"></script>
+  <script src="game-logic.js?v=7.2.0"></script>
+  <script src="net.js?v=7.2.0"></script>
+  <script src="app.js?v=7.2.0"></script>
 </body>
 </html>

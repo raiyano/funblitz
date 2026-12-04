@@ -4,7 +4,7 @@ const { chromium, devices } = pw;
 const assert = require('assert');
 const SHOTS = process.argv[2] || require('path').join(__dirname, 'shots');
 require('fs').mkdirSync(SHOTS, { recursive: true });
-const BASE = 'http://127.0.0.1:8766/?local=1';
+const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
 
 (async () => {
   const browser = await chromium.launch();
@@ -25,23 +25,30 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
     assert.ok(await S.locator(`.tab-panel[data-panel="${t}"]`).isVisible(), t + ' panel shows');
   }
   assert.ok(await S.locator('#friends-body').count() === 1);
-  // hands-on tutorial
+  // hands-on tutorial: 5 lessons, driven by whatever it highlights
   await S.click('#btn-learn');
-  await S.click('#tu-next');
-  await S.click('.tu-door[data-i="4"]');
-  await S.click('#tu-trap');
-  await S.click('.tu-door[data-i="2"]');
-  assert.match(await S.textContent('#tu-text'), /\+5/);
-  assert.equal(await S.textContent('#tu-rival'), '-3');
-  await S.click('#tu-next');
-  await S.click('.tu-door[data-i="0"]');
-  await S.click('#tu-next');
+  const seen = [];
+  for (let k = 0; k < 18; k++) {
+    const st = await S.evaluate(() => { const n = document.getElementById('tu-next'), c = document.getElementById('tu-card');
+      return { next: !n.hidden, hi: [...document.querySelectorAll('.tu-door.hi')].map(e => e.dataset.i), trap: document.getElementById('tu-trap').classList.contains('hi'),
+        card: !c.hidden && c.classList.contains('hi'), chapter: document.getElementById('tu-chapter').textContent }; });
+    if (!seen.includes(st.chapter)) seen.push(st.chapter);
+    if (st.card) await S.click('#tu-card');
+    else if (st.trap) await S.click('#tu-trap');
+    else if (st.hi.length) await S.click(`.tu-door[data-i="${st.hi[0]}"]`, { force: true });
+    else if (st.next) await S.click('#tu-next');
+    else await S.click('.tu-door:not(.gone) >> nth=0', { force: true });
+    await S.waitForTimeout(120);
+  }
+  assert.ok(seen.filter(c => /^Lesson/.test(c)).length === 5, 'five lessons: ' + seen.join(' | '));
+  assert.match(await S.textContent('#tu-next'), /Play a real battle/);
   await shot('v70-02-tutorial-end');
   const before = await S.evaluate(() => window.__tb.profile.purse);
   await S.click('#tu-next');                           // "Play a real battle"
   await S.waitForSelector('#screen-lobby.active', { timeout: 8000 });
   assert.equal(await S.evaluate(() => window.__tb.profile.purse), before + 50);
   assert.ok(await S.evaluate(() => window.__tb.profile.tutDone));
+  assert.equal(await S.evaluate(() => window.__tb.profile.xp), 25, 'tutorial gives 25 XP (level 2)');
   await S.click('#btn-leave-lobby');
   await S.waitForSelector('#screen-home.active');
   assert.ok(await S.locator('#btn-learn').isHidden(), 'tutorial card hides after finishing');

@@ -4,7 +4,7 @@ const { chromium, devices } = pw;
 const assert = require('assert');
 const SHOTS = process.argv[2] || require('path').join(__dirname, 'shots');
 require('fs').mkdirSync(SHOTS, { recursive: true });
-const BASE = 'http://127.0.0.1:8766/?local=1';
+const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
 
 (async () => {
   const browser = await chromium.launch();

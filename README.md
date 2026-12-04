@@ -1,6 +1,15 @@
-# Trapdoor Blitz: Castle Edition (v7.1.0)
+# Trapdoor Blitz: Castle Edition (v7.2.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 7.2:
+- **Level up to open modes**: new players start with **Classic** only. Every battle gives XP (at least 25), and the tutorial gives 25, so levels come quickly: Quick and Speed Blitz at level 2, Sudden Death and Best of 3 at 3, Chaos and Capture the Flag at 4, Marathon and Battle Royale at 5, Boss Raid and Teams at 6, Tournament at 7. Players from older versions get XP credit for the battles they already played. The Progress tab shows your level and what opens next.
+- **Gold unlocks**: halls (100–200), events (100–150) and hazards (120–150) are bought once with gold, in the room you host. Tap a locked option to see the price, tap again to buy. "All hazards" needs all three.
+- **Weather removed.**
+- **New logo**: a castle with an open trapdoor full of gold, and a "Castle Edition" ribbon.
+- **Longer tutorial**: 5 short hands-on lessons (claim and trap, watch out for traps, clash, crown and ? doors, power cards).
+- **Sign-in reminder**: after the tutorial, a card on the Play tab asks players to sign in with Google so their progress is saved.
+- Tests: add `&all=1` to a `?local=1` URL to open every mode and option (test builds only).
 
 New in 7.1:
 - **3 new modes**: ⏱️ **Speed Blitz** (3-second rounds, first to 15), 🚩 **Capture the Flag** (every knight has a flag door in their colour. Claim 2 rival flags, or reach 30 gold, to win. Trap your own flag to guard it), 🔥 **Battle Royale** (the outer ring of the board closes every 3 rounds; the richest knight when it's nearly gone wins, and a tie goes to a duel).
@@ -242,6 +251,7 @@ npx http-server -p 8766 -s -c-1 . &
 node tests/e2e.js                       # (uses ?local=1) 2 players, solo vs 3 bots, Best of 3, landscape
 node tests/e2e-v70.js                   # 7.0: tab menu, tutorial, help topics
 node tests/e2e-v71.js                   # 7.1: new modes, hazards, Archer, hero skins, leaderboard
+node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no weather
 node tests/e2e-v61.js                   # 6.1: castle, season pass, hero levels, trophies, profile card, themes
 node tests/e2e-v60.js                   # 6.0: Boss Raid, duel, weather, training quest
 node tests/e2e-v50.js                   # 5.0: music tracks, stickers, friend links, link preview

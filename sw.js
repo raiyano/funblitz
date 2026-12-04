@@ -2,8 +2,8 @@
    the game open offline (Play vs Computer works without a connection).
    Pages: network first (so updates arrive at once), cache as a fallback.
    Files with ?v= and fonts/Firebase scripts: cache first, refreshed in the background. */
-var CACHE = 'tb-7.1.0';
-var CORE = ['./', './index.html', './style.css?v=7.1.0', './game-logic.js?v=7.1.0', './net.js?v=7.1.0', './app.js?v=7.1.0',
+var CACHE = 'tb-7.2.0';
+var CORE = ['./', './index.html', './style.css?v=7.2.0', './game-logic.js?v=7.2.0', './net.js?v=7.2.0', './app.js?v=7.2.0',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {

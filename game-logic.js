@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '7.1.0';
+  var VERSION = '7.2.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -81,6 +81,30 @@
   var MODE_IDS = ['classic', 'quick', 'speed', 'sudden', 'bo3', 'chaos', 'marathon', 'ctf', 'royale', 'raid', 'teams', 'tourney'];
   var FLAG_BONUS = 8, FLAGS_TO_WIN = 2;
 
+  // ---------------------------------------------------------- knight level: unlocks battle modes
+  var KNIGHT_XP = [0, 25, 60, 110, 170, 240, 320];   // levels 1-7; then every 100 XP
+  function knightLevel(xp) {
+    xp = xp || 0;
+    var l = 1;
+    for (var i = 1; i < KNIGHT_XP.length; i++) if (xp >= KNIGHT_XP[i]) l = i + 1;
+    if (xp >= KNIGHT_XP[KNIGHT_XP.length - 1]) l += Math.floor((xp - KNIGHT_XP[KNIGHT_XP.length - 1]) / 100);
+    return l;
+  }
+  /** XP needed to reach a level. */
+  function levelXP(lv) { return lv <= KNIGHT_XP.length ? KNIGHT_XP[lv - 1] : KNIGHT_XP[KNIGHT_XP.length - 1] + (lv - KNIGHT_XP.length) * 100; }
+  var MODE_LEVEL = { classic: 1, quick: 2, speed: 2, sudden: 3, bo3: 3, chaos: 4, ctf: 4, marathon: 5, royale: 5, raid: 6, teams: 6, tourney: 7 };
+  function modeOpen(id, lv) { return (lv || 1) >= (MODE_LEVEL[id] || 1); }
+  /** Modes that open at exactly this level. */
+  function modesAt(lv) { return MODE_IDS.filter(function (k) { return MODE_LEVEL[k] === lv; }); }
+
+  // ---------------------------------------------------------- gold unlocks for room options
+  var UNLOCK_COST = {
+    map: { dungeon: 100, tower: 150, moat: 200 },
+    event: { goldmoon: 100, dragon: 150, frost: 150 },
+    hz: { bomb: 120, lava: 150, ghost: 150 }
+  };
+  function unlockCost(kind, id) { return (UNLOCK_COST[kind] && UNLOCK_COST[kind][id]) || 0; }
+
   // ---------------------------------------------------------- hazards: bombs, lava, a ghost
   var HAZARDS = {
     bomb:  { id: 'bomb', name: 'Bombs', icon: '💣', desc: 'Claim the bomb: +3, and every door around it blows away' },
@@ -130,7 +154,7 @@
     { id: 'shop',    icon: '🛒', text: 'Buy or equip something at the Merchant', how: 'shop' },
     { id: 'music',   icon: '🎵', text: 'Pick a music piece in Settings', how: 'settings' },
     { id: 'friend',  icon: '👥', text: 'Add a friend, or send your friend link', how: 'friends' },
-    { id: 'weather', icon: '⛈️', text: 'Fight in fog, rain or a storm (pick Weather in the room)', how: 'lesson' },
+    { id: 'unlock', icon: '🔓', text: 'Unlock a hall, event or hazard with gold (in a room you made)', how: 'lesson' },
     { id: 'raid',    icon: '🐲', text: 'Play a Boss Raid (vote for it before a battle)', how: 'lesson' }
   ];
   var TRAIN_GOLD = 10, TRAIN_BONUS = 50;
@@ -1019,6 +1043,8 @@
     CASTLE: CASTLE, CASTLE_COST: CASTLE_COST, castleCode: castleCode, castleFrom: castleFrom, castleLevel: castleLevel,
     TRAINING: TRAINING, TRAIN_GOLD: TRAIN_GOLD, TRAIN_BONUS: TRAIN_BONUS,
     FLAG_BONUS: FLAG_BONUS, FLAGS_TO_WIN: FLAGS_TO_WIN, HAZARDS: HAZARDS, HAZARD_IDS: HAZARD_IDS, BOMB_GAIN: BOMB_GAIN, BOMB_HURT: BOMB_HURT,
+    KNIGHT_XP: KNIGHT_XP, knightLevel: knightLevel, levelXP: levelXP, MODE_LEVEL: MODE_LEVEL, modeOpen: modeOpen, modesAt: modesAt,
+    UNLOCK_COST: UNLOCK_COST, unlockCost: unlockCost,
     placeFlags: placeFlags, flagWinner: flagWinner,
     ringOf: ringOf, royaleClosed: royaleClosed, spreadLava: spreadLava, moveGhost: moveGhost, HERO_SKINS: HERO_SKINS,
     RAID_BOSSES: RAID_BOSSES, raidHP: raidHP, raidWinner: raidWinner,

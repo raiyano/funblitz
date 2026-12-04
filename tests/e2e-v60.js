@@ -4,7 +4,7 @@ const { chromium, devices } = pw;
 const assert = require('assert');
 const SHOTS = process.argv[2] || require('path').join(__dirname, 'shots');
 require('fs').mkdirSync(SHOTS, { recursive: true });
-const BASE = 'http://127.0.0.1:8766/?local=1';
+const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
 
 (async () => {
   const browser = await chromium.launch();
@@ -34,9 +34,6 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.waitForSelector('#screen-lobby.active');
   let r = await room(S);
   assert.ok(Object.values(r.players).some(p => p.name === 'Old Sir Tutor' && p.level === 'easy'));
-  // weather: rain
-  await S.click('[data-wx="rain"]');
-  await S.waitForFunction(() => window.__tb.room.weather === 'rain');
   await S.click('#btn-ready');
   await S.waitForSelector('#screen-vote.active');
   // ---- Boss Raid
@@ -46,7 +43,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   r = await room(S);
   assert.equal(r.mode, 'raid'); assert.ok(r.players.boss && r.players.boss.boss);
   assert.equal(r.teams.boss, 'B'); assert.equal(r.raid.hp, 32);
-  assert.equal(r.round.wx, 'rain');
+  assert.ok(!r.round.wx, 'weather is gone in 7.2');
   assert.match(await S.innerHTML('#hud-target'), /HP/);
   assert.ok(await S.locator('#hud-players .hp.boss').count());
   await unlocked(S);
@@ -64,19 +61,16 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   assert.equal(await S.textContent('#result-title'), 'BOSS SLAIN');
   await shot(S, 'v60-03-raid-won');
   const prof = await S.evaluate(() => window.__tb.profile.train);
-  assert.ok(prof.raid && prof.weather && prof.sticker && prof.play, 'lessons ticked: ' + JSON.stringify(prof));
+  assert.ok(prof.raid && prof.sticker && prof.play, 'lessons ticked: ' + JSON.stringify(prof));
   // ---- the boss goes home; then a tie forces a sudden-death duel (fog this time)
   await S.click('#btn-rematch');
   await S.waitForSelector('#screen-vote.active', { timeout: 8000 });
   assert.ok(!(await room(S)).players.boss, 'boss removed after the raid');
-  await S.evaluate(() => window.__tb.net.set('rooms/' + window.__tb.room.code + '/weather', 'fog'));
   await S.click('.mode-card[data-mode="quick"]');
   await S.waitForSelector('#screen-game.active', { timeout: 10000 });
   await unlocked(S);
-  assert.ok(await S.locator('.tile.fogged').count() > 0, 'fog hides doors');
-  await shot(S, 'v60-04-fog');
+  await shot(S, 'v60-04-quick');
   await S.waitForFunction(() => window.__tb.room.round.phase === 'reveal', null, { timeout: 20000 });
-  assert.equal(await S.locator('.tile.fogged').count(), 0, 'fog lifts at the reveal');
   await S.evaluate(() => { const r = window.__tb.room; const ids = Object.keys(r.players); const s = {}; ids.forEach(i => s[i] = 20);
     window.__tb.net.set('rooms/' + r.code + '/scores', s); window.__tb.net.set('rooms/' + r.code + '/duel', ids.join(',')); });
   await S.waitForFunction(() => window.__tb.room.round && window.__tb.room.round.duel, null, { timeout: 15000 });
