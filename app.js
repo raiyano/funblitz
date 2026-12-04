@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.8.0)
+ * Trapdoor Blitz: Castle Edition (v8.9.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.8.0';
+  var APP_VERSION = '8.9.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -894,7 +894,7 @@ var FIREBASE_CONFIG = {
         '<span class="ware-pv pv-' + k + ' pv-' + x.id + '">' + x.icon + '</span><b>' + esc(x.name) + '</b><small>' + act + '</small></button>';
     }).join('');
   }
-  $('btn-shop').addEventListener('click', function () { renderShop(); $('modal-shop').hidden = false; });
+  $('btn-shop').addEventListener('click', function () { profile.dealsSeen = 1; saveProfile(); renderKingdom(); renderShop(); $('modal-shop').hidden = false; });
   $('shop-sort').addEventListener('change', renderShop);
   $('shop-filter').addEventListener('change', renderShop);
   var gemAsk = null;   // gems are precious: buying with them takes a second tap
@@ -1088,6 +1088,7 @@ var FIREBASE_CONFIG = {
           if (!L.GEAR_BY[x.i]) return;
           profile.gear.items[x.i] = (profile.gear.items[x.i] || 0) + 1; profile.gear.fresh = 1; saveProfile();
           toast('🎁 ' + (x.n || 'A friend') + ' sent you ' + L.GEAR_BY[x.i].name + '!'); Sound.chest(); renderKingdom();
+          notify('🎁', (x.n || 'A friend') + ' sent you ' + L.GEAR_BY[x.i].name + '.');
           if (!$('modal-gear').hidden) renderGear();
         }).catch(function () {});
         return;
@@ -1097,6 +1098,7 @@ var FIREBASE_CONFIG = {
         if (!isFriend(from) && from !== profile.fc) {
           addFriend(from, x.n, true);
           toast('👥 ' + (x.n || 'A knight') + ' is now your friend!');
+          notify('👥', (x.n || 'A knight') + ' is now your friend.');
         }
         return;
       }
@@ -1109,6 +1111,7 @@ var FIREBASE_CONFIG = {
     mainNet.remove('invites/' + profile.fc + '/' + best.from).catch(function () {});
     if (roomCode === best.room) return;
     $('invite-text').textContent = '👥 ' + best.name + ' invites you to a battle!';
+    notify('⚔️', best.name + ' invited you to a battle.');
     notifyInvite(best);
     $('invite-pop').hidden = false;
     Sound.card(); buzz([30, 60, 30]);
@@ -1352,6 +1355,24 @@ var FIREBASE_CONFIG = {
     paintSettings();
     tut('music');
   });
+  $('set-tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-st]');
+    if (!b) return;
+    Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+    document.querySelectorAll('#modal-settings .set-pane').forEach(function (p) { p.hidden = p.dataset.pane !== b.dataset.st; });
+    Sound.tap('claim');
+  });
+  var simpleOn = store('tb-simple') === '1';
+  function paintSimple() {
+    document.body.classList.toggle('simple', simpleOn);
+    $('set-simple').classList.toggle('on', simpleOn);
+    $('set-simple').querySelector('b').textContent = simpleOn ? 'On' : 'Off';
+  }
+  $('set-simple').addEventListener('click', function () {
+    simpleOn = !simpleOn; store('tb-simple', simpleOn ? '1' : '0'); paintSimple(); Sound.tap('claim');
+    toast(simpleOn ? '🧸 Simple mode on: bigger buttons and fewer extras.' : 'Simple mode off: everything is back.');
+  });
+  paintSimple();
   $('set-vibe').addEventListener('click', function () {
     vibeOn = !vibeOn; store('tb-vibe', vibeOn ? '1' : '0'); paintSettings(); buzz(40);
   });
@@ -2380,6 +2401,8 @@ var FIREBASE_CONFIG = {
     var gbk = L.gearBonus(profile.gear.eq, profile.gear.lv);
     $('gear-sub').textContent = gbk.gold || gbk.xp ? 'Now: +' + gbk.gold + '% gold · +' + gbk.xp + '% XP' : 'Helm, armor and ring boost your rewards';
     $('dot-gear').hidden = !profile.gear.fresh;
+    var dk = $('dot-kingdom'); if (dk) dk.hidden = !(profile.gear.fresh || !profile.dealsSeen);
+    var ds = $('dot-shop'); if (ds) ds.hidden = !!profile.dealsSeen;
     $('char-ic').innerHTML = skinIc(mySkin()) + ic(h.icon);
     $('char-sub').textContent = h.name + (L.heroOpen(h.id, myLevel()) ? ' · ' + h.abIcon + ' ' + h.abName : ' · power at level ' + L.HERO_LEVEL[h.id]);
     var all = powerEntries(), open = all.filter(function (x) { return !x.lv || myLevel() >= x.lv; }).length;
@@ -2413,6 +2436,7 @@ var FIREBASE_CONFIG = {
   $('btn-powers').addEventListener('click', function () { renderPowers(); $('modal-powers').hidden = false; Sound.tap('claim'); });
   /** What each new level brings, with icons, in a small window. */
   function showLevelUp(from, to) {
+    notify('🎉', 'You reached level ' + to + '! See what opened in Kingdom → Powers Book.');
     var items = [];
     for (var lv = from + 1; lv <= to; lv++) {
       var rw = L.levelRewards(lv);
@@ -2496,6 +2520,13 @@ var FIREBASE_CONFIG = {
       cur.bout = null; cur.tourney = null; cur.boutWinner = null; cur.raid = null; cur.duel = null; cur.preBout = null;
       cur.status = 'vote';
       cur.vote = { n: ((cur.vote && cur.vote.n) || 0) + 1, deadline: now() + VOTE_MS };
+      // "Same mode again": the asker's vote is already in, and alone vs the computer the vote is skipped.
+      var same = cur.rematchSame;
+      if (same && L.MODES[same] && cur.rematch) {
+        cur.vote.picks = {}; cur.vote.picks[cur.rematch] = same;
+        if (humanIds(cur).length === 1) { cur.vote.result = same; cur.vote.tied = [same]; cur.vote.revealEnd = now() + 900; }
+      }
+      cur.rematchSame = null;
       cur.rematch = null;
       return cur;
     }).catch(function (e) { diag('host', 'startVote failed: ' + (e && e.message)); });
@@ -3106,7 +3137,8 @@ var FIREBASE_CONFIG = {
         var m = L.MODES[k];
         var open = L.modeOpen(k, myLevel());
         return '<button class="mode-card' + (open ? '' : ' locked') + '" data-mode="' + k + '" style="--i:' + i + '"><span class="mc-icon">' + (open ? MODE_ICON[k] : '🔒') + '</span>' +
-          '<b>' + m.name + '</b><small>' + (open ? (MODE_SHORT[k] || m.desc) : 'Level ' + L.MODE_LEVEL[k]) + '</small><span class="voters"></span></button>';
+          '<b>' + m.name + '</b><small>' + (open ? (MODE_SHORT[k] || m.desc) : 'Level ' + L.MODE_LEVEL[k]) + '</small><span class="voters"></span>' +
+          '<span class="mc-how" data-guide="' + k + '" role="button" aria-label="How ' + esc(m.name) + ' plays">?</span></button>';
       }).join('');
       Sound.hall();
     }
@@ -3133,6 +3165,8 @@ var FIREBASE_CONFIG = {
       : 'All votes are in!';
   }
   els.modeGrid.addEventListener('click', function (e) {
+    var hw = e.target.closest('[data-guide]');
+    if (hw) { e.stopPropagation(); Guide.show(hw.dataset.guide); return; }
     var b = e.target.closest('.mode-card');
     if (!b || !room || room.status !== 'vote' || (room.vote && room.vote.result)) return;
     if (b.classList.contains('locked')) {
@@ -4564,6 +4598,10 @@ var FIREBASE_CONFIG = {
     var others = roomIds(r).filter(function (id) { return id !== myId && !r.players[id].bot && r.players[id].online; });
     var canGo = others.length || roomIds(r).some(function (id) { return r.players[id].bot; });
     rb.hidden = isWatcher(r);
+    var sb = $('btn-same');
+    sb.hidden = isWatcher(r) || interlude || typeof r.campaign === 'number' || !L.MODES[r.mode] || !canGo;
+    sb.disabled = !!r.rematch;
+    if (L.MODES[r.mode]) sb.innerHTML = ic('⚡') + ' ' + (r.rematch ? 'To battle…' : 'Same again: ' + esc(L.MODES[r.mode].name));
     clearInterval(nextGameTimer);
     if (interlude) {
       rb.disabled = true;
@@ -5396,7 +5434,7 @@ var FIREBASE_CONFIG = {
     if (myWin(r)) {
       if (gb.gems && Math.random() * 100 < gb.gems) { profile.gems = (profile.gems || 0) + 1; gearNote += ' 💍 +1 💎!'; }
       var drop = L.gearDrop();
-      if (drop) { profile.gear.items[drop] = (profile.gear.items[drop] || 0) + 1; profile.gear.fresh = 1; gearNote += ' 🎁 Gear drop: ' + L.GEAR_BY[drop].name + '!'; }
+      if (drop) { profile.gear.items[drop] = (profile.gear.items[drop] || 0) + 1; profile.gear.fresh = 1; gearNote += ' 🎁 Gear drop: ' + L.GEAR_BY[drop].name + '!'; notify('🪖', 'Gear drop: ' + L.GEAR_BY[drop].name + '. Equip it in Kingdom → Gear.'); }
       var fm = typeof r.campaign === 'number' ? L.floorMats(L.CAMPAIGN[r.campaign]) : null;
       if (fm) { profile.gear.mats[fm.mat] = (profile.gear.mats[fm.mat] || 0) + fm.n; profile.gear.fresh = 1; gearNote += ' ' + L.MATS[fm.mat].icon + ' +' + fm.n + ' ' + L.MATS[fm.mat].name + '.'; }
     }
@@ -5437,12 +5475,90 @@ var FIREBASE_CONFIG = {
     if (roomCode) net.update('rooms/' + roomCode + '/players/' + myId, { title: L.titleFor(profile.wins) });
   }
  
+  $('btn-same').addEventListener('click', function () {
+    if (!roomCode || !room || !L.MODES[room.mode]) return;
+    $('btn-same').disabled = true;
+    net.update('rooms/' + roomCode, { rematchSame: room.mode, rematch: myId });
+  });
   $('btn-rematch').addEventListener('click', function () {
     if (!roomCode) return;
     $('btn-rematch').disabled = true;
     net.set('rooms/' + roomCode + '/rematch', myId);
   });
  
+  // ------------------------------------------------------------ notification centre
+  profile.inbox = profile.inbox || [];
+  function notify(icon, text) {
+    profile.inbox.unshift({ i: icon, x: String(text).slice(0, 140), t: Date.now(), u: 1 });
+    profile.inbox = profile.inbox.slice(0, 30);
+    saveProfile(); paintBell();
+  }
+  function paintBell() {
+    var n = profile.inbox.filter(function (x) { return x.u; }).length;
+    $('bell-n').hidden = !n; $('bell-n').textContent = n > 9 ? '9+' : n;
+  }
+  function ago2(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
+  $('btn-bell').addEventListener('click', function () {
+    $('inbox-list').innerHTML = profile.inbox.length ? profile.inbox.map(function (x) {
+      return '<li class="' + (x.u ? 'new' : '') + '"><span class="ib-ic">' + x.i + '</span><span class="ib-t">' + esc(x.x) + '<small>' + ago2(x.t) + '</small></span></li>';
+    }).join('') : '<li class="empty">Nothing new. Gifts, invites, level-ups and gear drops show up here.</li>';
+    profile.inbox.forEach(function (x) { x.u = 0; }); saveProfile(); paintBell();
+    $('modal-inbox').hidden = false; Sound.tap('claim');
+  });
+  $('inbox-clear').addEventListener('click', function () { profile.inbox = []; saveProfile(); paintBell(); $('inbox-list').innerHTML = '<li class="empty">All clear.</li>'; });
+  paintBell();
+  (function dailyNote() {
+    var d = new Date().toDateString();
+    if (profile.dealsDay !== d) { profile.dealsDay = d; profile.dealsSeen = 0; notify('⭐', 'New daily deals in the Shop: 30% off today.'); }
+  })();
+
+  // ------------------------------------------------------------ mode guides: a tiny animated board per mode
+  var Guide = (function () {
+    var timer = null, at = 0;
+    var BASE = [
+      { t: 'Everyone secretly picks one door to CLAIM (blue)…', c: 4 },
+      { t: '…and one door to TRAP (red). Then all are revealed!', c: 4, tr: 2 },
+      { t: 'A rival who claims your trapped door falls in and loses gold.', c: 4, tr: 2, fall: 2 }
+    ];
+    var EXTRA = {
+      classic: { t: 'First to 25 gold wins. No powers, just wits.', mark: { 4: '🪙' } },
+      quick: { t: 'Same rules, but first to 15. Short and sweet.', mark: { 4: '⚡' } },
+      speed: { t: 'Only 3 seconds to choose each round. Be fast!', mark: { 4: '⏱️' } },
+      sudden: { t: 'Traps cost 6 gold here. One mistake hurts.', mark: { 2: '💀' } },
+      bo3: { t: 'Win 2 games to take the match.', mark: { 4: '🏆' } },
+      chaos: { t: 'Lots of mystery doors: gold or a curse inside!', mark: { 0: '❓', 4: '❓', 8: '❓' } },
+      fog: { t: 'Fog hides the gold on half the doors. Guess wisely!', mark: { 1: '🌫️', 3: '🌫️', 5: '🌫️', 7: '🌫️' } },
+      marathon: { t: 'A long race to 40 gold.', mark: { 4: '🏃' } },
+      ctf: { t: 'Claim rival flags. Capture 2 to win.', mark: { 0: '🚩', 8: '🚩' } },
+      escort: { t: 'The King walks each round. Claim his door to escort him (+4). 3 escorts wins!', mark: { 4: '👑' } },
+      royale: { t: 'The outer doors close as the rounds go by.', mark: { 0: '🔥', 2: '🔥', 6: '🔥', 8: '🔥' } },
+      hardcore: { t: 'One life: step on a trap and you’re out!', mark: { 2: '❤️' } },
+      arena: { t: '1 vs 1 on a tiny board, fresh each round.', mark: { 4: '🥊' } },
+      raid: { t: 'Team up against a giant boss. Your gold drains its HP.', mark: { 4: '🐲' } },
+      siege: { t: 'Storm the enemy castle together before its archers hoard 30 gold.', mark: { 4: '🏰' } },
+      teams: { t: '2 vs 2: your gold is shared with your teammate.', mark: { 3: '🤝', 5: '🤝' } },
+      tourney: { t: 'A 1 vs 1 bracket. Win your bouts to be champion.', mark: { 4: '🏟️' } }
+    };
+    function paint(mode) {
+      var steps = BASE.concat([EXTRA[mode] || { t: L.MODES[mode].desc }]);
+      var s = steps[at % steps.length];
+      $('guide-board').innerHTML = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) {
+        var cls = 'gb-t' + (s.c === i ? ' c' : '') + (s.tr === i ? ' tr' : '') + (s.fall === i ? ' fall' : '');
+        return '<span class="' + cls + '">' + (s.mark && s.mark[i] ? ic(s.mark[i]) : '') + '</span>';
+      }).join('');
+      $('guide-step').textContent = s.t;
+      $('guide-dots').innerHTML = steps.map(function (_, i) { return '<i' + (i === at % steps.length ? ' class="on"' : '') + '></i>'; }).join('');
+    }
+    function show(mode) {
+      clearInterval(timer); at = 0;
+      $('guide-title').innerHTML = ic(MODE_ICON[mode] || '❔') + ' ' + esc(L.MODES[mode].name);
+      paint(mode);
+      $('modal-guide').hidden = false;
+      timer = setInterval(function () { if ($('modal-guide').hidden) { clearInterval(timer); return; } at++; paint(mode); }, 1900);
+    }
+    return { show: show };
+  })();
+
   // ------------------------------------------------------------ modals
   function wireModal(m) {
     m.addEventListener('click', function (e) {
@@ -5457,6 +5573,29 @@ var FIREBASE_CONFIG = {
     if (e.key !== 'Escape') return;
     Array.prototype.forEach.call(document.querySelectorAll('.modal:not([hidden])'), function (m) { m.hidden = true; });
   });
+  // The phone's back button closes the open window instead of leaving the game.
+  (function backButton() {
+    var stack = [], selfBack = 0;
+    var mo = new MutationObserver(function () {
+      var open = Array.prototype.filter.call(document.querySelectorAll('.modal'), function (m) { return !m.hidden; }).map(function (m) { return m.id; });
+      open.forEach(function (id) { if (stack.indexOf(id) === -1) { stack.push(id); try { history.pushState({ tbModal: id }, ''); } catch (e) {} } });
+      stack = stack.filter(function (id) {
+        if (open.indexOf(id) !== -1) return true;
+        if (history.state && history.state.tbModal === id) { selfBack++; try { history.back(); } catch (e) { selfBack--; } }
+        return false;
+      });
+    });
+    document.querySelectorAll('.modal').forEach(function (m) { mo.observe(m, { attributes: true, attributeFilter: ['hidden'] }); });
+    window.addEventListener('popstate', function () {
+      if (selfBack) { selfBack--; return; }
+      var top = stack[stack.length - 1];
+      if (!top) return;
+      stack.pop();
+      var m = $(top);
+      if (m && !m.hidden && !m.classList.contains('story-modal')) m.hidden = true;
+      else if (m && m.classList.contains('story-modal')) { try { history.pushState({ tbModal: top }, ''); } catch (e) {} stack.push(top); }
+    });
+  })();
   if (!store('tb-helped')) $('btn-help').classList.add('fresh');
   $('btn-help').addEventListener('click', function () { helpModal.hidden = false; this.classList.remove('fresh'); store('tb-helped', '1'); });
   document.addEventListener('keydown', function (e) {

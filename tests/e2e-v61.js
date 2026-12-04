@@ -69,7 +69,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await shot(A, 'v61-04-card');
   await A.click('#modal-card .modal-x');
   // ---- themes
-  await A.click('#btn-settings');
+  await A.click('#btn-settings'); await A.click('#set-tabs [data-st="advanced"]');
   await A.click('[data-theme="holiday"]');
   assert.equal(await A.evaluate(() => document.documentElement.getAttribute('data-theme')), 'holiday');
   await A.click('#modal-settings .modal-x');
