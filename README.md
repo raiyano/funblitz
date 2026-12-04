@@ -1,6 +1,11 @@
-# Trapdoor Blitz: Castle Edition (v8.7.0)
+# Trapdoor Blitz: Castle Edition (v8.8.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.8:
+- **🌫️ Fog of War** (level 4): fog hides the gold on half the doors every round.
+- **👑 Escort the King** (level 5): the King walks to a neighbouring door each round. Claim his door safely to escort him (+4 gold). Escort him 3 times, or reach 25 gold, to win. Traps on his door make great ambushes.
+- **🏰 Siege** (level 8): everyone together storms the Enemy Castle. Smash its walls (gold you claim) before its archers hoard 30 gold.
 
 New in 8.7:
 - **Gear & Crafting** (Kingdom): helm, armor and ring slots. Gear only boosts what you earn after a battle (gold, XP, a chance of gems), never the battle itself, so it stays fair.
@@ -311,6 +316,7 @@ node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no wea
 node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers in Classic, level-up window
 node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic doors
 node tests/e2e-v82.js                   # 8.2: new heroes, talents, ultimate, Hardcore, Duel Arena
+node tests/e2e-v88.js                   # 8.8: fog of war, escort the king, siege
 node tests/e2e-v87.js                   # 8.7: gear, sets, upgrades, crafting, shop tools
 node tests/e2e-v86.js                   # 8.6: new heroes, loadouts, prestige, power button
 node tests/e2e-v85.js                   # 8.5: story choices, endings, minions, phases, rage, chapter 4

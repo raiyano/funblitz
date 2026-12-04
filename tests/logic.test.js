@@ -292,7 +292,7 @@ test('8.2 new heroes, ultimate, card upgrades, modes, chapter 2', () => {
   assert.ok(L.abilityReady(1, 4, 3)); assert.ok(!L.abilityReady(1, 4));
   const rp = r2({ a: { claim: 3, card: 'rush' }, b: { claim: 0 } }, {}, { cards: { a: 'rush' }, cardUp: { a: 'rush' } });
   assert.equal(rp.perPlayer.a.delta, 12);
-  assert.equal(L.MODE_IDS.length, 14); assert.ok(L.MODES.hardcore.hardcore && L.MODES.arena.arena);
+  assert.equal(L.MODE_IDS.length, 17); assert.ok(L.MODES.hardcore.hardcore && L.MODES.arena.arena);
   assert.equal(L.CAMPAIGN.length, 23); assert.equal(L.CAMPAIGN[22].chapter, 4); assert.equal(L.storyEnding({ a: "mercy", b: "mercy", c: "iron" }), "mercy"); assert.equal(L.storyEnding({ a: "iron", b: "iron", c: "mercy" }), "iron"); assert.equal(L.CAMPAIGN[12].chapter, 2); assert.equal(L.CAMPAIGN[17].chapter, 3);
   L.CAMPAIGN.forEach(function (f) { assert.ok(f.intro && f.intro.length && f.outro && f.outro.length, "story for floor " + f.id); f.intro.concat(f.outro).forEach(function (l) { assert.ok(l[0] === "you" || l[0] === "choice" || l[0] === "ending" || l[0] === "boss" || (l[0] === "boss2" && f.boss.length > 1) || L.CAST[l[0]], "speaker " + l[0]); }); });
   assert.equal(L.HERO_IDS.length, 10); L.HERO_IDS.forEach(id => assert.ok(L.HERO_STORY[id] && L.HERO_EMOTE[id]));
@@ -332,4 +332,14 @@ test('8.7 gear: bonuses, sets, auto-equip, upgrades, drops, materials', () => {
   assert.deepEqual(L.floorMats(L.CAMPAIGN[12]), { mat: 'coral', n: 2 });
   assert.equal(L.floorMats(L.CAMPAIGN[0]), null);
   assert.deepEqual(L.floorMats(L.CAMPAIGN[22]), { mat: 'scale', n: 2 });
+});
+
+test('8.8 modes: fog of war, escort the king, siege', () => {
+  assert.ok(L.MODES.fog.fog && L.MODES.escort.escort && L.MODES.siege.raid && L.MODES.siege.siege);
+  assert.equal(L.MODE_IDS.length, 17);
+  const rd = { n: 1, values: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: 'nnnnnnnnn', used: '000000000', king: 4 };
+  const out = L.resolveRound(rd, ['a', 'b'], { a: { claim: 4 }, b: { claim: 0 } }, {});
+  assert.equal(out.perPlayer.a.escort, L.KING_ESCORT); assert.equal(out.perPlayer.a.delta, 5 + L.KING_ESCORT);
+  const next = L.kingStep(4, '000000000', 9, [], () => 0);
+  assert.ok([1, 7, 3, 5].indexOf(next) !== -1, 'the King walks to a neighbour');
 });

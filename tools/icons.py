@@ -89,6 +89,8 @@ I['helm'] = f'<g {O}><path d="M10 40c0-16 10-30 22-30s22 14 22 30v8H10z" {f("ste
 I['armor'] = f'<g {O}><path d="M20 6l12 6 12-6 14 10-6 12-4-2v32H16V26l-4 2-6-12z" {f("steel")}/><path d="M24 26h16v28H24z" {f("gold")}/></g><path d="M28 34h8M28 42h8" stroke="#9a6510" stroke-width="2.5" stroke-linecap="round"/>'
 I['ring'] = f'<g {O}><circle cx="32" cy="40" r="18" fill="none" stroke-width="10"/><circle cx="32" cy="40" r="18" fill="none" stroke="#e0a526" stroke-width="5"/><path d="M22 14l10-10 10 10-10 10z" {f("ice")}/></g>'
 I['shell'] = f'<g {O}><path d="M32 8L6 40c4 10 14 16 26 16s22-6 26-16z" {f("pink")}/><path d="M32 8L20 52M32 8v48M32 8l12 44" fill="none" stroke-width="2"/></g>'
+I['crown'] = f'<g {O}><path d="M6 20l12 12 14-22 14 22 12-12-6 32H12z" {f("gold")}/><path d="M12 52h40v6H12z" {f("gold")}/></g><circle cx="32" cy="38" r="4" fill="url(#g-red)" stroke="#24160b" stroke-width="2"/><circle cx="20" cy="42" r="3" fill="url(#g-blue)" stroke="#24160b" stroke-width="2"/><circle cx="44" cy="42" r="3" fill="url(#g-green)" stroke="#24160b" stroke-width="2"/>'
+I['fog'] = f'<g {O}><path d="M14 30a10 10 0 0 1 8-12 14 14 0 0 1 26 2 9 9 0 0 1 2 18H16a8 8 0 0 1-2-8z" {f("steel")}/></g><path d="M8 46h40M16 54h40M4 38h8" stroke="#b8c6d6" stroke-width="4" stroke-linecap="round"/>'
 
 EMOJI = {
  '⚔️': 'swords', '🏰': 'castle', '🏆': 'trophy', '👥': 'friends', '🤖': 'robot', '🏯': 'tower', '📖': 'book', '🛒': 'cart', '🛡️': 'shield',
@@ -100,7 +102,7 @@ EMOJI = {
  '🚩': 'flag', '❤️': 'heart', '🥊': 'glove',
  '🧚': 'wren', '👸': 'queen', '🕷️': 'spider', '🕸️': 'spider',
  '🔰': 'ward', '💫': 'tele', '⛓️': 'chain', '🥶': 'chill', '🎭': 'masks', '💣': 'bomb', '🌋': 'volcano', '👻': 'ghost',
- '⛏️': 'pick', '🦅': 'wyvern', '🐉': 'dragon', '🤔': 'think', '🌿': 'druid', '🍃': 'leaf', '🥷': 'ninja', '🌑': 'moon', '🔧': 'wrench', '🗼': 'turret', '🪖': 'helm', '🥋': 'armor', '💍': 'ring', '🐚': 'shell',
+ '⛏️': 'pick', '🦅': 'wyvern', '🐉': 'dragon', '🤔': 'think', '🌿': 'druid', '🍃': 'leaf', '🥷': 'ninja', '🌑': 'moon', '🔧': 'wrench', '🗼': 'turret', '🪖': 'helm', '🥋': 'armor', '💍': 'ring', '🐚': 'shell', '👑': 'crown', '🌫️': 'fog',
 }
 sprite = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + defs + '</defs>' + \
   ''.join('<symbol id="i-%s" viewBox="0 0 64 64">%s</symbol>' % (k, v) for k, v in I.items()) + '</svg>'

@@ -2099,3 +2099,9 @@ body.quake .screen.active { animation: quake .6s; }
 .shop-tools label { flex: 1; display: flex; flex-direction: column; font: 700 11px var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
 .shop-tools select { margin-top: 3px; padding: 7px 6px; border-radius: 8px; border: 1px solid rgba(110,70,25,.5); background: #fffaf0; font: 600 14px var(--ui); color: var(--ink); }
 #btn-gear .tab-dot { position: static; display: inline-block; vertical-align: middle; }
+
+/* ---------- 8.8: Escort the King */
+.tile.king::after { content: '🤴'; position: absolute; z-index: 4; left: 50%; top: -12px; transform: translateX(-50%); font-size: 24px;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); animation: kingWalk 1.2s ease-in-out infinite; pointer-events: none; }
+.tile.king { box-shadow: 0 0 0 3px #ffd34a, 0 0 18px rgba(255,211,74,.7); }
+@keyframes kingWalk { 50% { transform: translateX(-50%) translateY(-4px) rotate(-6deg); } }

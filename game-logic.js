@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.7.0';
+  var VERSION = '8.8.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -108,9 +108,12 @@
     hardcore:{ id: 'hardcore', name: 'Hardcore', desc: 'One life! Fall in a single trap and you’re out. Last knight standing (or first to 20) wins', target: 20, penalty: 3, hardcore: true },
     arena:   { id: 'arena', name: 'Duel Arena', desc: '1 vs 1 on a tiny 3×3 board, a fresh one every round. First to 15', target: 15, penalty: 3, arena: true },
     climb:   { id: 'climb', name: 'Castle Climb', desc: 'Story battle', target: 15, penalty: 3, hidden: true },
-    raid:    { id: 'raid', name: 'Boss Raid', desc: 'All knights together vs a giant boss. Drain its HP before it hoards 25 gold', target: 25, penalty: 3, raid: true }
+    raid:    { id: 'raid', name: 'Boss Raid', desc: 'All knights together vs a giant boss. Drain its HP before it hoards 25 gold', target: 25, penalty: 3, raid: true },
+    siege:   { id: 'siege', name: 'Siege', desc: 'All knights storm an enemy castle. Smash its walls (gold you claim) before its archers hoard 30 gold', target: 30, penalty: 3, raid: true, siege: true },
+    escort:  { id: 'escort', name: 'Escort the King', desc: 'The King walks the board. Claim his door to escort him (+4). Escort him 3 times, or reach 25 gold, to win', target: 25, penalty: 3, escort: true },
+    fog:     { id: 'fog', name: 'Fog of War', desc: 'Thick fog hides the gold on half the doors every round. First to 25', target: 25, penalty: 3, fog: true }
   };
-  var MODE_IDS = ['classic', 'quick', 'speed', 'sudden', 'bo3', 'chaos', 'marathon', 'ctf', 'royale', 'hardcore', 'arena', 'raid', 'teams', 'tourney'];
+  var MODE_IDS = ['classic', 'quick', 'speed', 'sudden', 'bo3', 'chaos', 'fog', 'marathon', 'ctf', 'escort', 'royale', 'hardcore', 'arena', 'raid', 'siege', 'teams', 'tourney'];
   var FLAG_BONUS = 8, FLAGS_TO_WIN = 2;
 
   // ---------------------------------------------------------- knight level: unlocks battle modes
@@ -124,7 +127,7 @@
   }
   /** XP needed to reach a level. */
   function levelXP(lv) { return lv <= KNIGHT_XP.length ? KNIGHT_XP[lv - 1] : KNIGHT_XP[KNIGHT_XP.length - 1] + (lv - KNIGHT_XP.length) * 100; }
-  var MODE_LEVEL = { classic: 1, quick: 2, speed: 2, sudden: 3, bo3: 3, chaos: 4, ctf: 4, marathon: 5, royale: 5, raid: 6, teams: 6, arena: 6, tourney: 7, hardcore: 7 };
+  var MODE_LEVEL = { classic: 1, quick: 2, speed: 2, sudden: 3, bo3: 3, chaos: 4, ctf: 4, marathon: 5, royale: 5, raid: 6, teams: 6, arena: 6, tourney: 7, hardcore: 7, fog: 4, escort: 5, siege: 8 };
   // Powers open with levels too (never in Classic).
   var CARD_LEVEL = { shield: 2, scout: 3, double: 4, rush: 5 };
   var HERO_LEVEL = { knight: 2, thief: 3, mage: 4, archer: 5, alchemist: 6, necro: 7, paladin: 8, druid: 9, assassin: 10, engineer: 11 };
@@ -273,6 +276,15 @@
     { name: 'The Bone King', icon: '💀', crest: 'crown' },
     { name: 'The Storm Giant', icon: '🗿', crest: 'tower' }
   ];
+  var SIEGE_CASTLE = { name: 'The Enemy Castle', icon: '🏰', crest: 'tower' };
+  var KING_ESCORT = 4, KING_WINS = 3;
+  /** Escort the King: where he walks next (a random open neighbour, or anywhere open if he's boxed in). */
+  function kingStep(prev, used, size, blocked, rng) {
+    var r = rngOr(rng), free = function (j) { return !isUsed(used, j) && (blocked || []).indexOf(j) === -1; };
+    var near = typeof prev === 'number' ? gridNeighbors(prev, size).filter(free) : [];
+    var pool = near.length ? near : activeTiles(used).filter(free);
+    return pool.length ? pool[Math.floor(r() * pool.length)] : null;
+  }
   /** The boss's health: more knights, a tougher boss. */
   function raidHP(knights) { return 12 + 10 * Math.max(1, knights); }
   /** 'A' when the knights drained the boss, 'B' when the boss hoarded its target, else null. */
@@ -1030,6 +1042,11 @@
       r.streak = s;
     });
 
+    // Escort the King: a safe claim on the King's door escorts him.
+    if (typeof rd.king === 'number') ids.forEach(function (id) {
+      var r = res[id];
+      if (r.claim === rd.king && r.outcome === 'claim') { r.escort = KING_ESCORT; r.delta += KING_ESCORT; }
+    });
     // Slaying the dragon: every knight who trapped its door earns gold.
     if (typeof rd.dragon === 'number') ids.forEach(function (id) {
       if (m[id].trap === rd.dragon || m[id].trap2 === rd.dragon) { res[id].slay = DRAGON_SLAY; res[id].delta += DRAGON_SLAY; }
@@ -1265,6 +1282,12 @@
     if (opts.hero === 'archer' && opts.abilityReady && rng() < 0.6) {
       var far = open.filter(function (i) { return i !== mv0.claim && i !== mv0.trap && i !== mv0.trap2 && i !== rd.ghost; });
       if (far.length) { mv0.ab = 'arrow'; mv0.claim2 = far[Math.floor(rng() * far.length)]; }
+    }
+    // Escort the King: bots like to escort him (and to ambush his door).
+    if (typeof rd.king === 'number' && open.indexOf(rd.king) !== -1) {
+      var kr = rng();
+      if (kr < 0.4 && mv0.trap !== rd.king) mv0.claim = rd.king;
+      else if (kr < 0.6 && mv0.claim !== rd.king) mv0.trap = rd.king;
     }
     return mv0;
 
@@ -1553,7 +1576,7 @@
     UNLOCK_COST: UNLOCK_COST, unlockCost: unlockCost,
     placeFlags: placeFlags, flagWinner: flagWinner,
     ringOf: ringOf, royaleClosed: royaleClosed, spreadLava: spreadLava, moveGhost: moveGhost, HERO_SKINS: HERO_SKINS,
-    RAID_BOSSES: RAID_BOSSES, raidHP: raidHP, raidWinner: raidWinner,
+    RAID_BOSSES: RAID_BOSSES, SIEGE_CASTLE: SIEGE_CASTLE, KING_ESCORT: KING_ESCORT, KING_WINS: KING_WINS, kingStep: kingStep, raidHP: raidHP, raidWinner: raidWinner,
     WEATHER: WEATHER, WEATHER_IDS: WEATHER_IDS, SLIP_CHANCE: SLIP_CHANCE, gridNeighbors: gridNeighbors, fogDoors: fogDoors, slipClaim: slipClaim, stormShuffle: stormShuffle,
     tiedLeaders: tiedLeaders, duelHall: duelHall, duelWinner: duelWinner
   };

@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.7.0)
+ * Trapdoor Blitz: Castle Edition (v8.8.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.7.0';
+  var APP_VERSION = '8.8.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -51,8 +51,9 @@ var FIREBASE_CONFIG = {
   var MODE_SHORT = { classic: 'First to 25', quick: 'First to 15', speed: '3-second rounds', sudden: 'Traps cost 6', bo3: 'Win 2 games',
     chaos: 'Mystery doors galore', marathon: 'First to 40', ctf: 'Grab 2 rival flags', royale: 'The board shrinks',
     raid: 'Everyone vs a giant boss', teams: '2 vs 2, shared gold', tourney: '1 vs 1 bracket',
-    hardcore: 'One life: one trap and you’re out', arena: '1 vs 1 on a tiny board' };
-  var MODE_ICON = { classic: '⚔️', quick: '⚡', sudden: '💀', bo3: '🏆', chaos: '🌀', marathon: '🏃', teams: '🤝', tourney: '🏟️', raid: '🐲', speed: '⏱️', royale: '🔥', ctf: '🚩', hardcore: '❤️', arena: '🥊' };
+    hardcore: 'One life: one trap and you’re out', arena: '1 vs 1 on a tiny board',
+    fog: 'Fog hides half the gold', escort: 'Walk the King to safety', siege: 'Storm an enemy castle together' };
+  var MODE_ICON = { classic: '⚔️', quick: '⚡', sudden: '💀', bo3: '🏆', chaos: '🌀', marathon: '🏃', teams: '🤝', tourney: '🏟️', raid: '🐲', speed: '⏱️', royale: '🔥', ctf: '🚩', hardcore: '❤️', arena: '🥊', fog: '🌫️', escort: '👑', siege: '🏰' };
  
   function diag(kind, msg) { if (window.TB_DIAG) window.TB_DIAG.add(kind, msg); }
   function alarm(title, msg) { if (window.TB_ALERT) window.TB_ALERT(title, msg); }
@@ -2599,10 +2600,12 @@ var FIREBASE_CONFIG = {
     var flags = null;
     if (mode.ctf) flags = L.placeFlags(activeIds(cur), L.markUsed(used, lava || []), kinds, taken);
     var ms = mode.roundMs || L.ROUND_MS;
+    var king = mode.escort ? L.kingStep(fresh || !prev ? null : prev.king, L.markUsed(used, lava || []), values.length, [sp.chest]) : null;
     return {
+      king: typeof king === 'number' ? king : null,
       lava: lava, ghost: ghost, bomb: bomb, flags: flags, magic: magic, chainPair: chainPair, ms: ms !== L.ROUND_MS ? ms : null,
       n: n, phase: 'choose', values: values, kinds: kinds, used: used, crown: sp.crown, chest: sp.chest,
-      wx: cur.wx || null, fog: cur.wx === 'fog' ? L.fogDoors(used) : null, storm: storm || null,
+      wx: cur.wx || null, fog: cur.wx === 'fog' || mode.fog ? L.fogDoors(used) : null, storm: storm || null,
       map: fresh ? (L.MAPS[cur.map] ? cur.map : 'hall') : (prev.map || 'hall'), dragon: ev.dragon, ice: ev.ice, frozen: null,
       fresh: fresh, hall: hall, startAt: t + lead, deadline: t + lead + ms
     };
@@ -2630,11 +2633,11 @@ var FIREBASE_CONFIG = {
         Object.keys(cur.players).forEach(function (id) { if (cur.players[id].boss) delete cur.players[id]; });
         if (mode.raid && roomIds(cur).length > 4) mode = L.MODES.classic;
         if (mode.raid) {
-          var bs = L.RAID_BOSSES[Math.floor(Math.random() * L.RAID_BOSSES.length)];
+          var bs = mode.siege ? L.SIEGE_CASTLE : L.RAID_BOSSES[Math.floor(Math.random() * L.RAID_BOSSES.length)];
           cur.players.boss = { name: bs.name, bot: true, boss: true, ready: true, online: true, seat: 99, joinedAt: now(),
             hero: 'knight', level: 'hard', style: 'topTrap', color: null, crest: bs.crest, title: 'Raid Boss', icon: bs.icon };
         }
-        cur.duel = null; cur.preBout = null; cur.caps = null; cur.out = null; cur.hits = null; cur.rage = null; cur.phase = 0; cur.newBoard = null; cur.ultm = null;
+        cur.duel = null; cur.preBout = null; cur.caps = null; cur.out = null; cur.escorts = null; cur.hits = null; cur.rage = null; cur.phase = 0; cur.newBoard = null; cur.ultm = null;
         if (typeof cur.campaign === 'number' && L.CAMPAIGN[cur.campaign].phases) cur.map = L.CAMPAIGN[cur.campaign].phases[0].map; cur.chill = null;
         cur.hz = cur.hazard === 'random' ? L.HAZARD_IDS[Math.floor(Math.random() * L.HAZARD_IDS.length)] : (L.HAZARDS[cur.hazard] || cur.hazard === 'all' ? cur.hazard : null);
         cur.wx = null;   // weather was retired in 7.2
@@ -2653,7 +2656,7 @@ var FIREBASE_CONFIG = {
         if (mode.raid) {
           cur.teams = {};
           ids.forEach(function (id) { cur.teams[id] = cur.players[id].boss ? 'B' : 'A'; });
-          cur.raid = { hp: L.raidHP(ids.length - 1), target: mode.target, boss: 'boss' };
+          cur.raid = { hp: L.raidHP(ids.length - 1) + (mode.siege ? 10 : 0), target: mode.target, boss: 'boss', siege: !!mode.siege };
         }
         cur.winTeam = null; cur.teamchat = null; cur.rematch = null;
         cur.status = 'playing';
@@ -2783,6 +2786,10 @@ var FIREBASE_CONFIG = {
             }
           }
         }
+        if (mode.escort) {
+          cur.escorts = cur.escorts || {};
+          ids.forEach(function (id) { if (out.perPlayer[id].escort) cur.escorts[id] = (cur.escorts[id] || 0) + 1; });
+        }
         if (mode.ctf) {
           cur.caps = cur.caps || {};
           ids.forEach(function (id) { if (out.perPlayer[id].flag) cur.caps[id] = (cur.caps[id] || 0) + 1; });
@@ -2856,6 +2863,11 @@ var FIREBASE_CONFIG = {
         } else {
           cur.winner = L.checkWinner(sc, mode.target) || null;
           if (mode.ctf && cur.caps) cur.winner = L.flagWinner(cur.caps, sc) || cur.winner;
+          if (mode.escort && cur.escorts && !cur.winner) {
+            var kw = ids.filter(function (id) { return (cur.escorts[id] || 0) >= L.KING_WINS; });
+            kw.sort(function (a, b) { return (sc[b] || 0) - (sc[a] || 0); });
+            if (kw.length) cur.winner = kw[0];
+          }
           if (mode.hardcore && mode.hearts && cur.out && !cur.winner) {
             // Boss battle: you win when every boss is knocked out, and lose when you are.
             var aliveH = ids.filter(function (id) { return !cur.out[id] && !cur.players[id].bot; });
@@ -3209,7 +3221,7 @@ var FIREBASE_CONFIG = {
       var blk = kinds.charAt(i) === 'w' ? ' wall' : kinds.charAt(i) === 'x' ? ' water' : '';
       var map = L.MAPS[rd.map] || L.MAPS.hall;
       t.className = 'tile' + (blk || (gone ? ' fallen' : '')) + (map.bridges.indexOf(i) !== -1 ? ' bridge' : '') +
-        (!gone && i === rd.crown ? ' crown' : '') +
+        (!gone && i === rd.crown ? ' crown' : '') + (!gone && i === rd.king ? ' king' : '') +
         (!gone && i === rd.chest ? ' chest' : '') + (!gone && mystery ? ' mystery' : '');
       t.setAttribute('data-v', i === rd.chest ? 10 : v);
       t.disabled = gone;
@@ -3674,6 +3686,8 @@ var FIREBASE_CONFIG = {
       st.textContent = '🔥' + s;
       var cp = r.caps && r.caps[id];
       if (cp) { st.hidden = false; st.textContent = '🚩' + cp + (s >= L.STREAK_FROM - 1 ? ' 🔥' + s : ''); }
+      var ke = r.escorts && r.escorts[id];
+      if (ke) { st.hidden = false; st.textContent = '👑' + ke + '/' + L.KING_WINS; }
       var n = L.cardList(r.cards && r.cards[id]).length;
       var c = hp.querySelector('.hp-cards');
       c.hidden = !n || id === myId;
@@ -4078,6 +4092,7 @@ var FIREBASE_CONFIG = {
     if (me.shadowed) mine += ' · 🌑 shadow strike +' + me.shadowed;
     if (me.shadowCut) mine += ' · 🌑 shadow strike −' + me.shadowCut;
     if (me.turret != null) mine += ' · 🗼 turret built';
+    if (me.escort) mine += ' · 👑 King escorted +' + me.escort + ' (' + ((room.escorts || {})[myId] || 0) + '/' + L.KING_WINS + ')';
     if (me.ultGain) mine += ' · 🌩️ triple gold!';
     if (me.knockedOut) mine = '❤️ Trapped! You’re out of the battle';
     else if (me.heartLost) mine = '💔 Trapped! You lost a heart';
@@ -4491,7 +4506,8 @@ var FIREBASE_CONFIG = {
       eb = win ? 'Champion of the Realm!' : playerName(r, r.winner) + ' is Champion of the Realm';
     } else if (r.raid) {
       tt = win ? 'BOSS SLAIN' : 'THE BOSS WINS';
-      eb = r.winTeam === 'A' ? '🏆 The knights brought down ' + playerName(r, 'boss') + '! MVP: ' + playerName(r, r.winner) : playerName(r, 'boss') + ' hoarded ' + r.raid.target + ' gold. Regroup and try again!';
+      eb = r.raid.siege ? (r.winTeam === 'A' ? '🏆 The knights stormed the castle! MVP: ' + playerName(r, r.winner) : 'The castle archers held the walls. Regroup and storm it again!')
+        : r.winTeam === 'A' ? '🏆 The knights brought down ' + playerName(r, 'boss') + '! MVP: ' + playerName(r, r.winner) : playerName(r, 'boss') + ' hoarded ' + r.raid.target + ' gold. Regroup and try again!';
     } else if (r.teams) {
       tt = !inBout ? 'BATTLE OVER' : win ? 'VICTORY' : 'DEFEAT';
       var mates = ids.filter(function (id) { return r.teams[id] === r.winTeam; }).map(function (id) { return playerName(r, id); });
