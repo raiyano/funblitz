@@ -2068,3 +2068,34 @@ body.quake .screen.active { animation: quake .6s; }
 .hp .hero-ic { display: inline-block; animation: heroIdle 3s ease-in-out infinite; }
 @keyframes heroIn { from { transform: translateY(-30px) scale(.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hc-ic, #char-ic, .lo-ic, .hp, .hp .hero-ic { animation: none !important; } }
+
+/* ---------- 8.7: gear, crafting, shop tools */
+.gear-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.gslot { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border: 0; border-radius: 14px; color: var(--ink);
+  background: rgba(255,250,230,.7); box-shadow: inset 0 0 0 2px var(--rc, rgba(110,70,25,.4)); text-align: center; }
+.gslot.empty { opacity: .6; box-shadow: inset 0 0 0 2px rgba(110,70,25,.3); border: 2px dashed rgba(110,70,25,.35); }
+.gs-ic { font-size: 34px; line-height: 1; }
+.gslot b { font-size: 13px; } .gslot small { font-size: 11px; color: var(--ink-soft); }
+.rar-common { --rc: #9a8a70; } .rar-rare { --rc: #3a8ad8; } .rar-epic { --rc: #9a4ad8; } .rar-mythic { --rc: #d83a6a; } .rar-legendary { --rc: #e8a020; }
+.gear-bonus { margin: 10px 0 6px; padding: 8px 10px; border-radius: 10px; background: rgba(60,120,40,.12); font-size: 14px; text-align: center; }
+.gear-auto { width: 100%; }
+.gear-list { display: flex; flex-direction: column; gap: 6px; }
+.gitem { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 12px; background: rgba(255,250,230,.55);
+  box-shadow: inset 4px 0 0 var(--rc), inset 0 0 0 1px rgba(110,70,25,.3); }
+.gitem.on { background: rgba(255,236,170,.85); }
+.gi-ic { font-size: 30px; line-height: 1; flex: none; }
+.gi-t { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.gi-t b { font-size: 15px; } .gi-t small { font-size: 12px; color: var(--ink-soft); }
+.gi-acts, .gift-to { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.gbtn { border: 0; border-radius: 8px; padding: 6px 9px; font: 700 12px var(--ui); background: #5e3714; color: #ffe9c7; }
+.gbtn.main { background: #2b63c4; }
+.gbtn[disabled] { opacity: .45; }
+.gbtn.confirm, .ware.confirm { background: #b3202a !important; color: #fff; }
+.gift-to { padding: 6px; border-radius: 8px; background: rgba(0,0,0,.06); }
+.gear-mats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gmat { display: flex; flex-direction: column; align-items: center; padding: 6px; border-radius: 10px; background: rgba(255,250,230,.5); text-align: center; }
+.gm-ic { font-size: 24px; } .gmat b { font-size: 16px; } .gmat small { font-size: 10px; color: var(--ink-soft); }
+.shop-tools { display: flex; gap: 8px; margin: 8px 0; }
+.shop-tools label { flex: 1; display: flex; flex-direction: column; font: 700 11px var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.shop-tools select { margin-top: 3px; padding: 7px 6px; border-radius: 8px; border: 1px solid rgba(110,70,25,.5); background: #fffaf0; font: 600 14px var(--ui); color: var(--ink); }
+#btn-gear .tab-dot { position: static; display: inline-block; vertical-align: middle; }

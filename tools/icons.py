@@ -85,6 +85,10 @@ I['ninja'] = f'<g {O}><circle cx="32" cy="32" r="24" {f("dark")}/><path d="M10 2
 I['moon'] = f'<g {O}><path d="M40 6a26 26 0 1 0 18 40A22 22 0 0 1 40 6z" {f("dark")}/></g><circle cx="22" cy="28" r="3" fill="#8c7aa6"/><circle cx="30" cy="44" r="2" fill="#8c7aa6"/><path d="M50 12l2 4 4 1-4 2-2 4-2-4-4-2 4-1z" fill="#ffd34a"/>'
 I['wrench'] = f'<g {O}><path d="M44 6a14 14 0 0 0-12 20L8 50a5 5 0 0 0 0 6 5 5 0 0 0 6 0l24-24a14 14 0 0 0 20-12l-8 4-6-6 4-8z" {f("steel")}/></g><circle cx="12" cy="52" r="2.5" fill="#24160b"/>'
 I['turret'] = f'<g {O}><path d="M14 58l4-24h28l4 24z" {f("steel")}/><rect x="16" y="20" width="32" height="16" rx="6" {f("gold")}/><path d="M44 26h16v6H44z" {f("dark")}/><path d="M24 20v-6h16v6" {f("steel")}/></g><circle cx="28" cy="28" r="3" fill="#e0393b" stroke="#24160b" stroke-width="2"/>'
+I['helm'] = f'<g {O}><path d="M10 40c0-16 10-30 22-30s22 14 22 30v8H10z" {f("steel")}/><path d="M6 46h52v8H6z" {f("gold")}/><path d="M32 10v30" fill="none"/></g><path d="M18 30c1-8 5-13 10-15" stroke="#fff" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>'
+I['armor'] = f'<g {O}><path d="M20 6l12 6 12-6 14 10-6 12-4-2v32H16V26l-4 2-6-12z" {f("steel")}/><path d="M24 26h16v28H24z" {f("gold")}/></g><path d="M28 34h8M28 42h8" stroke="#9a6510" stroke-width="2.5" stroke-linecap="round"/>'
+I['ring'] = f'<g {O}><circle cx="32" cy="40" r="18" fill="none" stroke-width="10"/><circle cx="32" cy="40" r="18" fill="none" stroke="#e0a526" stroke-width="5"/><path d="M22 14l10-10 10 10-10 10z" {f("ice")}/></g>'
+I['shell'] = f'<g {O}><path d="M32 8L6 40c4 10 14 16 26 16s22-6 26-16z" {f("pink")}/><path d="M32 8L20 52M32 8v48M32 8l12 44" fill="none" stroke-width="2"/></g>'
 
 EMOJI = {
  '⚔️': 'swords', '🏰': 'castle', '🏆': 'trophy', '👥': 'friends', '🤖': 'robot', '🏯': 'tower', '📖': 'book', '🛒': 'cart', '🛡️': 'shield',
@@ -96,7 +100,7 @@ EMOJI = {
  '🚩': 'flag', '❤️': 'heart', '🥊': 'glove',
  '🧚': 'wren', '👸': 'queen', '🕷️': 'spider', '🕸️': 'spider',
  '🔰': 'ward', '💫': 'tele', '⛓️': 'chain', '🥶': 'chill', '🎭': 'masks', '💣': 'bomb', '🌋': 'volcano', '👻': 'ghost',
- '⛏️': 'pick', '🦅': 'wyvern', '🐉': 'dragon', '🤔': 'think', '🌿': 'druid', '🍃': 'leaf', '🥷': 'ninja', '🌑': 'moon', '🔧': 'wrench', '🗼': 'turret',
+ '⛏️': 'pick', '🦅': 'wyvern', '🐉': 'dragon', '🤔': 'think', '🌿': 'druid', '🍃': 'leaf', '🥷': 'ninja', '🌑': 'moon', '🔧': 'wrench', '🗼': 'turret', '🪖': 'helm', '🥋': 'armor', '💍': 'ring', '🐚': 'shell',
 }
 sprite = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + defs + '</defs>' + \
   ''.join('<symbol id="i-%s" viewBox="0 0 64 64">%s</symbol>' % (k, v) for k, v in I.items()) + '</svg>'

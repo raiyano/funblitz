@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.6.0)
+ * Trapdoor Blitz: Castle Edition (v8.7.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.6.0';
+  var APP_VERSION = '8.7.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -183,6 +183,8 @@ var FIREBASE_CONFIG = {
   profile.cardUp = profile.cardUp || {};        // { shield: 1, ... }
   profile.loadouts = profile.loadouts || [];    // up to 3 saved { hero, look, dance, fall }
   profile.prestige = profile.prestige || {};    // { hero: stars }
+  profile.gear = profile.gear || {};            // { items: {id: count}, lv: {id: level}, eq: {slot: id}, mats: {mat: n} }
+  ['items', 'lv', 'eq', 'mats'].forEach(function (k) { profile.gear[k] = profile.gear[k] || {}; });
   function talentsOf(hero) { return Object.keys((profile.talents || {})[hero] || {}).join(',') || null; }
   function cardUpList() { return Object.keys(profile.cardUp || {}).join(',') || null; }
   var unlockAll = forceLocal && /[?&]all=1/.test(location.search);   // test hook: everything open
@@ -355,7 +357,7 @@ var FIREBASE_CONFIG = {
     return id ? '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-' + id + '"/></svg>' : esc(e);
   }
   // Icon spots: wherever one of these holds just an emoji we have a drawing for, the drawing replaces it.
-  var ICO_SEL = '.tab > span, .sp-face, .lo-ic, .wt-ic, .bc-ic, .hc-ic, .mc-icon, .tl-ic, .pw-ic, .hl-ic, .fl-ic, .story-face, .hero-ic, .lc-ic, .boss-face, #lu-list li > span, ' +
+  var ICO_SEL = '.tab > span, .sp-face, .lo-ic, .gs-ic, .gi-ic, .gm-ic, .wt-ic, .bc-ic, .hc-ic, .mc-icon, .tl-ic, .pw-ic, .hl-ic, .fl-ic, .story-face, .hero-ic, .lc-ic, .boss-face, #lu-list li > span, ' +
     '#btn-ability > span, #cards button > span, #btn-settings, .lp-ic, .rw-ic';
   function paintIcon(el) {
     if (!el || el.nodeType !== 1 || el.children.length) return;
@@ -870,6 +872,16 @@ var FIREBASE_CONFIG = {
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].dataset.k === shopKind);
     var list = shopKind === 'daily' ? L.dailyDeals().map(function (d) { return { kind: d.kind, x: L.shopItem(d.kind, d.id) }; })
       : L.SHOP[shopKind].map(function (x) { return { kind: shopKind, x: x }; });
+    var sort = $('shop-sort').value, filt = $('shop-filter').value;
+    function cost(o) { var p = priceOf(o.kind, o.x); return p.gems ? p.gems * 20 : p.price || 0; }
+    function owned(o) { return !!(profile.owned[o.kind] && profile.owned[o.kind][o.x.id]); }
+    if (filt === 'afford') list = list.filter(function (o) { return !owned(o) && canPay(priceOf(o.kind, o.x)); });
+    else if (filt === 'owned') list = list.filter(owned);
+    else if (filt === 'new') list = list.filter(function (o) { return !owned(o); });
+    if (sort === 'low') list.sort(function (a, b) { return cost(a) - cost(b); });
+    else if (sort === 'high') list.sort(function (a, b) { return cost(b) - cost(a); });
+    else if (sort === 'rarity') list.sort(function (a, b) { return L.RAR_RANK[L.rarityOf(b.x)] - L.RAR_RANK[L.rarityOf(a.x)]; });
+    $('shop-empty').hidden = list.length > 0;
     $('shop-sub').textContent = shopKind === 'daily' ? '⭐ Today’s deals: 30% off. New deals every day.' : 'Epic, Mythic and Legendary items cost 💎 gems. Earn gems by levelling up, daily quests and the season pass.';
     $('shop-grid').innerHTML = list.map(function (o) {
       var x = o.x, k = o.kind, rar = L.rarityOf(x), p = priceOf(k, x);
@@ -882,6 +894,9 @@ var FIREBASE_CONFIG = {
     }).join('');
   }
   $('btn-shop').addEventListener('click', function () { renderShop(); $('modal-shop').hidden = false; });
+  $('shop-sort').addEventListener('change', renderShop);
+  $('shop-filter').addEventListener('change', renderShop);
+  var gemAsk = null;   // gems are precious: buying with them takes a second tap
   $('shop-tabs').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-k]');
     if (!b) return;
@@ -895,6 +910,13 @@ var FIREBASE_CONFIG = {
     profile.owned[kind] = profile.owned[kind] || {};
     if (!profile.owned[kind][x.id]) {
       if (!canPay(p)) { toast(p.gems ? 'You need ' + (p.gems - (profile.gems || 0)) + ' more 💎 gems.' : 'You need ' + (p.price - profile.purse) + ' more gold.'); Sound.tap('trap'); return; }
+      if (p.gems && gemAsk !== kind + x.id) {
+        gemAsk = kind + x.id;
+        b.querySelector('small').textContent = 'Tap again: spend ' + p.gems + ' 💎';
+        b.classList.add('confirm'); Sound.tap('claim');
+        return;
+      }
+      gemAsk = null;
       if (p.gems) profile.gems -= p.gems; else profile.purse -= p.price || 0;
       profile.owned[kind][x.id] = 1;
       var rar = L.rarityOf(x);
@@ -1060,6 +1082,15 @@ var FIREBASE_CONFIG = {
     Object.keys(all || {}).forEach(function (from) {
       var x = all[from];
       if (!x) return;
+      if (x.k === 'g') {   // a gear gift from a friend
+        mainNet.remove('invites/' + profile.fc + '/' + from).then(function () {
+          if (!L.GEAR_BY[x.i]) return;
+          profile.gear.items[x.i] = (profile.gear.items[x.i] || 0) + 1; profile.gear.fresh = 1; saveProfile();
+          toast('🎁 ' + (x.n || 'A friend') + ' sent you ' + L.GEAR_BY[x.i].name + '!'); Sound.chest(); renderKingdom();
+          if (!$('modal-gear').hidden) renderGear();
+        }).catch(function () {});
+        return;
+      }
       if (x.k === 'f') {   // a friend request: add them back so it works both ways
         mainNet.remove('invites/' + profile.fc + '/' + from).catch(function () {});
         if (!isFriend(from) && from !== profile.fc) {
@@ -2224,6 +2255,97 @@ var FIREBASE_CONFIG = {
     if (b.classList.contains('locked')) { toast('🔒 ' + L.HEROES[b.dataset.pickHero].name + ' opens at level ' + L.HERO_LEVEL[b.dataset.pickHero] + '. You’re level ' + myLevel() + '.'); Sound.tap('trap'); return; }
     setHero(b.dataset.pickHero); Sound.card(); FX.burstAt(b, 'spark', 16);
   });
+  // ------------------------------------------------------------ gear & crafting
+  var giftPick = null;
+  function gearTag(id) {
+    var g = L.GEAR_BY[id], lv = profile.gear.lv[id] || 1;
+    return '+' + L.gearVal(id, lv) + L.GEAR_STAT[g.stat];
+  }
+  function renderGear() {
+    var G = profile.gear;
+    G.fresh = 0; saveProfile(); $('dot-gear').hidden = true;
+    $('gear-slots').innerHTML = Object.keys(L.GEAR_SLOTS).map(function (sl) {
+      var g = L.GEAR_BY[G.eq[sl]], S = L.GEAR_SLOTS[sl];
+      return '<button class="gslot' + (g ? ' rar-' + g.rarity : ' empty') + '" data-unequip="' + sl + '"><span class="gs-ic">' + (g ? g.icon : S.icon) + '</span>' +
+        '<b>' + (g ? esc(g.name) : S.name) + '</b><small>' + (g ? gearTag(g.id) + ' · Lv ' + (G.lv[g.id] || 1) : 'Empty') + '</small></button>';
+    }).join('');
+    var b = L.gearBonus(G.eq, G.lv);
+    $('gear-bonus').innerHTML = (b.gold || b.xp || b.gems) ? 'After each battle: <b>+' + b.gold + '% gold</b> · <b>+' + b.xp + '% XP</b>' + (b.gems ? ' · <b>' + b.gems + '% gem chance</b> on wins' : '') +
+      (b.set ? '<br>✨ ' + L.GEAR_SETS[b.set].name + ' set bonus: +' + L.GEAR_SETS[b.set].bonus + '% gold' : '') : 'Equip gear to earn more after every battle. Win battles for gear drops.';
+    var own = L.GEAR.filter(function (g) { return G.items[g.id] > 0; });
+    own.sort(function (a, c) { return L.RAR_RANK[c.rarity] - L.RAR_RANK[a.rarity]; });
+    $('gear-list').innerHTML = own.length ? own.map(function (g) {
+      var n = G.items[g.id], lv = G.lv[g.id] || 1, on = G.eq[g.slot] === g.id, up = L.gearUpCost(g.id, lv);
+      var sell = n > 1 ? '<button class="gbtn" data-sell="' + g.id + '">Sell 1 extra · +' + L.SELL_GEMS[g.rarity] + ' 💎</button>' : '';
+      var gift = n > (on ? 1 : 0) && profile.friends.length ? '<button class="gbtn" data-gift="' + g.id + '">🎁 Gift</button>' : '';
+      var friends = giftPick === g.id ? '<div class="gift-to">' + profile.friends.map(function (f) { return '<button class="gbtn" data-gift-to="' + esc(f.fc) + '" data-gid="' + g.id + '">' + esc(f.name || f.fc) + '</button>'; }).join('') + '</div>' : '';
+      return '<div class="gitem rar-' + g.rarity + (on ? ' on' : '') + '"><span class="gi-ic">' + g.icon + '</span><span class="gi-t"><b>' + esc(g.name) + (n > 1 ? ' ×' + n : '') + '</b>' +
+        '<small>' + L.RARITY[g.rarity].name + ' ' + L.GEAR_SLOTS[g.slot].name.toLowerCase() + ' · ' + L.GEAR_SETS[g.set].name + ' set · ' + gearTag(g.id) + ' · Lv ' + lv + '</small>' +
+        '<span class="gi-acts"><button class="gbtn main" data-equip="' + g.id + '">' + (on ? 'Equipped ✓' : 'Equip') + '</button>' +
+        (lv < L.GEAR_MAX_LV ? '<button class="gbtn" data-up="' + g.id + '">⬆ Lv ' + (lv + 1) + ' · ' + up + ' 💎</button>' : '<button class="gbtn" disabled>Max level</button>') + sell + gift + '</span>' + friends + '</span></div>';
+    }).join('') : '<p class="modal-sub small">No gear yet. About 1 in 4 wins drops a piece.</p>';
+    $('gear-mats').innerHTML = Object.keys(L.MATS).map(function (k) {
+      var m = L.MATS[k];
+      return '<span class="gmat"><span class="gm-ic">' + m.icon + '</span><b>' + (G.mats[k] || 0) + '</b><small>' + m.name + ' (chapter ' + m.from + ')</small></span>';
+    }).join('');
+    $('gear-craft').innerHTML = Object.keys(L.CRAFT).map(function (setId) {
+      var c = L.CRAFT[setId], st = L.GEAR_SETS[setId], have = G.mats[st.mat] || 0;
+      return L.GEAR.filter(function (g) { return g.set === setId; }).map(function (g) {
+        var ok = have >= c.mats && profile.purse >= c.gold;
+        return '<div class="gitem rar-' + g.rarity + '"><span class="gi-ic">' + g.icon + '</span><span class="gi-t"><b>' + esc(g.name) + '</b><small>' + L.RARITY[g.rarity].name + ' · +' + g.val + L.GEAR_STAT[g.stat] + '</small>' +
+          '<span class="gi-acts"><button class="gbtn main" data-craft="' + g.id + '"' + (ok ? '' : ' disabled') + '>Craft · ' + c.mats + ' ' + L.MATS[st.mat].icon + ' + ' + c.gold + ' 🪙</button></span></span></div>';
+      }).join('');
+    }).join('');
+    applyCosmetics();
+  }
+  function equipGear(id) {
+    var g = L.GEAR_BY[id]; if (!g) return;
+    profile.gear.eq[g.slot] = profile.gear.eq[g.slot] === id ? null : id;
+  }
+  $('btn-gear').addEventListener('click', function () { giftPick = null; renderGear(); $('modal-gear').hidden = false; Sound.tap('claim'); });
+  $('gear-auto').addEventListener('click', function () {
+    var eq = L.bestGear(profile.gear.items, profile.gear.lv);
+    if (!Object.keys(eq).length) { toast('No gear yet. Win battles for drops!'); return; }
+    profile.gear.eq = eq; saveProfile(); renderGear(); Sound.card(); toast('✨ Best gear equipped!');
+  });
+  $('gear-slots').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-unequip]');
+    if (!b || !profile.gear.eq[b.dataset.unequip]) return;
+    profile.gear.eq[b.dataset.unequip] = null; saveProfile(); renderGear(); Sound.tap('claim');
+  });
+  var gearAsk = null;
+  function gearClick(e) {
+    var b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    var G = profile.gear, d = b.dataset;
+    if (d.equip) { equipGear(d.equip); Sound.card(); }
+    else if (d.up) {
+      var lv = G.lv[d.up] || 1, cost = L.gearUpCost(d.up, lv);
+      if ((profile.gems || 0) < cost) { toast('You need ' + (cost - (profile.gems || 0)) + ' more 💎 gems.'); Sound.tap('trap'); return; }
+      if (gearAsk !== 'up' + d.up + lv) { gearAsk = 'up' + d.up + lv; b.textContent = 'Tap again: spend ' + cost + ' 💎'; b.classList.add('confirm'); return; }
+      gearAsk = null; profile.gems -= cost; G.lv[d.up] = lv + 1; Sound.chest(); FX.burstAt(b, 'spark', 30); toast('⬆ ' + L.GEAR_BY[d.up].name + ' is now Lv ' + (lv + 1) + '!');
+    } else if (d.sell) {
+      if ((G.items[d.sell] || 0) < 2) return;
+      G.items[d.sell]--; var gem = L.SELL_GEMS[L.GEAR_BY[d.sell].rarity]; profile.gems = (profile.gems || 0) + gem; Sound.coins(4); toast('Sold a spare ' + L.GEAR_BY[d.sell].name + ': +' + gem + ' 💎');
+    } else if (d.gift) { giftPick = giftPick === d.gift ? null : d.gift; Sound.tap('claim'); }
+    else if (d.giftTo) {
+      var id = d.gid, keep = G.eq[L.GEAR_BY[id].slot] === id ? 1 : 0;
+      if ((G.items[id] || 0) <= keep) return;
+      if (!friendsOk) { toast('Gifts need the friends connection. Check the Friends tab.'); return; }
+      G.items[id]--; giftPick = null; saveProfile();
+      mainNet.set('invites/' + d.giftTo + '/g' + profile.fc + Date.now().toString(36), { k: 'g', i: id, n: getName() || 'Knight', t: mainNet.serverNow() })
+        .then(function () { toast('🎁 Sent ' + L.GEAR_BY[id].name + '!'); Sound.chest(); })
+        .catch(function () { G.items[id]++; saveProfile(); renderGear(); toast('Gift failed. Try again when online.'); });
+    } else if (d.craft) {
+      var g = L.GEAR_BY[d.craft], c = L.CRAFT[g.set], mat = L.GEAR_SETS[g.set].mat;
+      if ((G.mats[mat] || 0) < c.mats || profile.purse < c.gold) return;
+      G.mats[mat] -= c.mats; profile.purse -= c.gold; G.items[g.id] = (G.items[g.id] || 0) + 1;
+      Sound.chest(); FX.burstAt(b, g.rarity === 'legendary' ? 'gold' : 'spark', 60); toast('🔨 Crafted ' + L.RARITY[g.rarity].name + ' ' + g.name + '!');
+    } else return;
+    saveProfile(); renderGear();
+  }
+  $('gear-list').addEventListener('click', gearClick);
+  $('gear-craft').addEventListener('click', gearClick);
   function lookName(id) { var x = L.HERO_SKINS.filter(function (k) { return k.id === (id || 'none'); })[0]; return x ? x.name : 'Plain'; }
   // Saved loadouts: hero + look + dance + trap effect, swapped in one tap before a match.
   $('loadouts').addEventListener('click', function (e) {
@@ -2254,6 +2376,9 @@ var FIREBASE_CONFIG = {
   });
   function renderKingdom() {
     var h = L.HEROES[profile.hero] || L.HEROES.knight;
+    var gbk = L.gearBonus(profile.gear.eq, profile.gear.lv);
+    $('gear-sub').textContent = gbk.gold || gbk.xp ? 'Now: +' + gbk.gold + '% gold · +' + gbk.xp + '% XP' : 'Helm, armor and ring boost your rewards';
+    $('dot-gear').hidden = !profile.gear.fresh;
     $('char-ic').innerHTML = skinIc(mySkin()) + ic(h.icon);
     $('char-sub').textContent = h.name + (L.heroOpen(h.id, myLevel()) ? ' · ' + h.abIcon + ' ' + h.abName : ' · power at level ' + L.HERO_LEVEL[h.id]);
     var all = powerEntries(), open = all.filter(function (x) { return !x.lv || myLevel() >= x.lv; }).length;
@@ -4630,6 +4755,8 @@ var FIREBASE_CONFIG = {
     var notes = [];
     var sc = (r.scores && r.scores[myId]) || 0;
     var xp = L.matchXP(sc, won, r.raid ? 10 : 0);
+    var gxp = L.gearBonus(profile.gear.eq, profile.gear.lv).xp;
+    if (gxp) xp += Math.round(xp * gxp / 100);
     var lvB = L.knightLevel(profile.xp);
     profile.xp += xp;
     var lvA = L.knightLevel(profile.xp);
@@ -5247,6 +5374,17 @@ var FIREBASE_CONFIG = {
       climbNote = st ? '★★★'.slice(0, st) + ' Floor ' + L.CAMPAIGN[r.campaign].id + ' cleared! ' : '';
       if (st && !had) { var fl = L.CAMPAIGN[r.campaign]; setTimeout(function () { if ($('modal-story').hidden) Story.play(fl, fl.outro, null, fl.final ? 'The end 👑' : 'Continue ▶'); }, 2600); }
     }
+    // Gear: bonus gold, a chance of gems, gear drops and boss materials.
+    var gb = L.gearBonus(profile.gear.eq, profile.gear.lv), gearNote = '';
+    if (gb.gold && gain > 0) { var extra = Math.max(1, Math.round(gain * gb.gold / 100)); gain += extra; gearNote += ' 🪖 +' + extra + ' gear gold.'; }
+    if (myWin(r)) {
+      if (gb.gems && Math.random() * 100 < gb.gems) { profile.gems = (profile.gems || 0) + 1; gearNote += ' 💍 +1 💎!'; }
+      var drop = L.gearDrop();
+      if (drop) { profile.gear.items[drop] = (profile.gear.items[drop] || 0) + 1; profile.gear.fresh = 1; gearNote += ' 🎁 Gear drop: ' + L.GEAR_BY[drop].name + '!'; }
+      var fm = typeof r.campaign === 'number' ? L.floorMats(L.CAMPAIGN[r.campaign]) : null;
+      if (fm) { profile.gear.mats[fm.mat] = (profile.gear.mats[fm.mat] || 0) + fm.n; profile.gear.fresh = 1; gearNote += ' ' + L.MATS[fm.mat].icon + ' +' + fm.n + ' ' + L.MATS[fm.mat].name + '.'; }
+    }
+    climbNote += gearNote ? gearNote.trim() + ' ' : '';
     profile.purse += gain;
     saveProfile();
     applyCosmetics();

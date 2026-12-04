@@ -1,6 +1,12 @@
-# Trapdoor Blitz: Castle Edition (v8.6.0)
+# Trapdoor Blitz: Castle Edition (v8.7.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.7:
+- **Gear & Crafting** (Kingdom): helm, armor and ring slots. Gear only boosts what you earn after a battle (gold, XP, a chance of gems), never the battle itself, so it stays fair.
+- **5 gear sets** (Squire, Ranger, Coral, Weaver, Dragon): wear all 3 pieces of a set for a bonus. **Auto-equip best** picks the strongest combination.
+- **Gem upgrades** up to level 5, **gear drops** on about 1 in 4 wins, **boss materials** from Castle Climb chapters 2 to 4 for **crafting** Epic, Mythic and Legendary sets, **sell spares** for gems, and **gift gear to friends**.
+- **Shop sort and filter** (cheapest, rarest, not owned, affordable), and every gem purchase now asks for a second tap.
 
 New in 8.6:
 - **3 new heroes**: 🌿 **Druid** (🍃 Creeping Vines: rivals who claim next to you lose 2 gold to you; level 9), 🥷 **Assassin** (🌑 Shadow Trap: traps hidden from Vigil and Scout, and catches cost 2 more; level 10) and 🔧 **Engineer** (🗼 Trap Turret: your trap also covers a door next to it; level 11).
@@ -305,6 +311,7 @@ node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no wea
 node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers in Classic, level-up window
 node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic doors
 node tests/e2e-v82.js                   # 8.2: new heroes, talents, ultimate, Hardcore, Duel Arena
+node tests/e2e-v87.js                   # 8.7: gear, sets, upgrades, crafting, shop tools
 node tests/e2e-v86.js                   # 8.6: new heroes, loadouts, prestige, power button
 node tests/e2e-v85.js                   # 8.5: story choices, endings, minions, phases, rage, chapter 4
 node tests/e2e-v84.js                   # 8.4: story scenes, boss hearts, chapter 3, sign-in card

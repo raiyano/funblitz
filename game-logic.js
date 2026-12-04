@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.6.0';
+  var VERSION = '8.7.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -650,6 +650,91 @@
   };
   function rarityOf(x) { return x.rarity || (x.gems ? 'epic' : 'common'); }
   var GEMS_PER_LEVEL = 10, GEMS_QUEST = 3;
+
+  // ---------------------------------------------------------- gear (8.7): helm, armor, ring
+  // Gear only boosts rewards after a match (gold, XP, a chance of gems), never the battle itself, so it stays fair.
+  var GEAR_SLOTS = { helm: { name: 'Helm', icon: '🪖' }, armor: { name: 'Armor', icon: '🥋' }, ring: { name: 'Ring', icon: '💍' } };
+  var GEAR_STAT = { gold: '% gold', xp: '% XP', gems: '% gem chance' };
+  var GEAR_SETS = {
+    squire:  { name: 'Squire', rarity: 'common', bonus: 5 },
+    ranger:  { name: 'Ranger', rarity: 'rare', bonus: 8 },
+    coral:   { name: 'Coral', rarity: 'epic', bonus: 10, mat: 'coral' },
+    weaver:  { name: 'Weaver', rarity: 'mythic', bonus: 15, mat: 'silk' },
+    dragon:  { name: 'Dragon', rarity: 'legendary', bonus: 20, mat: 'scale' }
+  };
+  var GEAR = [
+    { id: 'sq-helm', set: 'squire', slot: 'helm', name: 'Squire Helm', icon: '🪖', stat: 'gold', val: 3 },
+    { id: 'sq-armor', set: 'squire', slot: 'armor', name: 'Squire Mail', icon: '🥋', stat: 'xp', val: 3 },
+    { id: 'sq-ring', set: 'squire', slot: 'ring', name: 'Copper Ring', icon: '💍', stat: 'gold', val: 2 },
+    { id: 'rg-helm', set: 'ranger', slot: 'helm', name: 'Ranger Hood', icon: '🪖', stat: 'xp', val: 5 },
+    { id: 'rg-armor', set: 'ranger', slot: 'armor', name: 'Leather Jerkin', icon: '🥋', stat: 'gold', val: 5 },
+    { id: 'rg-ring', set: 'ranger', slot: 'ring', name: 'Jade Ring', icon: '💍', stat: 'gems', val: 5 },
+    { id: 'co-helm', set: 'coral', slot: 'helm', name: 'Coral Crown', icon: '🪖', stat: 'gold', val: 8 },
+    { id: 'co-armor', set: 'coral', slot: 'armor', name: 'Scale Armor', icon: '🥋', stat: 'xp', val: 8 },
+    { id: 'co-ring', set: 'coral', slot: 'ring', name: 'Pearl Ring', icon: '💍', stat: 'gems', val: 10 },
+    { id: 'wv-helm', set: 'weaver', slot: 'helm', name: 'Silk Mask', icon: '🪖', stat: 'gold', val: 10 },
+    { id: 'wv-armor', set: 'weaver', slot: 'armor', name: 'Web Cloak', icon: '🥋', stat: 'xp', val: 12 },
+    { id: 'wv-ring', set: 'weaver', slot: 'ring', name: 'Spider Ring', icon: '💍', stat: 'gems', val: 15 },
+    { id: 'dr-helm', set: 'dragon', slot: 'helm', name: 'Dragon Helm', icon: '🪖', stat: 'gold', val: 15 },
+    { id: 'dr-armor', set: 'dragon', slot: 'armor', name: 'Dragonscale', icon: '🥋', stat: 'xp', val: 15 },
+    { id: 'dr-ring', set: 'dragon', slot: 'ring', name: 'Ember Ring', icon: '💍', stat: 'gems', val: 20 }
+  ];
+  var GEAR_BY = {}; GEAR.forEach(function (g) { GEAR_BY[g.id] = g; g.rarity = GEAR_SETS[g.set].rarity; });
+  var MATS = { coral: { name: 'Coral', icon: '🐚', from: 2 }, silk: { name: 'Spider Silk', icon: '🕸️', from: 3 }, scale: { name: 'Dragon Scale', icon: '🐉', from: 4 } };
+  var RAR_RANK = { common: 1, rare: 2, epic: 3, mythic: 4, legendary: 5 };
+  var GEAR_MAX_LV = 5;
+  var CRAFT = { coral: { mats: 3, gold: 100 }, weaver: { mats: 3, gold: 200 }, dragon: { mats: 3, gold: 300 } };
+  var SELL_GEMS = { common: 1, rare: 2, epic: 4, mythic: 8, legendary: 15 };
+  /** A piece's stat at an upgrade level: +20% of its base per level above 1. */
+  function gearVal(id, lv) { var g = GEAR_BY[id]; return g ? Math.round(g.val * (1 + 0.2 * ((lv || 1) - 1))) : 0; }
+  function gearUpCost(id, lv) { var g = GEAR_BY[id]; return g ? (lv || 1) * 5 * RAR_RANK[g.rarity] : 0; }
+  /** Total bonuses from what's equipped: { gold, xp, gems, set }. */
+  function gearBonus(eq, lvls) {
+    var out = { gold: 0, xp: 0, gems: 0, set: null };
+    eq = eq || {}; lvls = lvls || {};
+    var sets = {};
+    Object.keys(GEAR_SLOTS).forEach(function (sl) {
+      var g = GEAR_BY[eq[sl]];
+      if (!g) return;
+      out[g.stat] += gearVal(g.id, lvls[g.id]);
+      sets[g.set] = (sets[g.set] || 0) + 1;
+    });
+    Object.keys(sets).forEach(function (k) { if (sets[k] === 3) { out.set = k; out.gold += GEAR_SETS[k].bonus; } });
+    return out;
+  }
+  /** Best gear per slot from what you own: a full set if it beats mixing, else the strongest piece in each slot. */
+  function bestGear(items, lvls) {
+    lvls = lvls || {};
+    var own = GEAR.filter(function (g) { return (items || {})[g.id] > 0; });
+    function score(eq) { var b = gearBonus(eq, lvls); return b.gold + b.xp + b.gems * 0.5; }
+    var eq = {};
+    Object.keys(GEAR_SLOTS).forEach(function (sl) {
+      own.filter(function (g) { return g.slot === sl; }).forEach(function (g) {
+        var cur = GEAR_BY[eq[sl]];
+        if (!cur || gearVal(g.id, lvls[g.id]) * (g.stat === 'gems' ? 0.5 : 1) > gearVal(cur.id, lvls[cur.id]) * (cur.stat === 'gems' ? 0.5 : 1)) eq[sl] = g.id;
+      });
+    });
+    Object.keys(GEAR_SETS).forEach(function (k) {
+      var full = {};
+      Object.keys(GEAR_SLOTS).forEach(function (sl) { var g = own.filter(function (x) { return x.set === k && x.slot === sl; })[0]; if (g) full[sl] = g.id; });
+      if (Object.keys(full).length === 3 && score(full) > score(eq)) eq = full;
+    });
+    return eq;
+  }
+  /** A random gear drop after a win (about 1 in 4): mostly Squire, sometimes Ranger. */
+  function gearDrop(rng) {
+    var r = rngOr(rng);
+    if (r() > 0.25) return null;
+    var pool = GEAR.filter(function (g) { return g.set === (r() < 0.3 ? 'ranger' : 'squire'); });
+    return pool[Math.floor(r() * pool.length)].id;
+  }
+  /** Boss materials from a cleared Castle Climb floor (chapter 2: coral, 3: silk, 4: dragon scales). */
+  function floorMats(floor) {
+    if (!floor) return null;
+    var ch = floor.chapter || 1, mat = null;
+    Object.keys(MATS).forEach(function (k) { if (MATS[k].from === ch) mat = k; });
+    return mat ? { mat: mat, n: floor.hearts ? 2 : 1 } : null;
+  }
   /** Today's 4 deals: one from each shelf, picked from the date, 30% off. */
   function dailyDeals(d) {
     d = d || new Date();
@@ -1439,7 +1524,9 @@
     MAPS: MAPS, MAP_IDS: MAP_IDS, HEROES: HEROES, HERO_IDS: HERO_IDS, abilityReady: abilityReady,
     EVENTS: EVENTS, EVENT_IDS: EVENT_IDS, eventFor: eventFor, pickEventDoors: pickEventDoors, blockedDoors: blockedDoors,
     hallUsed: hallUsed, isBlock: isBlock, bracket: bracket, nextBout: nextBout, champion: champion,
-    makeTeams: makeTeams, teamScores: teamScores, CAMPAIGN: CAMPAIGN, CAST: CAST, canPrestige: canPrestige, PRESTIGE_GEMS: PRESTIGE_GEMS, SHADOW_CUT: SHADOW_CUT, VINE_CUT: VINE_CUT, CHAPTERS: CHAPTERS, storyEnding: storyEnding, bossPhase: bossPhase, climbStars: climbStars,
+    makeTeams: makeTeams, teamScores: teamScores, CAMPAIGN: CAMPAIGN, CAST: CAST, GEAR: GEAR, GEAR_BY: GEAR_BY, GEAR_SLOTS: GEAR_SLOTS, GEAR_SETS: GEAR_SETS, GEAR_STAT: GEAR_STAT, MATS: MATS,
+    GEAR_MAX_LV: GEAR_MAX_LV, CRAFT: CRAFT, SELL_GEMS: SELL_GEMS, RAR_RANK: RAR_RANK, gearVal: gearVal, gearUpCost: gearUpCost, gearBonus: gearBonus,
+    bestGear: bestGear, gearDrop: gearDrop, floorMats: floorMats, canPrestige: canPrestige, PRESTIGE_GEMS: PRESTIGE_GEMS, SHADOW_CUT: SHADOW_CUT, VINE_CUT: VINE_CUT, CHAPTERS: CHAPTERS, storyEnding: storyEnding, bossPhase: bossPhase, climbStars: climbStars,
     SHOP: SHOP, shopItem: shopItem, matchPurse: matchPurse, friendCode: friendCode, normalizeFriendCode: normalizeFriendCode,
     DEEDS: DEEDS, QUESTS: QUESTS, dayKey: dayKey, questFor: questFor, dayGap: dayGap, questProgress: questProgress, roundDeeds: roundDeeds, matchDeeds: matchDeeds,
     BOT_LEVELS: BOT_LEVELS, BOT_LEVEL_IDS: BOT_LEVEL_IDS, RUSH_MULT: RUSH_MULT, worthRank: worthRank,

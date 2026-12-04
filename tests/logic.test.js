@@ -316,3 +316,20 @@ test('8.6 Druid, Assassin, Engineer and prestige', () => {
   assert.ok(L.canPrestige(L.HERO_XP[L.HERO_XP.length - 1])); assert.ok(!L.canPrestige(0));
   ['druid', 'assassin', 'engineer'].forEach(h => assert.ok(L.HERO_STORY[h] && L.HERO_EMOTE[h] && L.HERO_LEVEL[h]));
 });
+
+test('8.7 gear: bonuses, sets, auto-equip, upgrades, drops, materials', () => {
+  assert.equal(L.GEAR.length, 15);
+  const b = L.gearBonus({ helm: 'sq-helm', armor: 'sq-armor', ring: 'sq-ring' }, {});
+  assert.equal(b.set, 'squire'); assert.equal(b.gold, 3 + 2 + 5); assert.equal(b.xp, 3);
+  assert.equal(L.gearVal('dr-helm', 1), 15); assert.equal(L.gearVal('dr-helm', 3), 21);
+  assert.equal(L.gearUpCost('sq-helm', 1), 5); assert.equal(L.gearUpCost('dr-helm', 2), 50);
+  // auto-equip picks the full Coral set over mixed pieces
+  const eq = L.bestGear({ 'co-helm': 1, 'co-armor': 1, 'co-ring': 1, 'rg-armor': 1, 'sq-helm': 2 }, {});
+  assert.deepEqual(eq, { helm: 'co-helm', armor: 'co-armor', ring: 'co-ring' });
+  let n = 0; const rng = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; };
+  let drops = 0; for (let i = 0; i < 400; i++) if (L.gearDrop(rng)) drops++;
+  assert.ok(drops > 60 && drops < 160, 'about 1 in 4 wins drops gear: ' + drops);
+  assert.deepEqual(L.floorMats(L.CAMPAIGN[12]), { mat: 'coral', n: 2 });
+  assert.equal(L.floorMats(L.CAMPAIGN[0]), null);
+  assert.deepEqual(L.floorMats(L.CAMPAIGN[22]), { mat: 'scale', n: 2 });
+});
