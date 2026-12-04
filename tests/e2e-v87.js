@@ -32,14 +32,15 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   // 8.20: upgrades cost gold + Iron Shards and need a second tap
   await S.click('[data-up="sq-helm"]');
   assert.equal((await prof()).purse, 1000);
-  await S.click('[data-up="sq-helm"]');
+  assert.ok(await S.locator('#modal-buy').isVisible(), 'asks first, with a preview');
+  await S.click('#buy-yes');
   p = await prof(); assert.equal(p.purse, 970); assert.equal(p.gear.mats.shard, 7); assert.equal(p.gear.lv['sq-helm'], 2);
   // salvage the spare helm: shards + a gem
   await S.click('[data-sell="sq-helm"]');
   p = await prof(); assert.equal(p.gear.items['sq-helm'], 1); assert.equal(p.gems, 41); assert.equal(p.gear.mats.shard, 9);
   // forge a Coral Crown (level 9, 4 coral + 250 gold)
   await S.click('#gear-tabs [data-gt="forge"]');
-  await S.click('[data-craft="co-helm"]');
+  await S.click('[data-craft="co-helm"]'); await S.click('#buy-yes');
   p = await prof(); assert.equal(p.gear.items['co-helm'], 1); assert.equal(p.gear.mats.coral, 0); assert.equal(p.purse, 720);
   await shot('v87-01-gear');
   await S.click('#modal-gear .modal-x');
@@ -52,13 +53,13 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   assert.ok(await S.locator('.ware').count() >= 1);
   await S.selectOption('#shop-filter', '');
   await S.evaluate(() => { window.__tb.profile.gems = 999; });
-  const gemWare = S.locator('.ware.rar-epic, .ware.rar-mythic, .ware.rar-legendary').first();
+  const gemWare = S.locator('.ware.rar-epic:not(.lvlock):not(.own), .ware.rar-mythic:not(.lvlock):not(.own), .ware.rar-legendary:not(.lvlock):not(.own)').first();
   const gid = await gemWare.getAttribute('data-id');
   await gemWare.click();
   assert.ok(!(await prof()).owned.skin[gid], 'first tap only asks');
-  assert.match(await gemWare.textContent(), /Tap again/);
+  assert.ok(await S.locator('#modal-buy').isVisible()); assert.match(await S.textContent('#buy-yes'), /💎/);
   await shot('v87-02-shop-confirm');
-  await S.locator('.ware[data-id="' + gid + '"]').click();
+  await S.click('#buy-yes');
   assert.ok((await prof()).owned.skin[gid]);
   await S.click('#modal-shop .modal-x');
   // gear gold bonus after a battle

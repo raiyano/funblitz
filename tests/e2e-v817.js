@@ -43,7 +43,7 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   // upgrade the farm
   await S.click('#realm-tabs [data-rt="build"]');
   before = await S.evaluate(() => window.__tb.profile.purse);
-  await S.click('[data-rb="farm"]');
+  await S.click('[data-rb="farm"]'); await S.click('#buy-yes');
   assert.equal(await S.evaluate(() => window.__tb.profile.realm.b.farm), 2);
   assert.ok(await S.evaluate(b => window.__tb.profile.purse < b, before));
   // tax setting
@@ -65,12 +65,12 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   before = await S.evaluate(() => window.__tb.profile.purse);
   await S.click('[data-sell="iron"]');
   assert.equal(await S.evaluate(b => window.__tb.profile.purse - b, before), 8);
-  await S.click('[data-route="ABC123"]');
+  await S.click('[data-route="ABC123"]'); await S.click('#buy-yes');
   assert.ok(await S.evaluate(() => !!window.__tb.profile.realm.routes.ABC123));
   // hire a guard (room permitting)
   await S.evaluate(() => { window.__tb.profile.realm.guards = 0; });
   await S.click('#realm-tabs [data-rt="village"]');
-  await S.click('[data-r="guard"]');
+  await S.click('[data-r="guard"]'); await S.click('#buy-yes');
   assert.equal(await S.evaluate(() => window.__tb.profile.realm.guards), 1);
   await shot('v817-02-kingdom-after');
   // phone fit: nothing wider than the screen

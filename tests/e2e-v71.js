@@ -30,7 +30,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.click('#btn-shop');
   await S.click('#shop-tabs [data-k="look"]');
   assert.equal(await S.locator('#shop-grid .ware').count(), 14);
-  await S.click('#shop-grid .ware[data-id="viking"]');
+  await S.click('#shop-grid .ware[data-id="viking"]'); await S.click('#buy-yes');
   assert.equal(await S.evaluate(() => window.__tb.profile.equip.look), 'viking');
   assert.equal(await S.evaluate(() => window.__tb.profile.purse), 500 - 180 + 10);  // +10: shop lesson
   await shot(S, 'v71-01-skins');

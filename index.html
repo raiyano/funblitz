@@ -1131,6 +1131,19 @@
     </div>
   </div>
 
+  <div class="modal" id="modal-buy" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment buy-card" role="dialog" aria-modal="true" aria-labelledby="buy-name">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <div class="buy-pv" id="buy-pv"></div>
+      <small class="buy-kind" id="buy-kind"></small>
+      <h3 id="buy-name"></h3>
+      <p class="buy-desc" id="buy-desc"></p>
+      <p class="buy-wallet" id="buy-wallet"></p>
+      <div class="buy-acts"><button class="btn secondary" data-close>Cancel</button><button class="btn primary" id="buy-yes">Buy</button></div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" hidden></div>
 
   <!-- Firebase JS SDK (compat build, no bundler needed). If gstatic.com is

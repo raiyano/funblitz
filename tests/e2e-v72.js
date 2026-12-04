@@ -35,9 +35,9 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.click('[data-map="dungeon"]');                       // can't afford
   assert.equal((await room()).map, 'hall');
   await S.evaluate(() => { window.__tb.profile.purse = 300; });
-  await S.click('[data-map="dungeon"]');                       // asks first
+  await S.click('[data-map="dungeon"]');                       // asks first (confirm window)
   assert.equal(await S.evaluate(() => window.__tb.profile.purse), 300);
-  await S.click('[data-map="dungeon"]');                       // buys
+  await S.click('#buy-yes');                                       // buys
   await S.waitForFunction(() => window.__tb.room.map === 'dungeon');
   assert.equal(await S.evaluate(() => window.__tb.profile.purse), 150 + 10, 'paid 150 (+10 training reward)');
   assert.ok(await S.evaluate(() => window.__tb.profile.unlocks.map.dungeon));

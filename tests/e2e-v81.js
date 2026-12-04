@@ -28,12 +28,12 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.click('#shop-tabs [data-k="dance"]');
   assert.ok(await S.locator('.ware.rar-legendary').count() >= 1);
   assert.ok(await S.locator('.ware.rar-epic').count() >= 1);
-  await S.click('.ware[data-id="lanterns"]'); await S.click('.ware[data-id="lanterns"]');   // gems need a second tap
+  await S.click('.ware[data-id="lanterns"]'); await S.click('#buy-yes');   // asks first
   assert.equal(await S.evaluate(() => window.__tb.profile.gems), 200 - 35);
   assert.equal(await S.evaluate(() => window.__tb.profile.equip.dance), 'lanterns');
   await S.waitForTimeout(600);
   await shot('v81-02-legendary-shelf');
-  await S.click('.ware[data-id="phoenix"]'); await S.click('.ware[data-id="phoenix"]');                    // 140 > 165? yes affordable
+  await S.click('.ware[data-id="phoenix"]'); await S.click('#buy-yes');                    // 140 > 165? yes affordable
   assert.equal(await S.evaluate(() => window.__tb.profile.gems), 165 - 140);
   await S.click('.ware[data-id="meteor"]');                     // 70 > 25: refused
   assert.equal(await S.evaluate(() => window.__tb.profile.equip.dance), 'phoenix');

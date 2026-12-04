@@ -195,16 +195,36 @@ var FIREBASE_CONFIG = {
   ['items', 'lv', 'eq', 'mats'].forEach(function (k) { profile.gear[k] = profile.gear[k] || {}; });
   function talentsOf(hero) { return Object.keys((profile.talents || {})[hero] || {}).join(',') || null; }
   function cardUpList() { return Object.keys(profile.cardUp || {}).join(',') || null; }
-  var unlockAll = forceLocal && /[?&]all=1/.test(location.search);   // test hook: everything open
+  var allHook = forceLocal && /[?&]all=1/.test(location.search);   // test hook: everything open
+  // 8.20: the game's tester (one Google account, matched by a SHA-256 hash of its address) gets everything open too.
+  var TESTER_HASH = 'bd22a64e6a12b6311a0fd181a21f9a554f7a3f8aef6b8a5422154a9af81feb68';
+  var unlockAll = allHook || localStorage.getItem('tb-tester') === TESTER_HASH;
   function myLevel() { return unlockAll ? 99 : L.knightLevel(profile.xp); }
   /** A player's knight level as the host sees it (computer knights have everything). */
-  function klOf(p) { return !p ? 1 : p.bot ? 99 : (+p.kl || 1); }
+  function klOf(p, r) { return !p ? 1 : p.bot || friendRoom(r) ? 99 : (+p.kl || 1); }
+  /** 8.20: a room with two or more real players (friends playing together, not vs the computer or the story):
+   *  every mode, hall, hero power and card is open there, whatever each player's level. */
+  function friendRoom(r) {
+    if (!r || r.solo || typeof r.campaign === 'number' || !r.players) return false;
+    return Object.keys(r.players).filter(function (id) { var p = r.players[id]; return p && !p.bot && !p.spectator; }).length >= 2;
+  }
+  /** Tester: own every item and gear piece, every floor open, plenty of gold and gems to try purchases. */
+  function testerGrant() {
+    ['skin', 'fall', 'dance', 'look'].forEach(function (k) { profile.owned[k] = profile.owned[k] || {}; L.SHOP[k].forEach(function (x) { profile.owned[k][x.id] = 1; }); });
+    L.GEAR.forEach(function (g) { if (!profile.gear.items[g.id]) profile.gear.items[g.id] = 1; });
+    Object.keys(L.MATS).forEach(function (k) { profile.gear.mats[k] = Math.max(profile.gear.mats[k] || 0, 99); });
+    profile.climb.best = L.CAMPAIGN.length - 1;
+    profile.purse = Math.max(profile.purse || 0, 50000); profile.gems = Math.max(profile.gems || 0, 5000);
+    saveProfile();
+  }
+  function roomLv() { return friendRoom(room) ? 99 : myLevel(); }
+  if (unlockAll && !allHook) testerGrant();
   /** Can this player use their hero power in this match? */
   function powerOn(r, id) {
     var p = r && r.players && r.players[id];
-    return !!p && !modeOf(r).noPowers && L.heroOpen(p.hero, klOf(p));
+    return !!p && !modeOf(r).noPowers && L.heroOpen(p.hero, klOf(p, r));
   }
-  function owns(kind, id) { return unlockAll || !L.unlockCost(kind, id) || !!(profile.unlocks[kind] && profile.unlocks[kind][id]); }
+  function owns(kind, id) { return unlockAll || (typeof room !== 'undefined' && friendRoom(room)) || !L.unlockCost(kind, id) || !!(profile.unlocks[kind] && profile.unlocks[kind][id]); }
   profile.equip.look = profile.equip.look || 'none';
   function saveProfile() { profile._t = Date.now(); store('tb-profile', JSON.stringify(profile)); if (typeof Account !== 'undefined') Account.push(); }
   /** Equipped hero skin id, or null for the classic look. */
@@ -379,15 +399,38 @@ var FIREBASE_CONFIG = {
     var l = root.querySelectorAll(ICO_SEL);
     for (var i = 0; i < l.length; i++) paintIcon(l[i]);
   }
+  // 8.20: the gold coin looks the same everywhere: every 🪙 in any text becomes the drawn coin.
+  var COIN = '\uD83E\uDE99', COIN_SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, OPTION: 1, SELECT: 1, TITLE: 1, INPUT: 1 };
+  function coinText(t) {
+    var p = t.parentNode;
+    if (!p || p.nodeType !== 1 || COIN_SKIP[p.nodeName] || p.closest('svg')) return;
+    var parts = t.nodeValue.split(COIN);
+    if (parts.length < 2) return;
+    var f = document.createDocumentFragment();
+    parts.forEach(function (part, i) {
+      if (i) { var sp = document.createElement('span'); sp.className = 'coin-i'; sp.innerHTML = ic(COIN); f.appendChild(sp); }
+      if (part) f.appendChild(document.createTextNode(part));
+    });
+    p.replaceChild(f, t);
+  }
+  function paintCoins(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { if (root.nodeValue.indexOf(COIN) !== -1) coinText(root); return; }
+    if (root.nodeType !== 1 || COIN_SKIP[root.nodeName] || (root.textContent || '').indexOf(COIN) === -1) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), l = [], n;
+    while ((n = w.nextNode())) if (n.nodeValue.indexOf(COIN) !== -1) l.push(n);
+    l.forEach(coinText);
+  }
   if (window.MutationObserver && !/[?&]emoji=1/.test(location.search)) {
     new MutationObserver(function (ms) {
       for (var i = 0; i < ms.length; i++) {
         var m = ms[i];
+        if (m.type === 'characterData') { paintCoins(m.target); continue; }
         if (m.target.nodeType === 1 && m.target.matches(ICO_SEL)) paintIcon(m.target);
-        for (var j = 0; j < m.addedNodes.length; j++) if (m.addedNodes[j].nodeType === 1) paintIcons(m.addedNodes[j]);
+        for (var j = 0; j < m.addedNodes.length; j++) { if (m.addedNodes[j].nodeType === 1) paintIcons(m.addedNodes[j]); paintCoins(m.addedNodes[j]); }
       }
-    }).observe(document.body, { childList: true, subtree: true });
-    paintIcons(document.body);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    paintIcons(document.body); paintCoins(document.body);
   } else ic = function (e) { return esc(e); };
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -1059,6 +1102,22 @@ var FIREBASE_CONFIG = {
     if (!b) return;
     shopKind = b.dataset.k; renderShop(); Sound.tap('claim');
   });
+  var SHOP_WHAT = {
+    skin: ['Door skin', 'Changes how every door on the board looks, in every battle you play.'],
+    fall: ['Trap effect', 'Plays when a rival falls into one of your traps. Tap the picture to see it.'],
+    dance: ['Victory dance', 'Plays on every player’s screen when you win a battle. Tap the picture to see it again.'],
+    look: ['Hero look', 'A costume badge shown beside your hero in battles, lobbies and the friends list.']
+  };
+  function fallKindOf(id) { return { embers: 'fire', sparkle: 'spark', bubbles: 'bubble', goldburst: 'gold', shadow: 'curse', starfall: 'steel', leaves: 'fire', snow: 'bubble', hearts: 'spark', runes: 'curse' }[id] || 'dust'; }
+  function shopBuyInfo(kind, x, p) {
+    var w = SHOP_WHAT[kind] || ['Item', ''], rar = L.rarityOf(x);
+    var o = { kind: (rar !== 'common' ? L.RARITY[rar].name + ' ' : '') + w[0], name: x.icon + ' ' + x.name, desc: w[1], gold: p.price || 0, gems: p.gems || 0, rar: rar,
+              pv: '<div class="buy-ware">' + warePreview(kind, x) + '</div>' };
+    if (kind === 'dance') o.play = function () { celebrate(x.id, true); };
+    if (kind === 'fall') o.play = function () { FX.burstAt($('buy-pv'), fallKindOf(x.id), 30); Sound.tap('trap'); };
+    if (kind === 'skin') o.pv = '<div class="buy-doors">' + [0, 1, 2].map(function () { return '<i class="md skin-' + x.id + '"></i>'; }).join('') + '</div>';
+    return o;
+  }
   $('shop-grid').addEventListener('click', function (e) {
     var b = e.target.closest('.ware');
     if (!b) return;
@@ -1068,14 +1127,7 @@ var FIREBASE_CONFIG = {
     if (!profile.owned[kind][x.id] && x.pass) { toast('🎟️ ' + x.name + ' is a Season Pass prize at tier ' + x.pass + '.'); Sound.tap('trap'); return; }
     if (!profile.owned[kind][x.id] && x.lv && !unlockAll && myLevel() < x.lv) { toast('🔒 ' + x.name + ' unlocks at knight level ' + x.lv + '. You’re level ' + myLevel() + '.'); Sound.tap('trap'); return; }
     if (!profile.owned[kind][x.id]) {
-      if (!canPay(p)) { toast(p.gems ? 'You need ' + (p.gems - (profile.gems || 0)) + ' more 💎 gems.' : 'You need ' + (p.price - profile.purse) + ' more gold.'); Sound.tap('trap'); return; }
-      if (p.gems && gemAsk !== kind + x.id) {
-        gemAsk = kind + x.id;
-        b.querySelector('small').textContent = 'Tap again: spend ' + p.gems + ' 💎';
-        b.classList.add('confirm'); Sound.tap('claim');
-        return;
-      }
-      gemAsk = null;
+      if (!confirmBuy(b, shopBuyInfo(kind, x, p))) return;
       if (p.gems) profile.gems -= p.gems; else profile.purse -= p.price || 0;
       profile.owned[kind][x.id] = 1;
       var rar = L.rarityOf(x);
@@ -2392,7 +2444,7 @@ var FIREBASE_CONFIG = {
     renderCharacter(); renderKingdom();
   }
   function renderCharacter() {
-    var lv = myLevel();
+    var lv = inLobby() ? roomLv() : myLevel();
     $('hero-list').innerHTML = L.HERO_IDS.map(function (id) {
       var h = L.HEROES[id], open = L.heroOpen(id, lv), pick = id === 'knight' || open, on = profile.hero === id;
       return '<button class="hero-card' + (on ? ' on' : '') + (pick ? '' : ' locked') + '" data-pick-hero="' + id + '">' +
@@ -2428,6 +2480,41 @@ var FIREBASE_CONFIG = {
       return '<button class="chip' + ((profile.equip.look || 'none') === x.id ? ' on' : '') + '" data-look="' + x.id + '"><span>' + x.icon + '</span>' + x.name + '</button>';
     }).join('');
   }
+  // 8.20: every purchase shows what it is, what it does and a preview, then asks before spending.
+  var buyOk = null, buyWhat = null;
+  function selOf(b) {
+    var a = []; for (var i = 0; i < b.attributes.length; i++) { var t = b.attributes[i]; if (/^data-/.test(t.name)) a.push('[' + t.name + '="' + String(t.value).replace(/"/g, '\\"') + '"]'); }
+    var host = b.closest('[id]');
+    return (host ? '#' + host.id + ' ' : '') + (a.join('') || b.tagName.toLowerCase());
+  }
+  /** Returns true once the person has said yes for this button; otherwise opens the window and returns false. */
+  function confirmBuy(b, o) {
+    var key = selOf(b) + '|' + (o.gold || 0) + '|' + (o.gems || 0);
+    if (buyOk === key) { buyOk = null; return true; }
+    if (o.gold && profile.purse < o.gold) { toast('You need ' + (o.gold - profile.purse) + ' more 🪙 gold.'); Sound.tap('trap'); return false; }
+    if (o.gems && (profile.gems || 0) < o.gems) { toast('You need ' + (o.gems - (profile.gems || 0)) + ' more 💎 gems.'); Sound.tap('trap'); return false; }
+    buyWhat = { key: key, sel: selOf(b), el: b, o: o };
+    $('buy-pv').innerHTML = o.pv || '<span class="buy-big">' + ic(o.icon || '🎁') + '</span>';
+    $('buy-pv').className = 'buy-pv' + (o.rar ? ' rar-' + o.rar : '');
+    $('buy-kind').textContent = o.kind || '';
+    $('buy-name').textContent = o.name || 'Buy this?';
+    $('buy-desc').textContent = o.desc || '';
+    var cost = (o.gold ? o.gold + ' 🪙' : '') + (o.gold && o.gems ? ' + ' : '') + (o.gems ? o.gems + ' 💎' : '') + (o.extra ? (o.gold || o.gems ? ' + ' : '') + o.extra : '');
+    $('buy-yes').textContent = (o.verb || 'Buy') + ' for ' + cost;
+    $('buy-wallet').textContent = 'You have ' + profile.purse + ' 🪙 · ' + (profile.gems || 0) + ' 💎' + (o.after ? ' · ' + o.after : '');
+    $('modal-buy').hidden = false;
+    Sound.tap('claim');
+    if (o.play) setTimeout(o.play, 250);
+    return false;
+  }
+  $('buy-yes').addEventListener('click', function () {
+    var w = buyWhat; if (!w) return;
+    $('modal-buy').hidden = true; buyWhat = null; $('buy-pv').innerHTML = '';
+    var el = document.body.contains(w.el) ? w.el : document.querySelector(w.sel);
+    if (!el) return;
+    buyOk = w.key; el.click(); buyOk = null;
+  });
+  $('buy-pv').addEventListener('click', function () { if (buyWhat && buyWhat.o.play) buyWhat.o.play(); });
   function buyGold(price) {
     if (profile.purse < price) { toast('You need ' + (price - profile.purse) + ' more gold.'); Sound.tap('trap'); return false; }
     profile.purse -= price; saveProfile(); applyCosmetics(); return true;
@@ -2437,6 +2524,7 @@ var FIREBASE_CONFIG = {
     if (!b || b.classList.contains('own')) return;
     var t = L.TALENTS[b.dataset.talent];
     if (b.classList.contains('locked')) { toast('🔒 Level your ' + L.HEROES[profile.hero].name + ' to ' + t.heroLv + ' first (play battles with it).'); return; }
+    if (!confirmBuy(b, { kind: 'Talent for your ' + L.HEROES[profile.hero].name, name: t.icon + ' ' + t.name, desc: t.desc + '.', icon: t.icon, gold: t.price, verb: 'Learn' })) return;
     if (!buyGold(t.price)) return;
     profile.talents[profile.hero] = profile.talents[profile.hero] || {};
     profile.talents[profile.hero][t.id] = 1; saveProfile();
@@ -2449,6 +2537,7 @@ var FIREBASE_CONFIG = {
     if (!b || b.classList.contains('own')) return;
     var c = b.dataset.cardup, u = L.CARD_UP[c];
     if (b.classList.contains('locked')) { toast('🔒 Reach level ' + L.CARD_LEVEL[c] + ' to get this card first.'); return; }
+    if (!confirmBuy(b, { kind: 'Card upgrade', name: CARD_ICON[c] + ' ' + u.name, desc: u.desc + '. Upgrades your ' + L.CARDS[c].name + ' card for good.', icon: CARD_ICON[c], gold: u.price, verb: 'Upgrade' })) return;
     if (!buyGold(u.price)) return;
     profile.cardUp[c] = 1; saveProfile();
     if (inLobby()) net.set('rooms/' + roomCode + '/players/' + myId + '/cu', cardUpList());
@@ -2553,8 +2642,10 @@ var FIREBASE_CONFIG = {
       var lv = G.lv[d.up] || 1, cost = L.gearUpPrice(d.up, lv);
       if (profile.purse < cost.gold) { toast('You need ' + (cost.gold - profile.purse) + ' more gold.'); Sound.tap('trap'); return; }
       if ((G.mats.shard || 0) < cost.shard) { toast('You need ' + (cost.shard - (G.mats.shard || 0)) + ' more 🔩 Iron Shards. Win battles or salvage spare gear.'); Sound.tap('trap'); return; }
-      if (gearAsk !== 'up' + d.up + lv) { gearAsk = 'up' + d.up + lv; b.textContent = 'Tap again to upgrade'; b.classList.add('confirm'); return; }
-      gearAsk = null; profile.purse -= cost.gold; G.mats.shard -= cost.shard; G.lv[d.up] = lv + 1; Sound.chest(); FX.burstAt(b, 'spark', 30); toast('⬆ ' + L.GEAR_BY[d.up].name + ' is now Lv ' + (lv + 1) + '!');
+      var gu = L.GEAR_BY[d.up];
+      if (!confirmBuy(b, { kind: L.RARITY[gu.rarity].name + ' ' + L.GEAR_SLOTS[gu.slot].name.toLowerCase(), name: gu.icon + ' ' + gu.name + ': Lv ' + lv + ' → ' + (lv + 1), rar: gu.rarity, icon: gu.icon,
+        desc: 'After each battle: +' + L.gearVal(gu.id, lv) + L.GEAR_STAT[gu.stat] + ' → +' + L.gearVal(gu.id, lv + 1) + L.GEAR_STAT[gu.stat] + '. Might +2 when equipped.', gold: cost.gold, extra: cost.shard + ' 🔩', verb: 'Upgrade', after: (G.mats.shard || 0) + ' 🔩' })) return;
+      profile.purse -= cost.gold; G.mats.shard -= cost.shard; G.lv[d.up] = lv + 1; Sound.chest(); FX.burstAt(b, 'spark', 30); toast('⬆ ' + L.GEAR_BY[d.up].name + ' is now Lv ' + (lv + 1) + '!');
     } else if (d.sell) {
       if ((G.items[d.sell] || 0) < 2) return;
       var rar0 = L.GEAR_BY[d.sell].rarity, gem = L.SELL_GEMS[rar0], sh = L.SALVAGE[rar0];
@@ -2571,6 +2662,9 @@ var FIREBASE_CONFIG = {
     } else if (d.craft) {
       var g = L.GEAR_BY[d.craft], c = L.CRAFT[g.set], mat = L.craftMat(g.set);
       if ((G.mats[mat] || 0) < c.mats || profile.purse < c.gold || (!unlockAll && myLevel() < c.lv)) return;
+      if (!confirmBuy(b, { kind: 'Forge · ' + L.RARITY[g.rarity].name + ' ' + L.GEAR_SLOTS[g.slot].name.toLowerCase(), name: g.icon + ' ' + g.name, rar: g.rarity, icon: g.icon,
+        desc: 'After each battle: +' + g.val + L.GEAR_STAT[g.stat] + '. Adds ' + (L.RAR_RANK[g.rarity] * 5) + ' Might for Castle Climb. Collect all three ' + L.GEAR_SETS[g.set].name + ' pieces for +' + L.GEAR_SETS[g.set].bonus + '% gold.',
+        gold: c.gold, extra: c.mats + ' ' + L.MATS[mat].icon, verb: 'Forge' })) return;
       G.mats[mat] -= c.mats; profile.purse -= c.gold; G.items[g.id] = (G.items[g.id] || 0) + 1;
       Sound.chest(); FX.burstAt(b, g.rarity === 'legendary' ? 'gold' : 'spark', 60); toast('🔨 Crafted ' + L.RARITY[g.rarity].name + ' ' + g.name + '!');
     } else return;
@@ -2674,13 +2768,9 @@ var FIREBASE_CONFIG = {
   function buyUnlock(kind, id, el) {
     var cost = L.unlockCost(kind, id), key = kind + ':' + id;
     if (profile.purse < cost) { toast('🔒 ' + unlockName(kind, id) + ' costs ' + cost + ' 🪙. You have ' + profile.purse + '. Win battles to earn more!'); Sound.tap('trap'); unlockAsk = null; return; }
-    if (!unlockAsk || unlockAsk.key !== key || Date.now() - unlockAsk.t > 5000) {
-      unlockAsk = { key: key, t: Date.now() };
-      toast('🔓 Unlock ' + unlockName(kind, id) + ' for ' + cost + ' 🪙? Tap it again to buy.');
-      Sound.tap('claim');
-      return;
-    }
-    unlockAsk = null;
+    var ux = kind === 'map' ? L.MAPS[id] : kind === 'event' ? L.EVENTS[id] : L.HAZARDS[id];
+    if (!confirmBuy(el, { kind: (kind === 'map' ? 'Battle hall' : kind === 'event' ? 'Battle event' : 'Hazard') + ' · yours for good', name: unlockName(kind, id), icon: ux && ux.icon,
+      desc: ((ux && ux.desc) || '') + '. Once unlocked you can pick it in every room you make.', gold: cost, verb: 'Unlock' })) return;
     profile.purse -= cost;
     profile.unlocks[kind] = profile.unlocks[kind] || {};
     profile.unlocks[kind][id] = 1;
@@ -2826,8 +2916,8 @@ var FIREBASE_CONFIG = {
     if (hz.bomb) bomb = spot();
     // Magic doors: not in Classic; which ones depends on the host's level.
     var magic = null, chainPair = null;
-    if (!mode.noPowers && cur.players && !unlockAll) {   // (the all-open test hook keeps boards predictable)
-      var mk = L.magicOpen(klOf(cur.players[cur.hostId])).sort(function () { return Math.random() - 0.5; }).slice(0, 2);
+    if (!mode.noPowers && cur.players && !allHook) {   // (the all-open test hook keeps boards predictable)
+      var mk = L.magicOpen(klOf(cur.players[cur.hostId], cur)).sort(function () { return Math.random() - 0.5; }).slice(0, 2);
       mk.forEach(function (k) {
         var a = spot();
         if (a === null) return;
@@ -3083,7 +3173,7 @@ var FIREBASE_CONFIG = {
         });
         var allowCards = {};
         // 8.20: a hero with a power never draws cards; others may draw one every 4th round until they use one.
-        ids.forEach(function (id) { allowCards[id] = mode.noPowers || powerOn(cur, id) ? [] : L.cardsOpen(klOf(cur.players[id])); });
+        ids.forEach(function (id) { allowCards[id] = mode.noPowers || powerOn(cur, id) ? [] : L.cardsOpen(klOf(cur.players[id], cur)); });
         cur.cardSpent = cur.cardSpent || {};
         cur.cards = L.nextCards(cur.cards, out.perPlayer, ids, n, null, L.CARD_EVERY, allowCards, cur.cardSpent);
         cur.chron = cur.chron || {};
@@ -3283,6 +3373,7 @@ var FIREBASE_CONFIG = {
     else if (me.ready) hint = 'Waiting for ' + waiting.map(function (id) { return playerName(r, id); }).join(', ') + '…';
     else hint = 'Tap Ready when you’re set. Up to 4 knights per battle, or up to 8 for a Tournament.';
     if (ids.length > L.MAX_PLAYERS) hint = '🏆 ' + ids.length + ' knights: this will be a Tournament! ' + hint.replace(/Tap Ready.*$/, 'Tap Ready.');
+    if (friendRoom(r)) hint = '🔓 Friends battle: every mode, hall and hero power is open here. ' + hint;
     els.lobbyHint.textContent = hint;
     els.lobbyCrowns.textContent = crownsLine(r);
   }
@@ -3360,7 +3451,7 @@ var FIREBASE_CONFIG = {
       els.voteBanner.hidden = true;
       els.modeGrid.innerHTML = L.MODE_IDS.map(function (k, i) {
         var m = L.MODES[k];
-        var open = L.modeOpen(k, myLevel());
+        var open = L.modeOpen(k, roomLv());
         return '<button class="mode-card' + (open ? '' : ' locked') + '" data-mode="' + k + '" style="--i:' + i + '"><span class="mc-icon">' + (open ? MODE_ICON[k] : '🔒') + '</span>' +
           '<b>' + m.name + '</b><small>' + (open ? (MODE_SHORT[k] || m.desc) : 'Level ' + L.MODE_LEVEL[k]) + '</small><span class="voters"></span>' +
           '<span class="mc-how" data-guide="' + k + '" role="button" aria-label="How ' + esc(m.name) + ' plays">?</span></button>';
@@ -3829,7 +3920,7 @@ var FIREBASE_CONFIG = {
       return '<button class="pcard ' + c + (on ? ' on' : '') + '" data-c="' + c + '" ' + (off ? 'disabled ' : '') +
         'aria-label="' + L.CARDS[c].name + ': ' + L.CARDS[c].desc + '"><span>' + CARD_ICON[c] + '</span><b>' + L.CARDS[c].name + '</b></button>';
     }).join('');
-    var anyCards = room && !modeOf(room).noPowers && !powerOn(room, myId) && L.cardsOpen(myLevel()).length;
+    var anyCards = room && !modeOf(room).noPowers && !powerOn(room, myId) && L.cardsOpen(roomLv()).length;
     var spent = room && room.cardSpent && room.cardSpent[myId];
     if (!list.length) html = !anyCards ? '' : spent ? '<span class="no-cards">🃏 Power used this match</span>' : '<span class="no-cards">🃏 Random power every ' + L.CARD_EVERY + ' rounds</span>';
     if (els.cards.innerHTML !== html) els.cards.innerHTML = html;
@@ -5244,6 +5335,9 @@ var FIREBASE_CONFIG = {
     var id = b.dataset.build, lv = profile.castle[id] || 0, cost = L.CASTLE_COST[lv + 1];
     if (lv >= 3) return;
     if (profile.purse < cost) { toast('You need ' + (cost - profile.purse) + ' more gold. Play battles to earn it!'); Sound.tap('trap'); return; }
+    var cpart = L.CASTLE.filter(function (x) { return x.id === id; })[0];
+    if (!confirmBuy(b, { kind: 'My Castle · ' + cpart.name, name: '🏰 ' + cpart.levels[lv + 1], pv: '<div class="buy-castle">' + $('castle-scene').innerHTML + '</div>',
+      desc: cpart.levels[lv] + ' → ' + cpart.levels[lv + 1] + '. Your castle grows, and friends see it when they visit.', gold: cost, verb: 'Build' })) return;
     profile.purse -= cost;
     profile.castle[id] = lv + 1;
     saveProfile(); applyCosmetics(); renderCastle(); renderKeepTiles(); updatePresence();
@@ -5575,12 +5669,25 @@ var FIREBASE_CONFIG = {
       }).then(function () {
         firebase.auth().onAuthStateChanged(function (u) {
           user = u;
+          testerCheck(u);
           paint();
           watchers.forEach(function (f) { f(); });
           if (u) sync(u); else { ready = false; store('tb-uid', ''); }
         });
       });
       return loading;
+    }
+    // The tester's Google account: compare a SHA-256 hash of the address, so the address itself is never in the code.
+    function testerCheck(u) {
+      if (!u || !u.email || !window.crypto || !crypto.subtle || !window.TextEncoder) return;
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(u.email).trim().toLowerCase())).then(function (buf) {
+        var hex = Array.prototype.map.call(new Uint8Array(buf), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+        if (hex !== TESTER_HASH) return;
+        var first = localStorage.getItem('tb-tester') !== TESTER_HASH;
+        localStorage.setItem('tb-tester', TESTER_HASH);
+        unlockAll = true; testerGrant();
+        if (first) { toast('🧪 Tester account: everything is unlocked.'); location.reload(); }
+      }).catch(function () {});
     }
     function paint() {
       var when = store('tb-saved-at');
@@ -6954,7 +7061,11 @@ var FIREBASE_CONFIG = {
   $('realm-view').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return;
     var r = realmNow(), dk = L.dayKey(), d = b.dataset;
-    function pay(n) { if (profile.purse < n) { toast('You need ' + (n - profile.purse) + ' more gold.'); Sound.tap('trap'); return false; } profile.purse -= n; return true; }
+    function pay(n, what) {
+      if (profile.purse < n) { toast('You need ' + (n - profile.purse) + ' more gold.'); Sound.tap('trap'); return false; }
+      if (!confirmBuy(b, { kind: 'My Kingdom', name: what[0], icon: what[1], desc: what[2], gold: n, verb: what[3] || 'Pay' })) return false;
+      profile.purse -= n; return true;
+    }
     if (d.r === 'collect') {
       var res = L.collectTaxes(r);
       if (res.gold <= 0 && !res.lost) { toast('Nothing to collect yet. Come back in a while.'); return; }
@@ -6966,14 +7077,14 @@ var FIREBASE_CONFIG = {
       r.food -= need; r.fed = dk; r.happy = Math.min(100, r.happy + 4); toast('🍞 The villagers cheer! +4 happiness'); Sound.tap('claim');
     } else if (d.r === 'guard') {
       if ((r.guards || 0) >= L.guardRoom(r)) { toast('The barracks are full. Upgrade them for more guards.'); return; }
-      if (!pay(L.GUARD_COST)) return;
+      if (!pay(L.GUARD_COST, ['🛡️ Hire a guard', '🛡️', 'One more guard on the watch. Guards stop raiders from grabbing your taxes.', 'Hire'])) return;
       r.guards = (r.guards || 0) + 1; toast('🛡️ A new guard joins the watch.'); Sound.tap('claim');
     } else if (d.tax) {
       r.tax = d.tax; toast('Taxes set to ' + L.TAX[d.tax].name + '.');
     } else if (d.council) {
       if (r.council && r.council.k === dk) return;
       var ev = L.councilFor(dk), ch = ev[d.council];
-      if (ch.gold < 0 && !pay(-ch.gold)) return;
+      if (ch.gold < 0 && !pay(-ch.gold, [ev.icon + ' ' + ev.title, ev.icon, 'Your choice: ' + ch.t + '.', 'Decide'])) return;
       var g = L.councilApply(r, ch); if (g > 0) profile.purse += g;
       r.council = { k: dk, c: d.council }; toast('📜 The council has spoken.'); Sound.tap('claim');
     } else if (d.law) {
@@ -6984,7 +7095,7 @@ var FIREBASE_CONFIG = {
       Sound.tap(v.pass ? 'claim' : 'trap');
     } else if (d.rb) {
       var lv = r.b[d.rb] || 0; if (lv >= L.REALM_MAX) return;
-      if (!pay(L.realmCost(d.rb, lv))) return;
+      if (!pay(L.realmCost(d.rb, lv), [L.REALM_BUILDINGS[d.rb].icon + ' ' + L.REALM_BUILDINGS[d.rb].name + ': level ' + lv + ' → ' + (lv + 1), L.REALM_BUILDINGS[d.rb].icon, (L.REALM_BUILDINGS[d.rb].desc || 'A stronger building for your village') + '.', 'Upgrade'])) return;
       r.b[d.rb] = lv + 1; Sound.chest(); FX.burstAt(b, 'gold', 20); toast(L.REALM_BUILDINGS[d.rb].icon + ' ' + L.REALM_BUILDINGS[d.rb].name + ' upgraded to level ' + (lv + 1) + '!');
     } else if (d.sell) {
       var m = L.MARKET[d.sell];
@@ -6995,7 +7106,7 @@ var FIREBASE_CONFIG = {
       if (r.routes[d.route]) { delete r.routes[d.route]; toast('Trade road closed.'); }
       else {
         if (Object.keys(r.routes).length >= 3) { toast('You can have 3 trade roads at most.'); return; }
-        if (!pay(30)) return;
+        if (!pay(30, ['🛤️ Open a trade road', '🛤️', 'A trade road brings extra gold into your village over time. You can have up to 3.', 'Open'])) return;
         r.routes[d.route] = Date.now(); toast('🛤️ A trade road is open!');
       }
     } else return;
