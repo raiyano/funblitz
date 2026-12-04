@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '7.2.0';
+  var VERSION = '8.0.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -27,11 +27,11 @@
   var MAP_IDS = ['hall', 'dungeon', 'tower', 'moat'];
 
   var HEROES = {
-    knight: { id: 'knight', name: 'Knight', icon: '🛡️', ab: 'vigil', abName: 'Vigil', desc: 'See one rival’s trap' },
-    thief:  { id: 'thief', name: 'Thief', icon: '🗡️', ab: 'steal', abName: 'Pickpocket', desc: 'Safe claim? Steal 3 gold from the richest rival' },
-    mage:   { id: 'mage', name: 'Mage', icon: '🔮', ab: 'freeze', abName: 'Frost', desc: 'Freeze a door: nobody can use it this round' },
-    archer: { id: 'archer', name: 'Archer', icon: '🏹', ab: 'arrow', abName: 'Long Shot', desc: 'Claim a second door from afar this round' },
-    alchemist: { id: 'alchemist', name: 'Alchemist', icon: '⚗️', ab: 'transmute', abName: 'Transmute', desc: 'Caught in a trap? Turn it into gold instead' }
+    knight: { id: 'knight', name: 'Knight', icon: '🤺', abIcon: '🔦', ab: 'vigil', abName: 'Vigil', desc: 'See one rival’s trap' },
+    thief:  { id: 'thief', name: 'Thief', icon: '🗡️', abIcon: '💸', ab: 'steal', abName: 'Pickpocket', desc: 'Safe claim? Steal 3 gold from the richest rival' },
+    mage:   { id: 'mage', name: 'Mage', icon: '🔮', abIcon: '🧊', ab: 'freeze', abName: 'Frost', desc: 'Freeze a door: nobody can use it this round' },
+    archer: { id: 'archer', name: 'Archer', icon: '🏹', abIcon: '🎯', ab: 'arrow', abName: 'Long Shot', desc: 'Claim a second door from afar this round' },
+    alchemist: { id: 'alchemist', name: 'Alchemist', icon: '⚗️', abIcon: '🧪', ab: 'transmute', abName: 'Transmute', desc: 'Caught in a trap? Turn it into gold instead' }
   };
   var HERO_IDS = ['knight', 'thief', 'mage', 'archer', 'alchemist'];
   function abilityReady(last, n) { return typeof last !== 'number' || n - last >= ABILITY_EVERY; }
@@ -64,7 +64,7 @@
   var MAX_CARDS = 3;
  
   var MODES = {
-    classic: { id: 'classic', name: 'Classic', desc: 'First to 25 gold', target: 25, penalty: 3 },
+    classic: { id: 'classic', name: 'Classic', desc: 'First to 25 gold. Pure skill: no cards or hero powers', target: 25, penalty: 3, noPowers: true },
     quick:   { id: 'quick', name: 'Quick Skirmish', desc: 'First to 15 gold', target: 15, penalty: 3 },
     sudden:  { id: 'sudden', name: 'Sudden Death', desc: 'Traps cost 6! First to 25', target: 25, penalty: 6 },
     bo3:     { id: 'bo3', name: 'Best of 3', desc: 'Win 2 games to 15 gold', target: 15, penalty: 3, bestOf: 3 },
@@ -93,6 +93,16 @@
   /** XP needed to reach a level. */
   function levelXP(lv) { return lv <= KNIGHT_XP.length ? KNIGHT_XP[lv - 1] : KNIGHT_XP[KNIGHT_XP.length - 1] + (lv - KNIGHT_XP.length) * 100; }
   var MODE_LEVEL = { classic: 1, quick: 2, speed: 2, sudden: 3, bo3: 3, chaos: 4, ctf: 4, marathon: 5, royale: 5, raid: 6, teams: 6, tourney: 7 };
+  // Powers open with levels too (never in Classic).
+  var CARD_LEVEL = { shield: 2, scout: 3, double: 4, rush: 5 };
+  var HERO_LEVEL = { knight: 2, thief: 3, mage: 4, archer: 5, alchemist: 6 };
+  function cardsOpen(lv) { return Object.keys(CARD_LEVEL).filter(function (k) { return (lv || 1) >= CARD_LEVEL[k]; }); }
+  function heroOpen(id, lv) { return (lv || 1) >= (HERO_LEVEL[id] || 99); }
+  /** Everything a level brings: { modes: [...], cards: [...], heroes: [...] }. */
+  function levelRewards(lv) {
+    function at(map) { return Object.keys(map).filter(function (k) { return map[k] === lv; }); }
+    return { modes: at(MODE_LEVEL), cards: at(CARD_LEVEL), heroes: at(HERO_LEVEL) };
+  }
   function modeOpen(id, lv) { return (lv || 1) >= (MODE_LEVEL[id] || 1); }
   /** Modes that open at exactly this level. */
   function modesAt(lv) { return MODE_IDS.filter(function (k) { return MODE_LEVEL[k] === lv; }); }
@@ -701,13 +711,14 @@
   }
  
   /** Remove the cards players used; every CARD_EVERY rounds deal a new one. Returns { id: 'a,b' }. */
-  function nextCards(cards, perPlayer, ids, roundN, rng, every) {
+  function nextCards(cards, perPlayer, ids, roundN, rng, every, allowed) {
     var out = {};
     ids.forEach(function (id) {
       var list = cardList(cards && cards[id]);
       var used = perPlayer && perPlayer[id] && perPlayer[id].card;
       if (used && list.indexOf(used) !== -1) list.splice(list.indexOf(used), 1);
-      if (roundN % (every || CARD_EVERY) === 0 && list.length < MAX_CARDS) list.push(CARD_IDS[Math.floor(rngOr(rng)() * CARD_IDS.length)]);
+      var pool = allowed && allowed[id] ? allowed[id] : CARD_IDS;
+      if (roundN % (every || CARD_EVERY) === 0 && list.length < MAX_CARDS && pool.length) list.push(pool[Math.floor(rngOr(rng)() * pool.length)]);
       out[id] = cardString(list);
     });
     return out;
@@ -1043,6 +1054,7 @@
     CASTLE: CASTLE, CASTLE_COST: CASTLE_COST, castleCode: castleCode, castleFrom: castleFrom, castleLevel: castleLevel,
     TRAINING: TRAINING, TRAIN_GOLD: TRAIN_GOLD, TRAIN_BONUS: TRAIN_BONUS,
     FLAG_BONUS: FLAG_BONUS, FLAGS_TO_WIN: FLAGS_TO_WIN, HAZARDS: HAZARDS, HAZARD_IDS: HAZARD_IDS, BOMB_GAIN: BOMB_GAIN, BOMB_HURT: BOMB_HURT,
+    CARD_LEVEL: CARD_LEVEL, HERO_LEVEL: HERO_LEVEL, cardsOpen: cardsOpen, heroOpen: heroOpen, levelRewards: levelRewards,
     KNIGHT_XP: KNIGHT_XP, knightLevel: knightLevel, levelXP: levelXP, MODE_LEVEL: MODE_LEVEL, modeOpen: modeOpen, modesAt: modesAt,
     UNLOCK_COST: UNLOCK_COST, unlockCost: unlockCost,
     placeFlags: placeFlags, flagWinner: flagWinner,

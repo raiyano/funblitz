@@ -34,7 +34,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '7.2.0';
+    var BUILD = '8.0.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -165,7 +165,7 @@
   <link rel="preconnect" href="https://fun-blitz-default-rtdb.firebaseio.com" crossorigin>
   <!-- Fonts load without blocking the first paint. -->
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=7.2.0">
+  <link rel="stylesheet" href="style.css?v=8.0.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -312,6 +312,8 @@
         <!-- ===== KINGDOM ===== -->
         <div class="tab-panel" data-panel="kingdom">
           <h2 class="tab-h">Your Kingdom</h2>
+          <button class="wide-tile big" id="btn-character"><span class="wt-ic" id="char-ic">🤺</span><span class="wt-t"><b>My Hero</b><small id="char-sub">Pick your hero and look</small></span><span class="wt-go">›</span></button>
+          <button class="wide-tile" id="btn-powers"><span class="wt-ic">📖</span><span class="wt-t"><b>Powers Book</b><small>Every card, hero power and special door</small></span><span class="wt-go"><small id="powers-count"></small> ›</span></button>
           <button class="wide-tile big" id="btn-castle"><span class="wt-ic">🏰</span><span class="wt-t"><b>My Castle</b><small>Build it up with gold. Friends can visit.</small></span><span class="wt-go"><small id="castle-lv"></small> ›</span></button>
           <button class="wide-tile" id="btn-shop"><span class="wt-ic">🛒</span><span class="wt-t"><b>Shop</b><small>Door skins, trap effects, victory dances</small></span><span class="wt-go"><small id="purse-home">0🪙</small> ›</span></button>
           <button class="wide-tile" id="btn-armory-2"><span class="wt-ic">🛡️</span><span class="wt-t"><b>Banner & Crest</b><small>Pick your colors and see your rank</small></span><span class="wt-go">›</span></button>
@@ -338,7 +340,7 @@
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v7.2.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v8.0.0</span></p>
       </div>
       <nav class="tabbar" id="tabbar" aria-label="Main menu">
         <button class="tab on" data-tab="play"><span>⚔️</span>Play</button>
@@ -372,7 +374,7 @@
             </div>
           </div>
           <div class="opts">
-            <div class="opt-row"><span>Your hero</span><div class="chips hero-chips" id="hero-chips"></div></div>
+            <button class="lobby-hero" id="lobby-hero"></button>
             <div class="opt-row"><span>Hall</span><div class="chips" id="map-chips"></div></div>
             <div class="opt-row"><span>Event</span><div class="chips" id="event-chips"></div></div>
             <div class="opt-row"><span>Hazards</span><div class="chips" id="hazard-chips"></div></div>
@@ -537,23 +539,20 @@
         </details>
         <details><summary><span>🃏</span>Power cards</summary>
           <ul>
-            <li>You get a card every 3 rounds. Tap it before the timer ends.</li>
+            <li>You get a card every 3 rounds (not in Classic). Tap it before the timer ends.</li>
             <li>🛡️ <b>Shield</b>: traps can’t hurt your claim.</li>
-            <li>👁️ <b>Scout</b>: see a rival’s trap.</li>
-            <li>💀 <b>Double Trap</b>: set two traps.</li>
-            <li>💰 <b>Gold Rush</b>: a safe claim pays double.</li>
+            <li>🔭 <b>Scout</b>: see a rival’s trap.</li>
+            <li>🪤 <b>Double Trap</b>: set two traps.</li>
+            <li>✨ <b>Gold Rush</b>: a safe claim pays double.</li>
           </ul>
         </details>
-        <details><summary><span>🦸</span>Heroes</summary>
+        <details><summary><span>🦸</span>Heroes and powers</summary>
           <ul>
-            <li>Pick a hero in the room. Its power is the button at the bottom left, ready every 4 rounds.</li>
-            <li>🛡️ <b>Knight</b>: see one rival’s trap.</li>
-            <li>🗡️ <b>Thief</b>: a safe claim also steals 3 gold.</li>
-            <li>🔮 <b>Mage</b>: freeze a door so no one can use it.</li>
-            <li>🏹 <b>Archer</b>: tap the power, then a second door. You claim both.</li>
-            <li>⚗️ <b>Alchemist</b>: works by itself. Step on a trap and it turns into gold.</li>
-            <li>Buy <b>Viking, Samurai and Pirate</b> looks in the Shop (Heroes tab).</li>
-            <li>Heroes level up as you play. Levels 3, 6 and 10 add a glow.</li>
+            <li>Pick your hero in <b>Kingdom → My Hero</b>. Its power is the button at the bottom left, ready every 4 rounds.</li>
+            <li><b>Classic has no powers</b>: no cards, no hero powers. Pure skill.</li>
+            <li>Powers open as you level up: 🔦 Knight (2), 💸 Thief (3), 🧊 Mage (4), 🎯 Archer (5), 🧪 Alchemist (6).</li>
+            <li>Cards open too: 🛡️ Shield (2), 🔭 Scout (3), 🪤 Double Trap (4), ✨ Gold Rush (5).</li>
+            <li>See every power with its icon in <b>Kingdom → Powers Book</b>.</li>
           </ul>
         </details>
         <details><summary><span>🎮</span>Game modes</summary>
@@ -637,6 +636,39 @@
   </div>
 
   <!-- Shop -->
+  <div class="modal" id="modal-character" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="char-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="char-title">My Hero</h3>
+      <p class="modal-sub">Your hero comes with you into every battle. Hero powers work in every mode except Classic.</p>
+      <div class="hero-list" id="hero-list"></div>
+      <h4 class="set-h">Look</h4>
+      <div class="chips" id="look-chips"></div>
+      <p class="modal-sub small">More looks in the Shop (Heroes tab).</p>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-powers" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="powers-title">
+      <button class="icon-btn modal-x" data-close aria-label="Close">&times;</button>
+      <h3 id="powers-title">Powers Book</h3>
+      <p class="modal-sub">Everything you can meet in battle. New powers open as you level up.</p>
+      <div class="powers" id="powers-list"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-levelup" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card parchment levelup-card" role="dialog" aria-modal="true" aria-labelledby="lu-title">
+      <div class="lu-badge"><small>LEVEL</small><b id="lu-num">2</b></div>
+      <h3 id="lu-title">Level up!</h3>
+      <ul class="lu-list" id="lu-list"></ul>
+      <button class="btn primary" data-close>Great!</button>
+    </div>
+  </div>
+
   <div class="modal" id="modal-shop" hidden>
     <div class="modal-backdrop" data-close></div>
     <div class="modal-card parchment" role="dialog" aria-modal="true" aria-labelledby="shop-title">
@@ -826,8 +858,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=7.2.0"></script>
-  <script src="net.js?v=7.2.0"></script>
-  <script src="app.js?v=7.2.0"></script>
+  <script src="game-logic.js?v=8.0.0"></script>
+  <script src="net.js?v=8.0.0"></script>
+  <script src="app.js?v=8.0.0"></script>
 </body>
 </html>

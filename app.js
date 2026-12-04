@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v7.2.0)
+ * Trapdoor Blitz: Castle Edition (v8.0.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '7.2.0';
+  var APP_VERSION = '8.0.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -44,7 +44,7 @@ var FIREBASE_CONFIG = {
   var ROOM_TTL_MS = 6 * 60 * 60 * 1000;
   var EMOTES = [['👑', 'Huzzah!'], ['😂', 'Ha ha!'], ['😱', 'Mercy!'], ['🔥', 'Feel my wrath!'], ['🤝', 'Well fought!']];
   var BOT_NAMES = ['Sir Botsworth', 'Lady Gearwyn', 'Sir Clank', 'Dame Cogsley', 'Sir Rivet'];
-  var CARD_ICON = { shield: '🛡️', scout: '👁️', double: '☠️', rush: '✨' };
+  var CARD_ICON = { shield: '🛡️', scout: '🔭', double: '🪤', rush: '✨' };
   var NEAR_WIN = 5;               // "close to victory" glow when this near the target
   // Short lines for the vote cards (the help window has the full rules).
   var MODE_SHORT = { classic: 'First to 25', quick: 'First to 15', speed: '3-second rounds', sudden: 'Traps cost 6', bo3: 'Win 2 games',
@@ -156,6 +156,13 @@ var FIREBASE_CONFIG = {
   profile.unlocks = profile.unlocks || { map: {}, event: {}, hz: {} };
   var unlockAll = forceLocal && /[?&]all=1/.test(location.search);   // test hook: everything open
   function myLevel() { return unlockAll ? 99 : L.knightLevel(profile.xp); }
+  /** A player's knight level as the host sees it (computer knights have everything). */
+  function klOf(p) { return !p ? 1 : p.bot ? 99 : (+p.kl || 1); }
+  /** Can this player use their hero power in this match? */
+  function powerOn(r, id) {
+    var p = r && r.players && r.players[id];
+    return !!p && !modeOf(r).noPowers && L.heroOpen(p.hero, klOf(p));
+  }
   function owns(kind, id) { return unlockAll || !L.unlockCost(kind, id) || !!(profile.unlocks[kind] && profile.unlocks[kind][id]); }
   profile.equip.look = profile.equip.look || 'none';
   function saveProfile() { profile._t = Date.now(); store('tb-profile', JSON.stringify(profile)); if (typeof Account !== 'undefined') Account.push(); }
@@ -1304,7 +1311,7 @@ var FIREBASE_CONFIG = {
  
   function myPlayerRecord(name, seat, t) {
     var hlv = L.heroLevel((profile.heroXp || {})[profile.hero] || 0);
-    return { name: name, ready: false, online: true, seat: seat, joinedAt: t, hero: profile.hero, fc: profile.fc, dance: profile.equip.dance, sk: mySkin(), lv: hlv, hl: L.heroLook(hlv),
+    return { name: name, ready: false, online: true, seat: seat, joinedAt: t, hero: profile.hero, fc: profile.fc, dance: profile.equip.dance, sk: mySkin(), kl: myLevel(), lv: hlv, hl: L.heroLook(hlv),
              color: profile.color, crest: profile.crest, title: L.titleFor(profile.wins) };
   }
  
@@ -1757,7 +1764,7 @@ var FIREBASE_CONFIG = {
         if (roomCode !== code) return;
         var lr = liveRoom || room;
         if (!lr || !lr.round || lr.round.n !== rd.n || lr.round.phase !== 'choose') return;
-        var hero = lr.players[id] && lr.players[id].hero;
+        var hero = powerOn(lr, id) ? lr.players[id].hero : null;
         var ready = L.abilityReady(lr.abil && lr.abil[id], rd.n);
         var bp = lr.players[id] || {};
         var mv = L.botMove(lr.round, lr.cards && lr.cards[id], null, { level: bp.level || lr.botLevel, memory: botMem, hero: hero, abilityReady: ready, style: bp.style || null });
@@ -1813,12 +1820,15 @@ var FIREBASE_CONFIG = {
         '<span>' + icon + '</span>' + name + (badge ? '<i>' + badge + '</i>' : '') + '</button>';
     }
     function lock(kind, id) { return owns(kind, id) ? '' : '🔒 ' + L.unlockCost(kind, id); }
-    var hh = L.HERO_IDS.map(function (id) { var h = L.HEROES[id]; return chip('data-hero', id, h.icon, h.name, hero === id, !me, 'Lv ' + heroLv(id)); }).join('');
+    var hh0 = L.HEROES[hero] || L.HEROES.knight;
+    var hh = '<span class="lh-ic">' + skinIc(me && me.sk) + hh0.icon + '</span><span class="lh-t"><small>Your hero</small><b>' + hh0.name +
+      (L.heroOpen(hh0.id, myLevel()) ? ' · ' + hh0.abIcon + ' ' + hh0.abName : ' · power at level ' + L.HERO_LEVEL[hh0.id]) + '</b></span><span class="lh-go">Change ›</span>';
     var mh = L.MAP_IDS.map(function (id) { var m = L.MAPS[id]; return chip('data-map', id, m.icon, m.name, (r.map || 'hall') === id, !isHost, isHost ? lock('map', id) : ''); }).join('');
     var eh = chip('data-event', 'off', '🚫', 'Off', !r.event, !isHost) + L.EVENT_IDS.map(function (id) {
       var e = L.EVENTS[id]; return chip('data-event', id, e.icon, e.name, r.event === id, !isHost, isHost ? lock('event', id) : '');
     }).join('');
-    if ($('hero-chips').innerHTML !== hh) $('hero-chips').innerHTML = hh;
+    if ($('lobby-hero').innerHTML !== hh) $('lobby-hero').innerHTML = hh;
+    $('lobby-hero').disabled = !me;
     if ($('map-chips').innerHTML !== mh) $('map-chips').innerHTML = mh;
     if ($('event-chips').innerHTML !== eh) $('event-chips').innerHTML = eh;
     var allHz = L.HAZARD_IDS.every(function (id) { return owns('hz', id); });
@@ -1842,13 +1852,7 @@ var FIREBASE_CONFIG = {
     var isHost = room.hostId === myId;
     var lk = b.dataset.map ? ['map', b.dataset.map] : b.dataset.event ? ['event', b.dataset.event] : b.dataset.hz ? ['hz', b.dataset.hz] : null;
     if (lk && isHost && !owns(lk[0], lk[1])) { buyUnlock(lk[0], lk[1], b); return; }
-    if (b.dataset.hero) {
-      profile.hero = b.dataset.hero; saveProfile(); optHint = 'hero';
-      net.set('rooms/' + roomCode + '/players/' + myId + '/hero', b.dataset.hero);
-      var nlv = heroLv(b.dataset.hero);
-      net.set('rooms/' + roomCode + '/players/' + myId + '/lv', nlv);
-      net.set('rooms/' + roomCode + '/players/' + myId + '/hl', L.heroLook(nlv));
-    } else if (b.dataset.map && isHost) {
+    if (b.dataset.map && isHost) {
       profile.map = b.dataset.map; saveProfile(); optHint = 'map';
       net.set('rooms/' + roomCode + '/map', b.dataset.map);
     } else if (b.dataset.hz && isHost) {
@@ -1862,6 +1866,99 @@ var FIREBASE_CONFIG = {
     buzz(8);
     renderOptions(room);
   });
+
+  // ------------------------------------------------------------ My Hero page, Powers Book, level-up window
+  $('lobby-hero').addEventListener('click', function () { openCharacter(); });
+  function openCharacter() { renderCharacter(); $('modal-character').hidden = false; Sound.tap('claim'); }
+  $('btn-character').addEventListener('click', openCharacter);
+  function inLobby() { return roomCode && room && room.status === 'lobby' && room.players && room.players[myId]; }
+  function setHero(id) {
+    profile.hero = id; saveProfile();
+    if (inLobby()) {
+      var nlv = heroLv(id);
+      net.set('rooms/' + roomCode + '/players/' + myId + '/hero', id);
+      net.set('rooms/' + roomCode + '/players/' + myId + '/lv', nlv);
+      net.set('rooms/' + roomCode + '/players/' + myId + '/hl', L.heroLook(nlv));
+    }
+    renderCharacter(); renderKingdom();
+  }
+  function renderCharacter() {
+    var lv = myLevel();
+    $('hero-list').innerHTML = L.HERO_IDS.map(function (id) {
+      var h = L.HEROES[id], open = L.heroOpen(id, lv), pick = id === 'knight' || open, on = profile.hero === id;
+      return '<button class="hero-card' + (on ? ' on' : '') + (pick ? '' : ' locked') + '" data-pick-hero="' + id + '">' +
+        '<span class="hc-ic">' + (pick ? h.icon : '🔒') + '</span>' +
+        '<span class="hc-t"><b>' + h.name + (pick ? ' <small>Lv ' + heroLv(id) + '</small>' : '') + '</b>' +
+        '<span class="hc-pow">' + h.abIcon + ' <b>' + h.abName + '</b>: ' + h.desc + '</span>' +
+        (open ? '' : '<em>' + (id === 'knight' ? 'Power opens' : 'Opens') + ' at level ' + L.HERO_LEVEL[id] + '</em>') + '</span>' +
+        '<span class="hc-go">' + (on ? '✓' : pick ? 'Pick' : '') + '</span></button>';
+    }).join('');
+    $('look-chips').innerHTML = L.HERO_SKINS.filter(function (x) { return x.id === 'none' || (profile.owned.look && profile.owned.look[x.id]); }).map(function (x) {
+      return '<button class="chip' + ((profile.equip.look || 'none') === x.id ? ' on' : '') + '" data-look="' + x.id + '"><span>' + x.icon + '</span>' + x.name + '</button>';
+    }).join('');
+  }
+  $('hero-list').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pick-hero]');
+    if (!b) return;
+    if (b.classList.contains('locked')) { toast('🔒 ' + L.HEROES[b.dataset.pickHero].name + ' opens at level ' + L.HERO_LEVEL[b.dataset.pickHero] + '. You’re level ' + myLevel() + '.'); Sound.tap('trap'); return; }
+    setHero(b.dataset.pickHero); Sound.card(); FX.burstAt(b, 'spark', 16);
+  });
+  $('look-chips').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-look]');
+    if (!b) return;
+    profile.equip.look = b.dataset.look; saveProfile();
+    if (inLobby()) net.set('rooms/' + roomCode + '/players/' + myId + '/sk', mySkin());
+    renderCharacter(); renderKingdom(); renderProfile(); updatePresence(); Sound.tap('claim');
+  });
+  function renderKingdom() {
+    var h = L.HEROES[profile.hero] || L.HEROES.knight;
+    $('char-ic').innerHTML = skinIc(mySkin()) + h.icon;
+    $('char-sub').textContent = h.name + (L.heroOpen(h.id, myLevel()) ? ' · ' + h.abIcon + ' ' + h.abName : ' · power at level ' + L.HERO_LEVEL[h.id]);
+    var all = powerEntries(), open = all.filter(function (x) { return !x.lv || myLevel() >= x.lv; }).length;
+    $('powers-count').textContent = open + '/' + all.length;
+  }
+  /** Every power and special thing in the game, each with its own icon. */
+  function powerEntries() {
+    var out = [];
+    L.CARD_IDS.forEach(function (c) { out.push({ sec: 'Power cards (one every few rounds, not in Classic)', icon: CARD_ICON[c], name: L.CARDS[c].name, desc: L.CARDS[c].desc, lv: L.CARD_LEVEL[c] }); });
+    L.HERO_IDS.forEach(function (id) { var h = L.HEROES[id]; out.push({ sec: 'Hero powers (not in Classic)', icon: h.abIcon, name: h.abName + ' · ' + h.icon + ' ' + h.name, desc: h.desc + '. Ready every ' + L.ABILITY_EVERY + ' rounds', lv: L.HERO_LEVEL[id] }); });
+    [['👑', 'Crown door', 'Pays double gold'], ['🧰', 'Treasure chest', 'Worth 10 gold'], ['❓', 'Mystery door', 'Anything from −2 to +8 gold'],
+     ['🕸️', 'Cursed door', 'Looks normal but takes gold. One per hall'], ['🔥', 'Streak', '3 safe claims in a row: +1 bonus each'],
+     ['⚔️', 'Clash', 'Two knights claim the same door: nobody scores']].forEach(function (x) { out.push({ sec: 'Special doors', icon: x[0], name: x[1], desc: x[2] }); });
+    L.EVENT_IDS.forEach(function (id) { var e = L.EVENTS[id]; out.push({ sec: 'Events and hazards (unlock with gold)', icon: e.icon, name: e.name, desc: e.desc }); });
+    L.HAZARD_IDS.forEach(function (id) { var z = L.HAZARDS[id]; out.push({ sec: 'Events and hazards (unlock with gold)', icon: z.icon, name: z.name, desc: z.desc }); });
+    out.push({ sec: 'Events and hazards (unlock with gold)', icon: '🚩', name: 'Flag door', desc: 'Capture the Flag: claim a rival’s flag for +' + L.FLAG_BONUS });
+    return out;
+  }
+  function renderPowers() {
+    var lv = myLevel(), last = null;
+    $('powers-list').innerHTML = powerEntries().map(function (x) {
+      var open = !x.lv || lv >= x.lv;
+      var head = x.sec !== last ? '<h4 class="set-h">' + x.sec + '</h4>' : '';
+      last = x.sec;
+      return head + '<div class="pw-row' + (open ? '' : ' locked') + '"><span class="pw-ic">' + x.icon + '</span><span class="pw-t"><b>' + x.name + '</b><small>' + x.desc + '</small></span>' +
+        (open ? '' : '<span class="pw-lv">🔒 Lv ' + x.lv + '</span>') + '</div>';
+    }).join('');
+  }
+  $('btn-powers').addEventListener('click', function () { renderPowers(); $('modal-powers').hidden = false; Sound.tap('claim'); });
+  /** What each new level brings, with icons, in a small window. */
+  function showLevelUp(from, to) {
+    var items = [];
+    for (var lv = from + 1; lv <= to; lv++) {
+      var rw = L.levelRewards(lv);
+      rw.modes.forEach(function (k) { items.push([MODE_ICON[k], 'New mode: ' + L.MODES[k].name, MODE_SHORT[k] || L.MODES[k].desc]); });
+      rw.heroes.forEach(function (id) { var h = L.HEROES[id]; items.push([h.abIcon, 'Hero power: ' + h.abName + ' (' + h.icon + ' ' + h.name + ')', h.desc]); });
+      rw.cards.forEach(function (c) { items.push([CARD_ICON[c], 'Power card: ' + L.CARDS[c].name, L.CARDS[c].desc]); });
+    }
+    if (!items.length) items.push(['⭐', 'Keep going!', 'More rewards wait at the next levels.']);
+    $('lu-num').textContent = to;
+    $('lu-title').textContent = to - from > 1 ? 'You reached level ' + to + '!' : 'Level up!';
+    $('lu-list').innerHTML = items.map(function (x) { return '<li><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></li>'; }).join('');
+    $('modal-levelup').hidden = false;
+    Sound.chest(); FX.coinrain && FX.coinrain(40);
+    renderKingdom(); renderProfile(); renderKeepTiles();
+    if (inLobby()) net.set('rooms/' + roomCode + '/players/' + myId + '/kl', myLevel());
+  }
 
   /** Room options cost gold once: first tap asks, second tap buys. */
   var unlockAsk = null;
@@ -2135,7 +2232,7 @@ var FIREBASE_CONFIG = {
         cur.cards = cur.cards || {};
         var mode = modeOf(cur);
         var heroes = {}, pre = {};
-        ids.forEach(function (id) { heroes[id] = cur.players[id].hero; pre[id] = (cur.scores && cur.scores[id]) || 0; });
+        ids.forEach(function (id) { heroes[id] = powerOn(cur, id) ? cur.players[id].hero : null; pre[id] = (cur.scores && cur.scores[id]) || 0; });
         cur.abil = cur.abil || {};
         moves = moves || {};
         // Rain: wet doors are slippery.
@@ -2187,7 +2284,9 @@ var FIREBASE_CONFIG = {
           cur.throws = cur.throws || {};
           cur.throws[id] = { s: [0, 1, 3][Math.floor(Math.random() * 3)], to: p.trappedBy[0], t: now() + 1800 };
         });
-        cur.cards = L.nextCards(cur.cards, out.perPlayer, ids, n, null, mode.cardEvery);
+        var allowCards = {};
+        ids.forEach(function (id) { allowCards[id] = mode.noPowers ? [] : L.cardsOpen(klOf(cur.players[id])); });
+        cur.cards = L.nextCards(cur.cards, out.perPlayer, ids, n, null, mode.cardEvery, allowCards);
         cur.chron = cur.chron || {};
         cur.chron['r' + n] = {};
         ids.forEach(function (id) { cur.chron['r' + n][id] = cur.scores[id]; });
@@ -2739,7 +2838,7 @@ var FIREBASE_CONFIG = {
                ab: sel.ab === 'steal' || sel.ab === 'vigil' || sel.ab === 'arrow' ? sel.ab : null,
                claim2: sel.ab === 'arrow' ? sel.claim2 : null };
     var h0 = myHero(room);
-    if (!mv.ab && h0 && h0.ab === 'transmute' && L.abilityReady(room.abil && room.abil[myId], room.round.n)) mv.ab = 'transmute';
+    if (!mv.ab && h0 && h0.ab === 'transmute' && powerOn(room, myId) && L.abilityReady(room.abil && room.abil[myId], room.round.n)) mv.ab = 'transmute';
     var empty = mv.claim === null && mv.trap === null && !mv.card && (!mv.ab || mv.ab === 'transmute');
     var p = empty ? net.remove(path) : net.set(path, mv);
     if (p && p.catch) p.catch(function (e) { diag('move', 'write failed: ' + (e && e.message)); });
@@ -2802,12 +2901,12 @@ var FIREBASE_CONFIG = {
     var b = els.abil;
     var h = myHero(room);
     var rd = room && room.round;
-    if (!h || !rd || !amPlaying(room) || replay.on) { b.hidden = true; return; }
+    if (!h || !rd || !amPlaying(room) || replay.on || !powerOn(room, myId)) { b.hidden = true; return; }
     b.hidden = false;
     var ready = L.abilityReady(room.abil && room.abil[myId], rd.n);
     var used = sel.ab === h.ab || (h.ab === 'freeze' && rd.frozen && rd.frozen.by === myId);
     var wait = ready ? 0 : L.ABILITY_EVERY - (rd.n - room.abil[myId]);
-    var html = '<span>' + h.icon + '</span><b>' + h.abName + '</b><small>' +
+    var html = '<span>' + (h.abIcon || h.icon) + '</span><b>' + h.abName + '</b><small>' +
       (h.ab === 'transmute' && ready ? 'on guard' : used ? 'used ✓' : aiming ? 'tap a door' : ready ? 'ready' : 'in ' + wait) + '</small>';
     if (b.innerHTML !== html) b.innerHTML = html;
     b.classList.toggle('ready', ready && !used);
@@ -2866,7 +2965,8 @@ var FIREBASE_CONFIG = {
       return '<button class="pcard ' + c + (on ? ' on' : '') + '" data-c="' + c + '" ' + (off ? 'disabled ' : '') +
         'aria-label="' + L.CARDS[c].name + ': ' + L.CARDS[c].desc + '"><span>' + CARD_ICON[c] + '</span><b>' + L.CARDS[c].name + '</b></button>';
     }).join('');
-    if (!list.length) html = '<span class="no-cards">Cards every ' + ((room && modeOf(room).cardEvery) || L.CARD_EVERY) + ' rounds</span>';
+    var anyCards = room && !modeOf(room).noPowers && L.cardsOpen(myLevel()).length;
+    if (!list.length) html = anyCards ? '<span class="no-cards">🃏 Card every ' + ((room && modeOf(room).cardEvery) || L.CARD_EVERY) + ' rounds</span>' : '';
     if (els.cards.innerHTML !== html) els.cards.innerHTML = html;
   }
   els.abil.addEventListener('click', useAbility);
@@ -3998,6 +4098,7 @@ var FIREBASE_CONFIG = {
       var opened = L.modesAt(lv).map(function (k) { return MODE_ICON[k] + ' ' + L.MODES[k].name; });
       notes.push('⭐ Level ' + lv + '!' + (opened.length ? ' New mode' + (opened.length > 1 ? 's' : '') + ': ' + opened.join(', ') : ''));
     }
+    if (lvA > lvB && !unlockAll) setTimeout(function () { showLevelUp(lvB, lvA); }, 2200);
     var beforeTier = L.tierOf(profile.season.xp);
     profile.season.xp += xp;
     var afterTier = L.tierOf(profile.season.xp);
@@ -4256,6 +4357,7 @@ var FIREBASE_CONFIG = {
     setTimeout(function () { if (profile.tutDone && !document.body.classList.contains('tutoring')) toast('🎄 Try the Holiday theme in ⚙️ Settings!'); else store('tb-holiday-offer', ''); }, 6000);
   }
   renderKeepTiles();
+  renderKingdom();
 
   // ------------------------------------------------------------ first-time tutorial (hands-on, offline, scripted)
   var Tut = (function () {
@@ -4369,10 +4471,12 @@ var FIREBASE_CONFIG = {
       if (!profile.tutDone) {
         profile.tutDone = true; profile.purse += 50; profile.xp = Math.max(profile.xp || 0, 25);
         saveProfile(); applyCosmetics(); renderProfile(); renderKeepTiles();
-        toast('🎓 Tutorial done! +50 🪙 · Level 2: Quick Skirmish and Speed Blitz are open!'); Sound.chest();
+        toast('🎓 Tutorial done! +50 🪙'); Sound.chest();
+        var lvUp = true;
       }
       syncLearn();
       if (play) $('btn-solo').click();
+      if (lvUp && !unlockAll) setTimeout(function () { showLevelUp(1, myLevel()); }, play ? 900 : 300);
     }
     board.addEventListener('click', function (e) {
       var b = e.target.closest('.tu-door');

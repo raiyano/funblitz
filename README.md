@@ -1,6 +1,13 @@
-# Trapdoor Blitz: Castle Edition (v7.2.0)
+# Trapdoor Blitz: Castle Edition (v8.0.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.0 (stage 1):
+- **Classic is pure skill**: no power cards and no hero powers. The battle screen then shows only the board, CLAIM/TRAP and the emoji button.
+- **Powers open with levels**: Knight's power and the Shield card at level 2; Thief and Scout at 3; Mage and Double Trap at 4; Archer and Gold Rush at 5; Alchemist at 6. A level-up window lists exactly what each new level gives, with icons.
+- **Kingdom → My Hero**: pick your hero and look once; it comes with you to every battle. The room screen shows your hero with a "Change" button instead of a row of hero buttons.
+- **Kingdom → Powers Book**: every card, hero power, special door, event and hazard, each with its own icon, and which level opens it.
+- New icons so no two powers look alike: Knight 🤺 (power 🔦), Thief 🗡️ (💸), Mage 🔮 (🧊), Archer 🏹 (🎯), Alchemist ⚗️ (🧪); cards 🛡️ Shield, 🔭 Scout, 🪤 Double Trap, ✨ Gold Rush.
 
 New in 7.2:
 - **Level up to open modes**: new players start with **Classic** only. Every battle gives XP (at least 25), and the tutorial gives 25, so levels come quickly: Quick and Speed Blitz at level 2, Sudden Death and Best of 3 at 3, Chaos and Capture the Flag at 4, Marathon and Battle Royale at 5, Boss Raid and Teams at 6, Tournament at 7. Players from older versions get XP credit for the battles they already played. The Progress tab shows your level and what opens next.
@@ -252,6 +259,7 @@ node tests/e2e.js                       # (uses ?local=1) 2 players, solo vs 3 b
 node tests/e2e-v70.js                   # 7.0: tab menu, tutorial, help topics
 node tests/e2e-v71.js                   # 7.1: new modes, hazards, Archer, hero skins, leaderboard
 node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no weather
+node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers in Classic, level-up window
 node tests/e2e-v61.js                   # 6.1: castle, season pass, hero levels, trophies, profile card, themes
 node tests/e2e-v60.js                   # 6.0: Boss Raid, duel, weather, training quest
 node tests/e2e-v50.js                   # 5.0: music tracks, stickers, friend links, link preview

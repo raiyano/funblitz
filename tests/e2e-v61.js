@@ -36,7 +36,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await A.click('[data-tab="play"]');
   await A.click('#btn-solo');
   await A.waitForSelector('#screen-lobby.active');
-  assert.match(await A.textContent('#hero-chips'), /Lv 1/);
+  assert.match(await A.textContent('#lobby-hero'), /Your hero/);
   await A.click('#btn-ready');
   await A.waitForSelector('#screen-vote.active');
   await A.click('.mode-card[data-mode="quick"]');

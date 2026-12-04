@@ -46,7 +46,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.click('[data-tab="play"]');
   await S.click('#btn-solo');
   await S.waitForSelector('#screen-lobby.active');
-  await S.click('[data-hero="archer"]');
+  await S.click('#lobby-hero'); await S.click('[data-pick-hero="archer"]'); await S.click('#modal-character .modal-x');
   await S.click('[data-hz="all"]');
   await S.waitForFunction(() => window.__tb.room.hazard === 'all');
   let r = await room(S);
