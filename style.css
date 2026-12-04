@@ -2483,3 +2483,25 @@ body.simple .daily-meter, body.compact .daily-meter small { display: none; }
 html.lite .castle-bg .sky i, html.lite .logo-anim .t1, html.lite .logo-anim .t2, html.lite .emblem .em-lid,
 html.lite.winter body .castle-bg::before, html.lite .castle-bg .wall { animation: none !important; }
 html.lite .castle-bg .wall, html.lite .castle-bg .light { transform: none !important; }
+
+/* ================================= 8.16: story world */
+.court-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.court-tabs button { flex: 1 1 auto; font-size: 12px; padding: 6px 4px; }
+.cast-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.cast-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 12px; border: 1px solid rgba(110,70,25,.3); background: rgba(255,240,200,.35); text-align: center; color: var(--ink); cursor: pointer; font-family: var(--ui); }
+.cast-card.locked { opacity: .5; cursor: default; }
+.cast-card small { font-size: 10px; color: var(--ink-soft); }
+.cc-face { font-size: 34px; display: inline-block; }
+.cast-bio { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(110,70,25,.1); font-size: 14px; }
+.cast-bio:empty { display: none; }
+.cast-bio p { margin: 4px 0; }
+.tale, .quest-step { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; margin: 6px 0; border-radius: 12px; background: rgba(110,70,25,.1); border: 0; text-align: left; color: var(--ink); font: inherit; }
+.tale.locked { opacity: .55; } .tale.read { background: rgba(60,140,60,.13); }
+.tl-ic { font-size: 26px; width: 34px; text-align: center; flex: none; }
+.tl-t { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; } .tl-t small { color: var(--ink-soft); }
+.tale .nu-bar, .quest-step .nu-bar { background: rgba(0,0,0,.15); }
+.track-row { cursor: pointer; }
+.ember-hero { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 6px 0 10px; }
+.eh-face { font-size: 64px; animation: idleBubble 2.4s ease-in-out infinite; }
+.eh-face.s4, .eh-face.s5 { animation: idleMage 3s ease-in-out infinite; }
+.ember-pet { font-style: normal; margin-left: 3px; display: inline-block; animation: idleDruid 2.6s ease-in-out infinite; }

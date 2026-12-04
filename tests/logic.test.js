@@ -410,3 +410,14 @@ test('8.15 gold checks fix impossible saves', () => {
   assert.ok(f.indexOf('purse') !== -1 && f.indexOf('games') !== -1);
   assert.deepEqual(L.sanitizeProfile({ purse: 10, gems: 2, xp: 50, games: 3, wins: 1 }), []);
 });
+
+test('8.16 story world: profiles, tales, Ember quest, village requests', () => {
+  Object.keys(L.PROFILES).forEach(k => assert.ok(L.CAST[k], k));
+  assert.equal(L.TALES.filter(t => t.who === 'wren').length, 3);
+  assert.equal(L.TALES.filter(t => t.who === 'morvane').length, 3);
+  L.TALES.forEach(t => t.lines.forEach(l => assert.ok(l[0] === 'choice' || L.CAST[l[0]] || l[0] === 'you', t.id + ' speaker ' + l[0])));
+  assert.equal(L.EMBER_QUEST.length + 1, L.EMBER_STAGES.length);
+  const day = L.requestsFor('2026-12-04');
+  assert.equal(day.length, 3); assert.equal(new Set(day.map(r => r.id)).size, 3);
+  assert.deepEqual(L.requestsFor('2026-12-04'), day, 'same requests for everyone that day');
+});

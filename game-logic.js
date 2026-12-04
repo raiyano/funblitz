@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.15.0';
+  var VERSION = '8.16.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -374,8 +374,92 @@
     wren:    { name: 'Wren', icon: '🧚', role: 'Lantern sprite' },
     queen:   { name: 'Queen Amara', icon: '👸', role: 'Queen of Blitzhold' },
     morvane: { name: 'Morvane', icon: '🕷️', role: 'The Trap-Weaver' },
-    ember:   { name: 'Ember', icon: '🐲', role: 'A young dragon' }
+    ember:   { name: 'Ember', icon: '🐲', role: 'A young dragon' },
+    halric:  { name: 'Master Halric', icon: '🧙', role: 'Old trapsmith' },
+    tilda:   { name: 'Tilda', icon: '🥖', role: 'Village baker' },
+    bram:    { name: 'Bram', icon: '🔨', role: 'Village blacksmith' },
+    moss:    { name: 'Old Moss', icon: '🌾', role: 'Village farmer' }
   };
+  // Character profiles for the Court (8.16).
+  var PROFILES = {
+    wren:    { bio: 'A lantern sprite who has lit the halls of Blitzhold for three hundred years. Brave, chatty, and scared of moths.', likes: 'Warm candles and riddles', fear: 'Moths. Big ones.', meet: 0 },
+    queen:   { bio: 'Queen Amara rules Blitzhold from a throne carved out of an old trapdoor. Fair, stubborn, and the best door-picker in the kingdom.', likes: 'Honest knights and honey cake', fear: 'Losing her people', meet: 6 },
+    morvane: { bio: 'Once Master Halric’s brightest pupil, Morvane learned to build traps to protect the castle… then decided to use them to rule it.', likes: 'Clever puzzles and the colour purple', fear: 'Being forgotten', meet: 3 },
+    ember:   { bio: 'A dragon hatchling who chose you instead of her own mother. She eats gold coins like sweets and sneezes sparks.', likes: 'Shiny coins and belly rubs', fear: 'Thunderstorms', meet: 19 },
+    halric:  { bio: 'The old trapsmith who built Blitzhold’s first trapdoors to keep raiders out. He taught Morvane everything, and regrets one lesson.', likes: 'Well-oiled hinges', fear: 'What his pupil became', meet: 10 },
+    tilda:   { bio: 'Bakes bread for the whole village and knows every bit of gossip before it happens.', likes: 'Early mornings', fear: 'Burnt crusts', meet: 0 },
+    bram:    { bio: 'The village blacksmith. Forged half the hinges in the castle and complains about the other half.', likes: 'A roaring forge', fear: 'Rust', meet: 0 },
+    moss:    { bio: 'The oldest farmer in the valley. Talks to his turnips. Claims they talk back.', likes: 'Rain on the fields', fear: 'Crows', meet: 0 }
+  };
+  // Side stories: Wren's tales and Morvane's backstory. needFloor = Castle Climb floors cleared (climb.best).
+  var TALES = [
+    { id: 'w1', who: 'wren', icon: '🕯️', title: 'Wren and the Lost Candle', needFloor: 2, gold: 15, lines: [
+      ['wren', 'Knight! Before the next floor… can I tell you a secret?'],
+      ['wren', 'A hundred years ago my lantern went out. I was just a spark, floating in the dark.'],
+      ['wren', 'A little girl found me and put me in her candle. She carried me through every hall of Blitzhold.'],
+      ['you', 'What happened to her?'],
+      ['wren', 'She grew up. She became Queen Amara’s grandmother. That’s why I’ll never leave this castle.'],
+      ['choice', 'Wren looks a bit sad. What do you say?', [
+        { t: 'Promise to bring her a new candle', key: 'wren1', v: 'kind', say: ['wren', 'You would? Oh, you’re the best knight I ever haunted!'] },
+        { t: 'Tell her a terrible joke', key: 'wren1', v: 'joke', say: ['wren', 'Hehe… that was awful. Thank you. I needed that.'] }]]] },
+    { id: 'w2', who: 'wren', icon: '🦋', title: 'The Moth Ambush', needFloor: 5, gold: 20, lines: [
+      ['wren', 'Don’t look now, but there is a MOTH in the rafters. A huge one.'],
+      ['you', 'It’s just a moth, Wren.'],
+      ['wren', 'Just a moth?! Moths eat light! I am ninety percent light!'],
+      ['choice', 'The moth flutters closer.', [
+        { t: 'Shoo it out of the window', key: 'wren2', v: 'shoo', say: ['wren', 'My hero. I will write a song about this. A short one.'] },
+        { t: 'Let Wren chase it herself', key: 'wren2', v: 'brave', gold: 5, say: ['wren', 'HYAAA! …It left. Did you see that? I was TERRIFYING.'] }]],
+      ['wren', 'Anyway. Back to saving the kingdom.']] },
+    { id: 'w3', who: 'wren', icon: '🌟', title: 'Wren’s Wish', needFloor: 12, gold: 25, lines: [
+      ['wren', 'Sprites get one wish every hundred years. Mine is tonight.'],
+      ['you', 'What will you wish for?'],
+      ['wren', 'I could wish to be a real girl. Or wish for the curse to break all at once.'],
+      ['choice', 'What should Wren wish for?', [
+        { t: 'Wish for herself', key: 'wren3', v: 'self', say: ['wren', 'Maybe… maybe I’ll stay a sprite. Being your lantern is better.'] },
+        { t: 'Wish to help the kingdom', key: 'wren3', v: 'kingdom', say: ['wren', 'Then the next floors will be a little brighter. For everyone.'] }]]] },
+    { id: 'm1', who: 'morvane', icon: '🕸️', title: 'Morvane I: The Apprentice', needFloor: 9, gold: 20, lines: [
+      ['halric', 'Long ago, a quiet child came to my workshop. Clever hands, sad eyes. Morvane.'],
+      ['halric', 'I taught the child to build trapdoors that protect a castle from raiders.'],
+      ['morvane', 'Master, why do we only build traps for enemies? A trap could guard anything. Anyone.'],
+      ['halric', 'Because a trap that guards everyone soon becomes a cage, little one.'],
+      ['wren', 'That’s… where it started?']] },
+    { id: 'm2', who: 'morvane', icon: '📜', title: 'Morvane II: The Oath', needFloor: 14, gold: 25, lines: [
+      ['halric', 'When the raiders came, Morvane’s traps saved the whole village. The old king gave a medal… to me.'],
+      ['morvane', 'MY traps. MY clever hinges. And nobody even remembers my name.'],
+      ['halric', 'That night Morvane swore an oath: “One day every door in Blitzhold will be mine.”'],
+      ['choice', 'Halric looks at you. “Was I wrong to take that medal?”', [
+        { t: '“Yes. You should have shared it.”', key: 'morv2', v: 'fair', say: ['halric', 'I know. I have known for forty years.'] },
+        { t: '“Morvane still chose to be cruel.”', key: 'morv2', v: 'firm', say: ['halric', 'Perhaps. But a little kindness might have changed that choice.'] }]]] },
+    { id: 'm3', who: 'morvane', icon: '🕯️', title: 'Morvane III: The Letter', needFloor: 18, gold: 30, lines: [
+      ['wren', 'Knight, we found a letter in the Weaver’s Spire. It’s addressed to Master Halric.'],
+      ['morvane', '“Master. I only wanted someone to say: well done. Nobody ever did. So I made the whole castle listen.”'],
+      ['you', 'Morvane wasn’t born a villain.'],
+      ['halric', 'No. And maybe, with you, Morvane can still find the way back.']] }
+  ];
+  // Ember the dragon companion: a questline that grows her up. Stats count from when you accept each step.
+  var EMBER_QUEST = [
+    { id: 'e1', icon: '🥚', title: 'Warm the egg', goal: 'Win 2 battles', stat: 'wins', need: 2, gold: 15, say: ['ember', '*crack crack* …mew?'] },
+    { id: 'e2', icon: '🪙', title: 'Feed the hatchling', goal: 'Make 10 safe claims', stat: 'safe', need: 10, gold: 20, say: ['ember', '*munch* Coins taste like sunshine!'] },
+    { id: 'e3', icon: '🔥', title: 'First sparks', goal: 'Catch 5 knights in your traps', stat: 'sprung', need: 5, gold: 25, say: ['ember', '*achoo* Oops. I set your cape on fire. Sorry!'] },
+    { id: 'e4', icon: '👑', title: 'Treasure nose', goal: 'Claim 4 crowns or chests', stat: 'treasure', need: 4, gold: 30, say: ['ember', 'I can SMELL gold behind that door. Trust me.'] },
+    { id: 'e5', icon: '🐉', title: 'First flight', goal: 'Win 5 more battles', stat: 'wins', need: 5, gold: 50, say: ['ember', 'I’m flying! Knight, I’m FLYING! Hold on tight!'] }
+  ];
+  var EMBER_STAGES = ['Egg', 'Hatchling', 'Little spark', 'Young dragon', 'Treasure dragon', 'Sky dragon'];
+  // Villager requests: three a day, the same for everyone.
+  var REQUESTS = [
+    { id: 'bread', who: 'tilda', icon: '🥖', text: 'Win 2 battles so I can bake a victory loaf', stat: 'wins', need: 2, gold: 20 },
+    { id: 'hinges', who: 'bram', icon: '🔨', text: 'Catch 3 knights in traps so I can test my new hinges', stat: 'sprung', need: 3, gold: 20 },
+    { id: 'turnips', who: 'moss', icon: '🌾', text: 'Make 8 safe claims. My turnips need the luck', stat: 'safe', need: 8, gold: 15 },
+    { id: 'crowns', who: 'tilda', icon: '👑', text: 'Claim 2 crowns or chests for the festival', stat: 'treasure', need: 2, gold: 20 },
+    { id: 'games', who: 'moss', icon: '📜', text: 'Play 3 battles and tell me all about them', stat: 'games', need: 3, gold: 15 },
+    { id: 'arcade', who: 'bram', icon: '🎪', text: 'Win an Arcade game. I bet on you!', stat: 'arcade', need: 1, gold: 15 }
+  ];
+  function requestsFor(key) {
+    var h = 0; String(key).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 100003; });
+    var ids = REQUESTS.slice(), out = [];
+    while (out.length < 3 && ids.length) { out.push(ids.splice(h % ids.length, 1)[0]); h = Math.floor(h / 3) + 7; }
+    return out;
+  }
   var CHAPTERS = {
     1: { name: 'The Stolen Crown', icon: '🏰', blurb: 'Climb the cursed castle of Blitzhold and find the Queen.' },
     2: { name: 'The Sunken Keep', icon: '🌊', blurb: 'Follow Morvane’s trail into the drowned keep below.' },
@@ -1695,6 +1779,7 @@
 
   return {
     sanitizeProfile: sanitizeProfile,
+    PROFILES: PROFILES, TALES: TALES, EMBER_QUEST: EMBER_QUEST, EMBER_STAGES: EMBER_STAGES, REQUESTS: REQUESTS, requestsFor: requestsFor,
     PITY_EVERY: PITY_EVERY, gearDropPity: gearDropPity, DAILY_BONUS_CAP: DAILY_BONUS_CAP, DAILY_BONUS_PCT: DAILY_BONUS_PCT, dailyBonus: dailyBonus,
     DRILLS: DRILLS, drillDone: drillDone, LADDER: LADDER, LADDER_WINS: LADDER_WINS, ladderStep: ladderStep, PRESTIGE_TITLES: PRESTIGE_TITLES, prestigeTitle: prestigeTitle,
     roadmap: roadmap, bestiary: bestiary,

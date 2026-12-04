@@ -26,7 +26,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   assert.ok(await S.getAttribute('meta[property="og:title"]', 'content'));
   // settings: six tracks (with the 8.12 piano) plus shuffle, picking one marks it
   await S.click('#btn-settings'); await S.click('#set-tabs [data-st="advanced"]');
-  assert.equal(await S.locator('#set-tracks .track').count(), 7);
+  assert.equal(await S.locator('#set-tracks .track').count(), 9);
   await S.click('#set-tracks .track[data-track="garden"]');
   assert.ok(await S.locator('#set-tracks .track[data-track="garden"].on').count());
   await S.fill('#set-mvol', '30');

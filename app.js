@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.15.0)
+ * Trapdoor Blitz: Castle Edition (v8.16.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.15.0';
+  var APP_VERSION = '8.16.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -565,6 +565,18 @@ var FIREBASE_CONFIG = {
         [41, [53, 57, 60], [69, 0, 72, 77, 0, 76, 74, 0]],
         [43, [55, 59, 62], [74, 0, 0, 71, 0, 0, 0, 0]]
       ]) },
+      morvane: { name: 'Morvane’s Theme', icon: '🕸️', beat: 0.5, steps: 8, voice: 'piano', bars: bars([
+        [45, [57, 60, 64], [69, 0, 72, 0, 71, 0, 68, 0]],
+        [41, [53, 57, 60], [69, 0, 65, 0, 64, 0, 0, 0]],
+        [38, [50, 53, 57], [62, 0, 65, 0, 69, 0, 68, 0]],
+        [40, [52, 56, 59], [68, 0, 0, 0, 64, 0, 0, 0]]
+      ]) },
+      ember: { name: 'Ember’s Flight', icon: '🐉', beat: 0.27, steps: 8, voice: 'flute', bars: bars([
+        [50, [62, 66, 69], [74, 76, 78, 81, 0, 78, 76, 0]],
+        [55, [62, 67, 71], [79, 0, 78, 76, 0, 74, 0, 0]],
+        [52, [64, 67, 71], [76, 78, 79, 83, 0, 81, 79, 0]],
+        [57, [61, 64, 69], [81, 0, 0, 0, 78, 0, 0, 0]]
+      ]) },
       meadow: { name: 'Morning Meadow', icon: '🌾', beat: 0.28, steps: 8, voice: 'flute', bars: bars([
         [43, [55, 59, 62], [74, 76, 79, 0, 76, 0, 74, 0]],
         [48, [55, 60, 64], [72, 0, 74, 76, 0, 0, 72, 0]],
@@ -846,7 +858,7 @@ var FIREBASE_CONFIG = {
     function show() {
       var l = lines[at];
       var ch = L.CHAPTERS[floor.chapter || 1];
-      $('story-chap').textContent = 'Chapter ' + (floor.chapter || 1) + ': ' + ch.name + ' · Floor ' + floor.id;
+      $('story-chap').textContent = floor.label || ('Chapter ' + (floor.chapter || 1) + ': ' + ch.name + ' · Floor ' + floor.id);
       panel(l);
       var ln = $('story-line'), box = $('story-choices');
       if (l[0] === 'choice') {
@@ -3750,7 +3762,7 @@ var FIREBASE_CONFIG = {
         (r.players[id].boss ? '<span class="boss-face">' + (r.players[id].icon || '🐲') + '</span>' : '') +
         '<span class="hp-shield">' + shieldSVG(lk[id].hex, lk[id].crest) + '<span class="hp-score">0</span></span>' +
         '<span class="hp-name">' + skinIc(r.players[id].sk) + (L.HEROES[r.players[id].hero] ? '<i class="hero-ic' + (r.players[id].hl ? ' look-' + r.players[id].hl : '') + '" data-h="' + r.players[id].hero + '">' + L.HEROES[r.players[id].hero].icon + '</i>' : '') +
-        esc(shortName(r, id) === 'You' ? 'You' : playerName(r, id)) + '</span>' +
+        esc(shortName(r, id) === 'You' ? 'You' : playerName(r, id)) + (id === myId && emberStep() > 0 ? '<i class="ember-pet" title="Ember">' + (emberStep() >= 4 ? '🐉' : '🐲') + '</i>' : '') + '</span>' +
         '<span class="hp-hearts" hidden></span><span class="hp-tags"><span class="streak" hidden></span><span class="hp-cards" hidden></span><span class="hp-off" hidden>offline</span></span>' +
         '<span class="emote-bubble" hidden></span></div>';
     }).join('');
@@ -6176,6 +6188,9 @@ var FIREBASE_CONFIG = {
   function trainingAfter(r, st) {
     profile.ladder = profile.ladder || {}; profile.drills = profile.drills || {};
     var out = [], won = myWin(r), rounds = r.round ? r.round.n : 0;
+    var lf = lifeStats();
+    lf.games++; if (won) lf.wins++;
+    lf.safe += st.safe || 0; lf.sprung += st.sprung || 0; lf.treasure += st.treasure || 0;
     var vsBots = botIds(r).length > 0 && humanIds(r).length === 1 && typeof r.campaign !== 'number';
     if (activeDrill && vsBots) {
       var d = L.DRILLS.filter(function (x) { return x.id === activeDrill; })[0];
@@ -6473,9 +6488,115 @@ var FIREBASE_CONFIG = {
     if (fixed.length) { diag('check', 'profile fixed: ' + fixed.join(', ')); saveProfile(); }
   })();
 
+  // ------------------------------------------------------------ 8.16: story world (Queen Amara's Court)
+  function lifeStats() {
+    var l = profile.life = profile.life || {};
+    ['wins', 'games', 'safe', 'sprung', 'treasure', 'arcade'].forEach(function (k) { if (typeof l[k] !== 'number') l[k] = k === 'wins' ? profile.wins || 0 : k === 'games' ? profile.games || 0 : 0; });
+    return l;
+  }
+  function emberStep() { return (profile.ember && profile.ember.step) || 0; }
+  var courtTab = 'court';
+  function openCourt(tab) { courtTab = tab || courtTab; renderCourt(); $('modal-court').hidden = false; }
+  function renderCourt() {
+    document.querySelectorAll('#court-tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.ct === courtTab); });
+    var best = profile.climb.best || 0, html = '';
+    if (courtTab === 'court') {
+      html = '<p class="modal-sub small">The people of Blitzhold. Climb the castle to meet them all.</p><div class="cast-grid">' + Object.keys(L.PROFILES).map(function (k) {
+        var c = L.CAST[k], pr = L.PROFILES[k], met = best >= pr.meet;
+        if (!met) return '<div class="cast-card locked"><span class="cc-face">❔</span><b>???</b><small>Clear floor ' + pr.meet + ' to meet</small></div>';
+        return '<button class="cast-card" data-cast="' + k + '"><span class="cc-face" data-h="' + (k === 'ember' ? 'druid' : k === 'morvane' ? 'necro' : k === 'wren' ? 'mage' : 'knight') + '">' + c.icon + '</span><b>' + esc(c.name) + '</b><small>' + esc(c.role) + '</small></button>';
+      }).join('') + '</div><div class="cast-bio" id="cast-bio"></div>';
+    } else if (courtTab === 'tales') {
+      profile.tales = profile.tales || {};
+      html = '<p class="modal-sub small">Side stories unlock as you climb. Each pays gold the first time.</p>' + ['wren', 'morvane'].map(function (w) {
+        return '<h4 class="set-h">' + (w === 'wren' ? '🧚 Wren’s tales' : '🕸️ Morvane’s story') + '</h4>' + L.TALES.filter(function (t) { return t.who === w; }).map(function (t) {
+          var open = best >= t.needFloor, read = profile.tales[t.id];
+          return '<div class="tale' + (open ? '' : ' locked') + (read ? ' read' : '') + '"><span class="tl-ic">' + (open ? t.icon : '🔒') + '</span><span class="tl-t"><b>' + esc(open ? t.title : '???') + '</b><small>' +
+            (open ? (read ? 'Read ✓' : '+' + t.gold + ' 🪙 the first time') : 'Clear floor ' + t.needFloor + ' to unlock') + '</small></span>' +
+            (open ? '<button class="btn primary sm" data-tale="' + t.id + '">' + (read ? 'Read again' : 'Read') + '</button>' : '') + '</div>';
+        }).join('');
+      }).join('');
+    } else if (courtTab === 'ember') {
+      var e = profile.ember || null, lf = lifeStats();
+      if (!e) {
+        html = '<div class="empty-state"><span>🥚</span><b>A warm dragon egg</b><small>Ember, a dragon hatchling, chose you. Raise her through five quests and she grows into a sky dragon who flies beside you in battle.</small><button class="btn primary sm" id="ember-start">Take the egg</button></div>';
+      } else {
+        var step = e.step, q = L.EMBER_QUEST[step];
+        html = '<div class="ember-hero"><span class="eh-face s' + step + '">' + (step === 0 ? '🥚' : step >= 4 ? '🐉' : '🐲') + '</span><b>Ember · ' + L.EMBER_STAGES[step] + '</b><small>Quest ' + Math.min(step + 1, L.EMBER_QUEST.length) + ' of ' + L.EMBER_QUEST.length + '</small></div>';
+        if (q) {
+          var have = Math.max(0, (lf[q.stat] || 0) - (e.base || 0)), ok = have >= q.need;
+          html += '<div class="quest-step"><span class="tl-ic">' + q.icon + '</span><span class="tl-t"><b>' + esc(q.title) + '</b><small>' + esc(q.goal) + '</small>' +
+            '<span class="nu-bar"><i style="width:' + Math.min(100, Math.round(100 * have / q.need)) + '%"></i></span><small>' + Math.min(have, q.need) + ' / ' + q.need + '</small></span>' +
+            '<button class="btn primary sm" id="ember-claim"' + (ok ? '' : ' disabled') + '>' + (ok ? '+' + q.gold + ' 🪙' : 'Keep going') + '</button></div>';
+        } else html += '<p class="modal-sub">Ember is a full-grown sky dragon! She flies beside your name in every battle. 🐉</p>';
+      }
+    } else if (courtTab === 'village') {
+      var v = villageToday(), lf2 = lifeStats();
+      html = '<p class="modal-sub small">Three requests a day from the villagers. New ones tomorrow.</p>' + L.requestsFor(v.k).map(function (rq) {
+        var c = L.CAST[rq.who], have = Math.max(0, (lf2[rq.stat] || 0) - (v.base[rq.stat] || 0)), done = v.done[rq.id], ok = have >= rq.need;
+        return '<div class="tale' + (done ? ' read' : '') + '"><span class="tl-ic">' + c.icon + '</span><span class="tl-t"><b>' + esc(c.name) + ': ' + rq.icon + '</b><small>' + esc(rq.text) + '</small>' +
+          '<span class="nu-bar"><i style="width:' + Math.min(100, Math.round(100 * have / rq.need)) + '%"></i></span><small>' + Math.min(have, rq.need) + ' / ' + rq.need + '</small></span>' +
+          '<button class="btn primary sm" data-req="' + rq.id + '"' + (done || !ok ? ' disabled' : '') + '>' + (done ? 'Done ✓' : '+' + rq.gold + ' 🪙') + '</button></div>';
+      }).join('');
+    } else if (courtTab === 'music') {
+      html = '<p class="modal-sub small">The Bard’s corner: every song in the game. Tap one to play it.</p>' + Object.keys(Sound.TRACKS).map(function (id) {
+        var t = Sound.TRACKS[id], on = Sound.music && Sound.playing === id;
+        return '<button class="tale track-row' + (on ? ' read' : '') + '" data-song="' + id + '"><span class="tl-ic">' + t.icon + '</span><span class="tl-t"><b>' + esc(t.name) + '</b><small>' + (on ? '♪ Now playing' : 'Tap to play') + '</small></span></button>';
+      }).join('');
+    }
+    $('court-body').innerHTML = html;
+  }
+  function villageToday() {
+    var k = L.dayKey(), v = profile.village;
+    if (!v || v.k !== k) { v = profile.village = { k: k, base: JSON.parse(JSON.stringify(lifeStats())), done: {} }; saveProfile(); }
+    return v;
+  }
+  $('btn-court').addEventListener('click', function () { openCourt(); });
+  $('court-tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-ct]'); if (b) { courtTab = b.dataset.ct; renderCourt(); Sound.tap('claim'); } });
+  $('court-body').addEventListener('click', function (e) {
+    var t = e.target.closest('[data-tale]'), c = e.target.closest('[data-cast]'), rq = e.target.closest('[data-req]'), song = e.target.closest('[data-song]');
+    if (c) {
+      var k = c.dataset.cast, pr = L.PROFILES[k], cc = L.CAST[k];
+      $('cast-bio').innerHTML = '<b>' + cc.icon + ' ' + esc(cc.name) + '</b><p>' + esc(pr.bio) + '</p><small>❤️ Likes: ' + esc(pr.likes) + '<br>😨 Fears: ' + esc(pr.fear) + '</small>';
+      return;
+    }
+    if (t) {
+      var tale = L.TALES.filter(function (x) { return x.id === t.dataset.tale; })[0];
+      $('modal-court').hidden = true;
+      Story.play({ id: 'tale', icon: tale.icon, map: 'hall', boss: [], label: (tale.who === 'wren' ? 'Wren’s tales' : 'Morvane’s story') + ' · ' + tale.title }, tale.lines, function () {
+        profile.tales = profile.tales || {};
+        if (!profile.tales[tale.id]) { profile.tales[tale.id] = Date.now(); profile.purse += tale.gold; saveProfile(); applyCosmetics(); toast('📜 Tale finished: +' + tale.gold + ' 🪙'); }
+        openCourt('tales');
+      }, 'Close ✓');
+      return;
+    }
+    if (rq) {
+      var v = villageToday(), req = L.REQUESTS.filter(function (x) { return x.id === rq.dataset.req; })[0];
+      if (v.done[req.id]) return;
+      v.done[req.id] = 1; profile.purse += req.gold; saveProfile(); applyCosmetics();
+      Sound.chest(); FX.burstAt(rq, 'gold', 30); toast(L.CAST[req.who].icon + ' ' + L.CAST[req.who].name + ': Thank you, knight! +' + req.gold + ' 🪙');
+      renderCourt();
+      return;
+    }
+    if (song) { if (!Sound.music) Sound.toggleMusic(); Sound.pickTrack(song.dataset.song); setTimeout(renderCourt, 100); return; }
+    if (e.target.id === 'ember-start') {
+      profile.ember = { step: 0, base: lifeStats().wins }; saveProfile(); renderCourt(); Sound.chest();
+      return;
+    }
+    if (e.target.id === 'ember-claim') {
+      var em = profile.ember, q = L.EMBER_QUEST[em.step];
+      profile.purse += q.gold; em.step++;
+      var nq = L.EMBER_QUEST[em.step];
+      em.base = nq ? lifeStats()[nq.stat] || 0 : 0;
+      saveProfile(); applyCosmetics(); hudKey = null;
+      $('modal-court').hidden = true;
+      Story.play({ id: 'ember', icon: '🐲', map: 'hall', boss: [], label: 'Ember’s quest · ' + q.title }, [q.say, ['wren', 'Ember is now a ' + L.EMBER_STAGES[em.step].toLowerCase() + '! +' + q.gold + ' gold.']], function () { openCourt('ember'); }, 'Yay! ▶');
+    }
+  });
+
   // Shared hooks for the Arcade mini-games (arcade.js).
   window.TB_API = { profile: function () { return profile; }, ic: ic, sound: function (n) { if (Sound[n]) Sound[n](); },
-    addGold: function (n) { profile.purse += n; saveProfile(); applyCosmetics(); }, burst: function (el) { FX.burstAt(el, 'gold', 40); } };
+    addGold: function (n) { profile.purse += n; saveProfile(); applyCosmetics(); }, won: function () { lifeStats().arcade++; saveProfile(); }, burst: function (el) { FX.burstAt(el, 'gold', 40); } };
   // Exposed for automated tests only.
   window.__tb = { get net() { return net; }, get room() { return room; }, get liveRoom() { return liveRoom; }, get myId() { return myId; }, get sel() { return sel; }, profile: profile,
     fx: { heroFall: heroFall, slowMo: slowMo, get heat() { return Sound.heat; } },

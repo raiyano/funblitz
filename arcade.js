@@ -119,6 +119,7 @@
     var gold = won ? G[game.id].win : draw ? 5 : 2;
     var st = stats(); st[game.id] = st[game.id] || { w: 0, p: 0 }; st[game.id].p++; if (won) st[game.id].w++;
     api.addGold(gold);
+    if (won && api.won) api.won(game.id);
     say((won ? '🏆 You win! ' : draw ? '🤝 A draw! ' : '😅 Sir Botsworth wins this time. ') + '+' + gold + ' 🪙');
     api.sound(won ? 'win' : 'lose');
     if (won) api.burst($('ar-board'));
