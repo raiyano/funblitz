@@ -1,6 +1,8 @@
-# Trapdoor Blitz: Castle Edition (v8.17.0)
+# Trapdoor Blitz: Castle Edition (v8.18.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.18 (online Arcade): the Arcade window now has **Play a friend online**. Open a table for Treasure Hunt, Dragon's Hoard or Memory Duel, then send the 4-letter code or link (`?arcade=CODE`); your friend types the code (in the Arcade or the normal Join box) or opens the link. Turns sync live through the same `rooms/` node the battles use, so no new database rules are needed. Rematch swaps who starts, and if one player leaves the other is told. Wins pay the same gold as beating Sir Botsworth. Note: the game state lives in the shared database, so a determined player could peek at it; it's meant for friendly games.
 
 New in 8.17 (kingdom): **My Castle → Kingdom tab**. A village grows around your castle while you are away (up to a day of catch-up): farms make food, the smithy makes iron, market stalls and villagers' taxes make gold. Seasons follow the real calendar and only change how fast crops grow (no weather in battles). Keep villagers fed and happy (happiness changes how much everything earns), hire guards so raiders don't grab your taxes, pick a tax rate, ask the royal council to vote on a law once a day, answer one council event a day, sell food and iron at the market, and open up to 3 trade roads to friends' castles for extra gold. Everything is stored with your profile.
 
@@ -390,6 +392,7 @@ node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic
 node tests/e2e-v82.js                   # 8.2: new heroes, talents, ultimate, Hardcore, Duel Arena
 node tests/e2e-v816.js                  # 8.16: the Court: people, tales, Ember, village, music
 node tests/e2e-v817.js                  # 8.17: kingdom: taxes, feeding, buildings, council, laws, market, trade roads
+node tests/e2e-v818.js                  # 8.18: online Arcade duels: host, join by code, turns, rematch, leaving
 node tests/e2e-v815.js                  # 8.15: backups, restore, perf, offline, sync helper, gold checks, delete
 node tests/e2e-v814.js                  # 8.14: turn mode, low tide, training, bestiary, roadmap, showcase
 node tests/e2e-v813.js                  # 8.13: portraits, hero falls, slow-mo, overlays, music, ambience

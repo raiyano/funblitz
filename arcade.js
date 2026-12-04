@@ -78,9 +78,67 @@
       hoard: { id: 'hoard', name: 'Dragon’s Hoard', icon: '🐉', win: 15, desc: 'Open doors to grow your pile of gold, then bank it. Wake a dragon and you lose the pile! First to bank 30 wins.' },
       memory: { id: 'memory', name: 'Memory Duel', icon: '🎭', win: 12, desc: 'Flip two doors a turn. Find a matching pair to keep it and go again. Most pairs wins.' }
     };
+
+    // ---- online duels (8.18): one shared state per game; only the player whose turn it is writes a move.
+    // Keys are 'k' + door so the database keeps them as objects (not arrays). win: -1 playing, 0/1 a player, 2 a draw.
+    function onNew(g, r, first) {
+      r = rng0(r); first = first ? 1 : 0;
+      if (g === 'hunt') return { chest: Math.floor(r() * HUNT_N * HUNT_N), dug: {}, by: {}, turn: first, first: first, win: -1 };
+      if (g === 'hoard') return { row: hoardRow(r), open: {}, pile: 0, sc: [0, 0], turn: first, first: first, win: -1, bust: 0 };
+      return { deck: memDeck(r), gone: {}, flip: [], miss: null, sc: [0, 0], turn: first, first: first, win: -1 };
+    }
+    function fixState(s) {
+      ['dug', 'by', 'open', 'gone'].forEach(function (k) { s[k] = s[k] || {}; });
+      s.flip = s.flip || []; s.sc = s.sc || [0, 0]; s.sc[0] = s.sc[0] || 0; s.sc[1] = s.sc[1] || 0;
+      return s;
+    }
+    /** Applies player `who`'s move to a copy of the state. Returns null for a move that isn't allowed. */
+    function onMove(g, s0, who, mv, r) {
+      var s = fixState(JSON.parse(JSON.stringify(s0)));
+      if (s.win !== -1 || s.turn !== who) return null;
+      s.last = { who: who };
+      if (g === 'hunt') {
+        var i = mv.i;
+        if (!(i >= 0 && i < HUNT_N * HUNT_N) || s.dug['k' + i]) return null;
+        var c = clue(i, s.chest);
+        s.dug['k' + i] = c; s.by['k' + i] = who; s.last.a = c === 'chest' ? 'chest' : 'dig'; s.last.c = c;
+        if (c === 'chest') s.win = who; else s.turn = 1 - who;
+        return s;
+      }
+      if (g === 'hoard') {
+        if (mv.next) { if (!s.bust) return null; s.row = hoardRow(r); s.open = {}; s.pile = 0; s.bust = 0; s.last.a = 'row'; return s; }
+        if (s.bust) return null;
+        if (mv.bank) {
+          if (!(s.pile > 0)) return null;
+          s.sc[who] += s.pile; s.last.a = 'bank'; s.last.n = s.pile;
+          if (s.sc[who] >= HOARD_TARGET) { s.win = who; return s; }
+          s.turn = 1 - who; s.row = hoardRow(r); s.open = {}; s.pile = 0;
+          return s;
+        }
+        var j = mv.i;
+        if (!(j >= 0 && j < s.row.length) || s.open['k' + j]) return null;
+        s.open['k' + j] = 1;
+        if (!s.row[j]) { s.last.a = 'dragon'; s.last.n = s.pile; s.pile = 0; s.bust = 1; s.turn = 1 - who; return s; }
+        s.pile += s.row[j]; s.last.a = 'gold';
+        return s;
+      }
+      // memory
+      var k = mv.i;
+      if (!(k >= 0 && k < s.deck.length) || s.gone['k' + k] !== undefined || s.flip.indexOf(k) !== -1) return null;
+      s.miss = null;
+      s.flip.push(k); s.last.a = 'flip';
+      if (s.flip.length === 2) {
+        var a = s.flip[0], b = s.flip[1]; s.flip = [];
+        if (s.deck[a] === s.deck[b]) {
+          s.gone['k' + a] = who; s.gone['k' + b] = who; s.sc[who]++; s.last.a = 'pair';
+          if (Object.keys(s.gone).length === s.deck.length) s.win = s.sc[0] > s.sc[1] ? 0 : s.sc[1] > s.sc[0] ? 1 : 2;
+        } else { s.miss = [a, b]; s.turn = 1 - who; s.last.a = 'miss'; }
+      }
+      return s;
+    }
     return { GAMES: GAMES, HUNT_N: HUNT_N, dist: dist, clue: clue, huntCandidates: huntCandidates, huntBot: huntBot,
       HOARD_DOORS: HOARD_DOORS, HOARD_DRAGONS: HOARD_DRAGONS, HOARD_TARGET: HOARD_TARGET, hoardRow: hoardRow, hoardBotBanks: hoardBotBanks,
-      MEM_ICONS: MEM_ICONS, memDeck: memDeck, memBot: memBot, shuffle: shuffle };
+      MEM_ICONS: MEM_ICONS, memDeck: memDeck, memBot: memBot, shuffle: shuffle, onNew: onNew, onMove: onMove, fixState: fixState };
   })();
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = Logic; return; }
@@ -107,7 +165,7 @@
     ({ hunt: startHunt, hoard: startHoard, memory: startMemory })[id]();
     api.sound('hall');
   }
-  function close() { clearTimers(); game = null; $('arcade').hidden = true; document.body.classList.remove('in-arcade'); }
+  function close() { clearTimers(); olLeave(); game = null; $('arcade').hidden = true; document.body.classList.remove('in-arcade'); }
   function scores(extra) {
     $('ar-score').innerHTML = '<span class="ar-me' + (game.turn === 'me' && !game.over ? ' on' : '') + '">You <b>' + game.me + '</b></span>' +
       '<span class="ar-vs">' + (extra || 'vs') + '</span><span class="ar-bot' + (game.turn === 'bot' && !game.over ? ' on' : '') + '">Sir Botsworth <b>' + game.bot + '</b></span>';
@@ -271,17 +329,185 @@
     later(function () { show(mv[1]); later(function () { pairDone(mv[0], mv[1], 'bot'); }, 700); }, 600);
   }
 
+  // ---------------------------------------------------------------- online duels with a friend (8.18)
+  // rooms/{code}/arcade = { g, p0: {id, n}, p1: {id, n}, s: state, v: version, gone: {id: true} }
+  var ol = null;   // { code, seat, room, off }
+  var olFx = {};   // one-off timers keyed by version
+  function olPath() { return 'rooms/' + ol.code + '/arcade'; }
+  function olLink(code) { return location.origin + location.pathname + '?arcade=' + code + (/[?&]local=1/.test(location.search) ? '&local=1' : ''); }
+  function olWatch(code, seat) {
+    ol = { code: code, seat: seat, room: null, off: null, seenV: -1, paid: {} };
+    var net = api.net();
+    try { net.onDisconnectSet('rooms/' + code + '/arcade/gone/' + api.myId(), true); } catch (e) {}
+    ol.off = net.on('rooms/' + code + '/arcade', function (r) { if (!ol || ol.code !== code) return; ol.room = r; olRender(); });
+    $('arcade').hidden = false;
+    document.body.classList.add('in-arcade');
+  }
+  function olLeave() {
+    if (!ol) return;
+    var net = api.net(), code = ol.code;
+    if (ol.off) ol.off();
+    net.set('rooms/' + code + '/arcade/gone/' + api.myId(), true).catch(function () {});
+    try { net.cancelOnDisconnect('rooms/' + code + '/arcade/gone/' + api.myId()); } catch (e) {}
+    ol = null;
+  }
+  function host(id) {
+    var net = api.net(), code = '', tries = 0;
+    api.ready().then(function attempt() {
+      code = '';
+      for (var i = 0; i < 4; i++) code += 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)];
+      return net.transaction('rooms/' + code, function (cur) {
+        if (cur) return;
+        return { arcade: { g: id, p0: { id: api.myId(), n: api.name() }, s: Logic.onNew(id, null, 0), v: 0, t: net.serverNow() } };
+      }).then(function (res) { if (!res.committed) { if (++tries < 5) return attempt(); throw new Error('No free code'); } });
+    }).then(function () {
+      $('modal-arcade').hidden = true;
+      clearTimers(); game = { id: id, online: true, over: false };
+      $('ar-title').innerHTML = api.ic(G[id].icon) + ' ' + esc(G[id].name) + ' <small class="ar-online-tag">online</small>';
+      $('ar-rules').textContent = G[id].desc;
+      olWatch(code, 0);
+      api.sound('hall');
+    }, function (e) { api.toast('Could not open an online table: ' + ((e && e.message) || e)); });
+  }
+  function join(raw) {
+    var code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    if (code.length !== 4) { api.toast('Codes are 4 letters.'); return; }
+    var net = api.net(), why = '', warm = null;
+    api.ready().then(function () {
+      warm = net.on('rooms/' + code + '/arcade', function () {});   // Firebase: have the table cached before the transaction
+      return net.get('rooms/' + code + '/arcade');
+    }).then(function () {
+      return net.transaction('rooms/' + code + '/arcade', function (a) {
+        if (!a || !a.p0) { why = 'No arcade table with code ' + code + '.'; return; }
+        if (a.p0.id === api.myId()) return a;
+        if (a.p1 && a.p1.id !== api.myId()) { why = 'That table already has two players.'; return; }
+        a.p1 = { id: api.myId(), n: api.name() };
+        return a;
+      });
+    }).then(function (res) {
+      if (warm) warm();
+      if (!res.committed) { api.toast(why || 'Could not join ' + code + '.'); return; }
+      var a = res.value, seat = a.p0.id === api.myId() ? 0 : 1;
+      $('modal-arcade').hidden = true;
+      clearTimers(); game = { id: a.g, online: true, over: false };
+      $('ar-title').innerHTML = api.ic(G[a.g].icon) + ' ' + esc(G[a.g].name) + ' <small class="ar-online-tag">online</small>';
+      $('ar-rules').textContent = G[a.g].desc;
+      olWatch(code, seat);
+      api.sound('hall');
+    }, function (e) { if (warm) warm(); api.toast('Could not join: ' + ((e && e.message) || e)); });
+  }
+  function olSend(mv) {
+    if (!ol || !ol.room) return;
+    var seat = ol.seat, net = api.net();
+    net.transaction(olPath(), function (a) {
+      if (!a || !a.s || !a.p1) return;
+      var ns = Logic.onMove(a.g, a.s, seat, mv);
+      if (!ns) return;
+      a.s = ns; a.v = (a.v || 0) + 1;
+      return a;
+    }).catch(function () { api.toast('The move didn’t reach your friend. Check your connection.'); });
+  }
+  function olRematch() {
+    var net = api.net();
+    net.transaction(olPath(), function (a) {
+      if (!a || !a.s || a.s.win === -1) return;
+      a.s = Logic.onNew(a.g, null, 1 - (a.s.first || 0)); a.round = (a.round || 0) + 1; a.v = (a.v || 0) + 1;
+      return a;
+    }).catch(function () {});
+  }
+  function olRender() {
+    var a = ol.room, me = ol.seat;
+    if (!a || !a.s) { say('This table is gone.'); buttons('<button class="btn ghost" data-ar="menu">Arcade</button>'); return; }
+    var s = Logic.fixState(a.s), g = a.g, them = me ? a.p0 : a.p1, gone = a.gone || {};
+    game.id = g; game.over = s.win !== -1;
+    var themName = them ? them.n || 'Friend' : 'Waiting…', myTurn = s.turn === me && s.win === -1 && !!a.p1;
+    var mine = g === 'hunt' ? (s.win === me ? 1 : 0) : s.sc[me], theirs = g === 'hunt' ? (s.win === 1 - me ? 1 : 0) : s.sc[1 - me];
+    $('ar-score').innerHTML = '<span class="ar-me' + (myTurn ? ' on' : '') + '">You <b>' + mine + '</b></span>' +
+      '<span class="ar-vs">' + ({ hunt: '🔍', hoard: '🎯 ' + Logic.HOARD_TARGET, memory: '🎭' })[g] + '</span>' +
+      '<span class="ar-bot' + (!myTurn && s.win === -1 && a.p1 ? ' on' : '') + '">' + esc(themName) + ' <b>' + theirs + '</b></span>';
+    var fresh = a.v !== ol.seenV; ol.seenV = a.v;
+    if (fresh && s.last) api.sound(({ dig: 'creak', chest: 'chest', gold: 'coins', dragon: 'lose', bank: 'chest', flip: 'spin', pair: 'chest', miss: 'spin' })[s.last.a] || 'tap');
+    var board = $('ar-board');
+    if (g === 'hunt') {
+      board.className = 'ar-board hunt';
+      board.innerHTML = Array.apply(null, Array(Logic.HUNT_N * Logic.HUNT_N)).map(function (_, i) {
+        var c = s.dug['k' + i];
+        return c ? '<button class="ar-t dug ' + c + ' by-' + (s.by['k' + i] === me ? 'me' : 'bot') + '" data-i="' + i + '" disabled><span>' + CLUE[c][0] + '</span></button>'
+                 : '<button class="ar-t" data-i="' + i + '"></button>';
+      }).join('');
+    } else if (g === 'hoard') {
+      board.className = 'ar-board hoard';
+      board.innerHTML = s.row.map(function (v, i) {
+        if (!s.open['k' + i]) return '<button class="ar-t" data-i="' + i + '"></button>';
+        return v ? '<button class="ar-t gold" disabled><span>' + v + '</span></button>' : '<button class="ar-t dragon" disabled><span>' + api.ic('🐉') + '</span></button>';
+      }).join('');
+      if (s.bust && s.turn === me && s.win === -1 && !olFx['row' + a.v]) { olFx['row' + a.v] = 1; setTimeout(function () { if (ol) olSend({ next: 1 }); }, 1400); }
+    } else {
+      board.className = 'ar-board memory';
+      if (s.miss && fresh) { olFx.missUntil = Date.now() + 1200; setTimeout(function () { if (ol) olRender(); }, 1250); }
+      var showMiss = s.miss && Date.now() < (olFx.missUntil || 0);
+      board.innerHTML = s.deck.map(function (ic, i) {
+        var who = s.gone['k' + i];
+        if (who !== undefined) return '<button class="ar-t up got by-' + (who === me ? 'me' : 'bot') + '" disabled><span>' + api.ic(ic) + '</span></button>';
+        if (s.flip.indexOf(i) !== -1 || (showMiss && s.miss.indexOf(i) !== -1)) return '<button class="ar-t up" data-i="' + i + '"><span>' + api.ic(ic) + '</span></button>';
+        return '<button class="ar-t" data-i="' + i + '"><span class="back"></span></button>';
+      }).join('');
+    }
+    var other = them && gone[them.id];
+    if (!a.p1) {
+      say('Waiting for a friend… Table code: ' + ol.code);
+      buttons('<div class="ar-code" id="ar-code">' + ol.code + '</div><button class="btn primary" data-ar="share">Send the link</button><button class="btn ghost" data-ar="menu">Cancel</button>');
+      return;
+    }
+    if (s.win !== -1) {
+      var won = s.win === me, draw = s.win === 2, key = (a.round || 0) + ':' + a.v;
+      if (!ol.paid[a.round || 0]) {
+        ol.paid[a.round || 0] = key;
+        var gold = won ? G[g].win : draw ? 5 : 2, st = stats(); st.online = st.online || { w: 0, p: 0 }; st.online.p++; if (won) st.online.w++;
+        api.addGold(gold); if (won && api.won) api.won(g);
+        api.sound(won ? 'win' : 'lose'); if (won) api.burst(board);
+        ol.gold = gold;
+      }
+      say((won ? '🏆 You beat ' + themName + '! ' : draw ? '🤝 A draw! ' : '😅 ' + themName + ' wins this time. ') + '+' + (ol.gold || 0) + ' 🪙');
+      buttons(other ? '<button class="btn ghost" data-ar="menu">Arcade</button>' : '<button class="btn primary" data-ar="rematch">Rematch</button><button class="btn ghost" data-ar="menu">Arcade</button>');
+      return;
+    }
+    if (other) { say(themName + ' left the table.'); buttons('<button class="btn ghost" data-ar="menu">Arcade</button>'); board.querySelectorAll('.ar-t').forEach(function (t) { t.disabled = true; }); return; }
+    var L = s.last || {}, by = L.who === me ? 'You' : themName, pre = '';
+    if (g === 'hunt' && L.c) pre = by + ' found ' + CLUE[L.c][1].toLowerCase() + '. ';
+    if (g === 'hoard' && L.a === 'dragon') pre = 'ROAR! ' + by + ' woke a dragon and lost ' + (L.n || 0) + '. ';
+    if (g === 'hoard' && L.a === 'bank') pre = by + ' banked ' + L.n + '. ';
+    if (g === 'memory' && L.a === 'pair') pre = by + ' found a pair! ';
+    if (myTurn) {
+      say(pre + (g === 'hunt' ? 'Your dig!' : g === 'hoard' ? (s.bust ? 'New doors coming…' : 'Your turn. Pile: ' + s.pile) : 'Your turn: flip two doors.'));
+      buttons(g === 'hoard' && !s.bust ? '<button class="btn primary" data-ar="olbank"' + (s.pile > 0 ? '' : ' disabled') + '>Bank ' + s.pile + ' 🪙</button>' : '');
+    } else {
+      say(pre + themName + '’s turn…' + (g === 'hoard' && !s.bust ? ' Their pile: ' + s.pile : ''));
+      buttons('');
+    }
+  }
+  function olShare() {
+    var link = olLink(ol.code), text = 'Play ' + G[game.id].name + ' with me in Trapdoor Blitz! Table code ' + ol.code + ': ' + link;
+    if (navigator.share) navigator.share({ title: 'Trapdoor Blitz Arcade', text: text, url: link }).catch(function () {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { api.toast('Link copied. Send it to a friend!'); }, function () { api.toast('Table code: ' + ol.code); });
+    else api.toast('Table code: ' + ol.code);
+  }
+
   // ---------------------------------------------------------------- wiring
   $('ar-board').addEventListener('click', function (e) {
     var t = e.target.closest('.ar-t');
     if (!t || !game || game.over) return;
     var i = +t.dataset.i;
+    if (ol) { if (!t.disabled && ol.room && ol.room.s && ol.room.s.turn === ol.seat) olSend({ i: i }); return; }
     ({ hunt: huntTap, hoard: hoardTap, memory: memTap })[game.id](i);
   });
   $('ar-btns').addEventListener('click', function (e) {
     var b = e.target.closest('[data-ar]');
     if (!b || b.disabled) return;
     var a = b.dataset.ar;
+    if (a === 'olbank') { olSend({ bank: 1 }); return; }
+    if (a === 'rematch') { olRematch(); return; }
+    if (a === 'share') { olShare(); return; }
     if (a === 'bank' && game && game.turn === 'me' && game.pile > 0 && !busy) { buttons(''); bank(); }
     else if (a === 'again') open(game.id);
     else if (a === 'menu') { close(); menu(); }
@@ -293,15 +519,25 @@
       var g = G[k], s = st[k];
       return '<button class="wide-tile ar-pick" data-game="' + k + '"><span class="wt-ic">' + g.icon + '</span><span class="wt-t"><b>' + esc(g.name) + '</b><small>' + esc(g.desc) + '</small>' +
         '<small class="ar-rec">' + (s ? 'Won ' + s.w + ' of ' + s.p : 'New!') + ' · win +' + g.win + ' 🪙</small></span><span class="wt-go">▶</span></button>';
-    }).join('');
+    }).join('') +
+      '<div class="ar-online" id="ar-online"><b>🌐 Play a friend online</b><small>Open a table and send the code, or type a friend’s code.</small>' +
+      '<div class="ar-hostrow">' + Object.keys(G).map(function (k) { return '<button class="btn secondary sm" data-host="' + k + '">' + G[k].icon + ' ' + esc(G[k].name) + '</button>'; }).join('') + '</div>' +
+      '<div class="ar-joinrow"><input id="ar-join-code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE" aria-label="Friend’s table code"><button class="btn primary sm" data-join>Join</button></div></div>';
     $('modal-arcade').hidden = false;
   }
   $('arcade-list').addEventListener('click', function (e) {
+    var h = e.target.closest('[data-host]');
+    if (h) { host(h.dataset.host); return; }
+    if (e.target.closest('[data-join]')) { join($('ar-join-code').value); return; }
     var b = e.target.closest('[data-game]');
     if (!b) return;
     $('modal-arcade').hidden = true;
     open(b.dataset.game);
   });
   $('btn-arcade').addEventListener('click', menu);
-  root.__arcade = { open: open, get game() { return game; }, close: close };
+  $('arcade-list').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'ar-join-code') join(e.target.value); });
+  root.__arcadeJoin = join;
+  var inv = new URLSearchParams(location.search).get('arcade');
+  if (inv) setTimeout(function () { join(inv); }, 900);
+  root.__arcade = { open: open, get game() { return game; }, close: close, host: host, join: join, get online() { return ol; } };
 })(typeof window !== 'undefined' ? window : this);

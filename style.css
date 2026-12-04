@@ -2540,3 +2540,14 @@ html.lite .castle-bg .wall, html.lite .castle-bg .light { transform: none !impor
 .rl-done { opacity: 0.75; font-size: 13px !important; }
 .rl-small { margin: 0; font-size: 12px; opacity: 0.8; }
 .rl-builds .cp-t b small { font-weight: normal; opacity: 0.7; }
+
+/* ---------- 8.18: online Arcade duels ---------- */
+.ar-online { margin-top: 10px; padding: 10px; border-radius: 12px; background: rgba(255, 250, 230, 0.45); box-shadow: inset 0 0 0 1px rgba(110, 70, 25, 0.3); display: flex; flex-direction: column; gap: 6px; font-family: var(--ui); }
+.ar-online small { font-size: 12px; opacity: 0.8; }
+.ar-hostrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.ar-hostrow .btn.sm { flex: 1 1 120px; width: auto; font-size: 13px; }
+.ar-joinrow { display: flex; gap: 6px; }
+.ar-joinrow input { flex: 1; min-width: 0; font: 600 18px var(--ui); letter-spacing: 0.25em; text-transform: uppercase; text-align: center; padding: 8px; border-radius: 10px; border: 1px solid rgba(110, 70, 25, 0.45); background: #fffaf0; color: #3b2410; }
+.ar-joinrow .btn.sm { width: auto; flex: none; padding-left: 18px; padding-right: 18px; }
+.ar-online-tag { font-size: 0.55em; padding: 2px 8px; border-radius: 999px; background: #2f7a3b; color: #fff; vertical-align: middle; }
+.ar-code { width: 100%; text-align: center; font: 700 40px/1.1 var(--ui); letter-spacing: 0.3em; color: #ffe9a8; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4); }

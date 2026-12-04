@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.17.0)
+ * Trapdoor Blitz: Castle Edition (v8.18.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.17.0';
+  var APP_VERSION = '8.18.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -1871,6 +1871,7 @@ var FIREBASE_CONFIG = {
     netReady.then(function () {
       return withTimeout(net.get('rooms/' + code), 10000, 'finding the room');
     }).then(function (existing) {
+      if (existing && existing.arcade && !existing.players && window.__arcadeJoin) { window.__arcadeJoin(code); return; }
       if (!existing || !existing.players) throw new Error('Room ' + code + ' not found.');
       var seated = !!existing.players[myId];
       if (!seated && (existing.status !== 'lobby' || Object.keys(existing.players).length >= L.ROOM_MAX)) {
@@ -6719,7 +6720,8 @@ var FIREBASE_CONFIG = {
 
   // Shared hooks for the Arcade mini-games (arcade.js).
   window.TB_API = { profile: function () { return profile; }, ic: ic, sound: function (n) { if (Sound[n]) Sound[n](); },
-    addGold: function (n) { profile.purse += n; saveProfile(); applyCosmetics(); }, won: function () { lifeStats().arcade++; saveProfile(); }, burst: function (el) { FX.burstAt(el, 'gold', 40); } };
+    addGold: function (n) { profile.purse += n; saveProfile(); applyCosmetics(); },
+    net: function () { return mainNet; }, ready: function () { return mainReady; }, myId: function () { return myId; }, name: function () { return getName() || 'Knight'; }, toast: toast, won: function () { lifeStats().arcade++; saveProfile(); }, burst: function (el) { FX.burstAt(el, 'gold', 40); } };
   // Exposed for automated tests only.
   window.__tb = { get net() { return net; }, get room() { return room; }, get liveRoom() { return liveRoom; }, get myId() { return myId; }, get sel() { return sel; }, profile: profile,
     fx: { heroFall: heroFall, slowMo: slowMo, get heat() { return Sound.heat; } },

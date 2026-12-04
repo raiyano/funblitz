@@ -437,3 +437,21 @@ test('8.17 kingdom: seasons, ticking, taxes, raids, council', () => {
   const ev = L.councilFor('2026-12-04'); assert.deepEqual(L.councilFor('2026-12-04'), ev);
   const r3 = L.realmNew(0); assert.equal(L.councilApply(r3, { gold: -20, food: 25 }), -20); assert.equal(r3.food, 45);
 });
+
+test('8.18 online arcade: shared-state moves only for the player whose turn it is', () => {
+  const A = require('../arcade.js');
+  const h = A.onNew('hunt', () => 0.5, 0);
+  assert.equal(A.onMove('hunt', h, 1, { i: 0 }), null, 'not your turn');
+  const h1 = A.onMove('hunt', h, 0, { i: h.chest === 0 ? 1 : 0 });
+  assert.equal(h1.turn, 1); assert.equal(A.onMove('hunt', h1, 1, { i: h.chest }).win, 1);
+  const m = A.onNew('memory', Math.random, 1); const p = m.deck.indexOf(m.deck[0], 1);
+  const m2 = A.onMove('memory', A.onMove('memory', m, 1, { i: 0 }), 1, { i: p });
+  assert.deepEqual(m2.sc, [0, 1]); assert.equal(m2.turn, 1, 'a pair goes again');
+  const d = A.onNew('hoard', Math.random, 0), z = d.row.indexOf(0);
+  const d2 = A.onMove('hoard', d, 0, { i: z });
+  assert.equal(d2.bust, 1); assert.equal(d2.turn, 1);
+  assert.equal(A.onMove('hoard', d2, 1, { i: 0 }), null, 'new doors first');
+  assert.equal(A.onMove('hoard', d2, 1, { next: 1 }).bust, 0);
+  const g = d.row.findIndex(v => v > 0), d3 = A.onMove('hoard', A.onMove('hoard', d, 0, { i: g }), 0, { bank: 1 });
+  assert.equal(d3.sc[0], d.row[g]); assert.equal(d3.turn, 1);
+});
