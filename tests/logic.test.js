@@ -343,3 +343,27 @@ test('8.8 modes: fog of war, escort the king, siege', () => {
   const next = L.kingStep(4, '000000000', 9, [], () => 0);
   assert.ok([1, 7, 3, 5].indexOf(next) !== -1, 'the King walks to a neighbour');
 });
+
+test('8.10 arcade: treasure hunt, dragon hoard, memory duel rules', () => {
+  const A = require('../arcade.js');
+  assert.deepEqual(Object.keys(A.GAMES), ['hunt', 'hoard', 'memory']);
+  assert.equal(A.clue(12, 12), 'chest'); assert.equal(A.clue(11, 12), 'hot'); assert.equal(A.clue(6, 12), 'warm'); assert.equal(A.clue(0, 12), 'cold');
+  // clues narrow the field: hot at the centre leaves only its 4 neighbours
+  assert.deepEqual(A.huntCandidates({ 12: 'hot' }), [7, 11, 13, 17]);
+  let n = 3; const rng = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; };
+  assert.ok([7, 11, 13, 17].indexOf(A.huntBot({ 12: 'hot' }, 1, rng)) !== -1, 'a smart bot digs a possible door');
+  const row = A.hoardRow(rng);
+  assert.equal(row.length, 9); assert.equal(row.filter(v => v === 0).length, 2);
+  assert.ok(row.every(v => v >= 0 && v <= 5));
+  assert.equal(A.hoardBotBanks(5, 1, 26, 0), true, 'banks when the pile wins');
+  assert.equal(A.hoardBotBanks(3, 1, 0, 0), false);
+  assert.equal(A.hoardBotBanks(9, 3, 0, 20), false, 'braver when far behind');
+  const deck = A.memDeck(rng);
+  assert.equal(deck.length, 16);
+  const counts = {}; deck.forEach(c => counts[c] = (counts[c] || 0) + 1);
+  assert.ok(Object.values(counts).every(c => c === 2));
+  // knows a pair: plays it
+  const a = 0, b = deck.indexOf(deck[0], 1);
+  const seen = {}; seen[a] = 1; seen[b] = 1;
+  assert.deepEqual(A.memBot(deck, {}, seen, rng).sort((x, y) => x - y), [a, b].sort((x, y) => x - y));
+});

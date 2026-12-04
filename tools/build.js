@@ -6,7 +6,7 @@ const { minify } = require('terser');
 const csso = require('csso');
 const root = path.join(__dirname, '..');
 (async () => {
-  for (const f of ['game-logic.js', 'net.js', 'app.js']) {
+  for (const f of ['game-logic.js', 'net.js', 'app.js', 'arcade.js']) {
     const src = fs.readFileSync(path.join(root, f), 'utf8');
     const out = await minify(src, { compress: { passes: 2 }, mangle: true, format: { comments: false, ascii_only: false } });
     fs.writeFileSync(path.join(root, f.replace('.js', '.min.js')), out.code);

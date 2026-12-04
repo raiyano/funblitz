@@ -1,6 +1,12 @@
-# Trapdoor Blitz: Castle Edition (v8.9.0)
+# Trapdoor Blitz: Castle Edition (v8.10.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.10:
+- **Arcade** (Play tab): three quick sister games against Sir Botsworth, each paying gold for a win.
+  - ⛏️ **Treasure Hunt**: take turns digging a 5x5 field. Each dig says hot, warm or cold. First to find the chest wins.
+  - 🐉 **Dragon's Hoard**: push your luck. Open doors to grow a pile of gold, then bank it before you wake a dragon. First to 30 wins.
+  - 🎭 **Memory Duel**: flip two doors a turn to find pairs. A pair means you go again. Most pairs wins.
 
 New in 8.9:
 - **Simple mode** (Settings): bigger buttons and fewer extras, great for young players.
@@ -325,6 +331,7 @@ node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no wea
 node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers in Classic, level-up window
 node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic doors
 node tests/e2e-v82.js                   # 8.2: new heroes, talents, ultimate, Hardcore, Duel Arena
+node tests/e2e-v810.js                  # 8.10: the Arcade (Treasure Hunt, Dragon's Hoard, Memory Duel)
 node tests/e2e-v89.js                   # 8.9: simple mode, settings tabs, notifications, back button, guides, same-mode rematch
 node tests/e2e-v88.js                   # 8.8: fog of war, escort the king, siege
 node tests/e2e-v87.js                   # 8.7: gear, sets, upgrades, crafting, shop tools

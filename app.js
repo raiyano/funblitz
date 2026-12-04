@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.9.0)
+ * Trapdoor Blitz: Castle Edition (v8.10.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.9.0';
+  var APP_VERSION = '8.10.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -5709,6 +5709,9 @@ var FIREBASE_CONFIG = {
     }).catch(function () {});
   }
  
+  // Shared hooks for the Arcade mini-games (arcade.js).
+  window.TB_API = { profile: function () { return profile; }, ic: ic, sound: function (n) { if (Sound[n]) Sound[n](); },
+    addGold: function (n) { profile.purse += n; saveProfile(); applyCosmetics(); }, burst: function (el) { FX.burstAt(el, 'gold', 40); } };
   // Exposed for automated tests only.
   window.__tb = { get net() { return net; }, get room() { return room; }, get liveRoom() { return liveRoom; }, get myId() { return myId; }, get sel() { return sel; }, profile: profile,
     replayLink: function () { var log = myReplay(room); return log ? location.origin + location.pathname + '?local=1#replay=' + packReplay(log, room.winner) : null; } };

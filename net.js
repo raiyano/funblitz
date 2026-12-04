@@ -204,7 +204,7 @@
   LocalNet.prototype.reconnect = function () {};
  
   root.TrapdoorNet = {
-    VERSION: '8.9.0',
+    VERSION: '8.10.0',
     FirebaseNet: FirebaseNet,
     LocalNet: LocalNet
   };
