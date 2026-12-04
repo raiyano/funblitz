@@ -1,6 +1,19 @@
-# Trapdoor Blitz: Castle Edition (v8.14.0)
+# Trapdoor Blitz: Castle Edition (v8.15.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.15 (speed and reliability):
+- **Backups**: save a backup file, restore it, or roll back to the automatic daily backup (the last 3 days are kept on the device).
+- **Delete my data** (two taps): erases progress on this device and the Google save.
+- **Sync conflict helper**: if this device and your Google save both have progress, you choose: combine, keep this device, or keep the Google save.
+- **Install as an app** (Android/desktop prompt, iPhone instructions), **offline pack** for Play vs Computer without internet, and an **update prompt** when a new version is ready (never during a battle).
+- **Network indicator** (green/amber/red dot on the home bar) and a **Retry** button on error messages.
+- **Performance mode**: Auto / On / Off.
+- **Gold checks**: impossible numbers in a save are put right on load.
+- **Smarter computer knights**: Hard knights read your habits (if you keep picking the same kind of door, they trap it) and remember them between battles.
+- **Faster start**: alone in an online room for 20 seconds? One tap adds a computer knight and starts.
+- **Tidier rooms**: your old empty online room is removed, and a room left idle for 30 minutes closes itself.
+- Note: true server-side checks and an always-on bot server need a paid server (Firebase Blaze/Cloud Functions). Everything here runs in the browser instead.
 
 New in 8.14 (game extras):
 - **Turn by Turn** mode: no timer. Pick your doors, tap Lock in, and the round resolves when everyone is ready.
@@ -366,6 +379,7 @@ node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no wea
 node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers in Classic, level-up window
 node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic doors
 node tests/e2e-v82.js                   # 8.2: new heroes, talents, ultimate, Hardcore, Duel Arena
+node tests/e2e-v815.js                  # 8.15: backups, restore, perf, offline, sync helper, gold checks, delete
 node tests/e2e-v814.js                  # 8.14: turn mode, low tide, training, bestiary, roadmap, showcase
 node tests/e2e-v813.js                  # 8.13: portraits, hero falls, slow-mo, overlays, music, ambience
 node tests/e2e-v812.js                  # 8.12: logo, seals, soft clicks, piano, parallax, skies, winter

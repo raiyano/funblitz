@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.14.0';
+  var VERSION = '8.15.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -1319,6 +1319,19 @@
     return out;
   }
 
+  /** Puts impossible profile numbers right. Returns the names of the fields it fixed. */
+  function sanitizeProfile(p) {
+    var fixed = [];
+    function num(k, max) {
+      var v = p[k];
+      var ok = typeof v === 'number' && isFinite(v) && v >= 0 && v <= max && Math.floor(v) === v;
+      if (!ok && v !== undefined) { p[k] = Math.max(0, Math.min(max, Math.floor(+v || 0))); fixed.push(k); }
+    }
+    num('purse', 5000000); num('gems', 100000); num('xp', 10000000); num('games', 1000000); num('wins', 1000000);
+    if ((p.wins || 0) > (p.games || 0)) { p.games = p.wins; fixed.push('games'); }
+    return fixed;
+  }
+
   function checkWinner(scores, target) {
     target = target || 25;
     var ids = Object.keys(scores).filter(function (id) { return scores[id] >= target; });
@@ -1437,6 +1450,11 @@
                                     : byWorth.filter(function (i) { return i !== claimH; }).slice(3, 9);
         if (!pool.length) pool = restH;
         mv.trap = weighted(pool, 1.5);
+        // Habit reader: a rival who keeps claiming the same kind of door (e.g. always the 2nd richest) gets that door trapped.
+        if (typeof mem.lastRank === 'number' && (mem.claimSame || 0) > 0.45 && rng() < 0.6) {
+          var habit = byWorth[mem.lastRank];
+          if (typeof habit === 'number' && habit !== claimH && restH.indexOf(habit) !== -1) mv.trap = habit;
+        }
         var others = byWorth.filter(function (i) { return i !== claimH && i !== mv.trap; }).slice(0, 6);
         if (owned.indexOf('double') !== -1 && others.length && rng() < 0.7) {
           mv.card = 'double'; mv.trap2 = weighted(others, 1.5);
@@ -1676,6 +1694,7 @@
   }
 
   return {
+    sanitizeProfile: sanitizeProfile,
     PITY_EVERY: PITY_EVERY, gearDropPity: gearDropPity, DAILY_BONUS_CAP: DAILY_BONUS_CAP, DAILY_BONUS_PCT: DAILY_BONUS_PCT, dailyBonus: dailyBonus,
     DRILLS: DRILLS, drillDone: drillDone, LADDER: LADDER, LADDER_WINS: LADDER_WINS, ladderStep: ladderStep, PRESTIGE_TITLES: PRESTIGE_TITLES, prestigeTitle: prestigeTitle,
     roadmap: roadmap, bestiary: bestiary,

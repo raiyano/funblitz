@@ -402,3 +402,11 @@ test('8.14 extras: low tide, pity drops, daily bonus, drills, ladder, prestige t
   const secret = L.matchDeeds({ won: true, mode: 'reverse', score: 8, clash: 3, hour: 2, margin: 1 });
   ['lowtide', 'clashy', 'owl'].forEach(d => assert.ok(secret.indexOf(d) !== -1, d));
 });
+
+test('8.15 gold checks fix impossible saves', () => {
+  const p = { purse: -40, gems: 1e9, xp: 12.5, games: 2, wins: 5 };
+  const f = L.sanitizeProfile(p);
+  assert.equal(p.purse, 0); assert.equal(p.gems, 100000); assert.equal(p.xp, 12); assert.equal(p.games, 5);
+  assert.ok(f.indexOf('purse') !== -1 && f.indexOf('games') !== -1);
+  assert.deepEqual(L.sanitizeProfile({ purse: 10, gems: 2, xp: 50, games: 3, wins: 1 }), []);
+});

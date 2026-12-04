@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.14.0)
+ * Trapdoor Blitz: Castle Edition (v8.15.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.14.0';
+  var APP_VERSION = '8.15.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -63,7 +63,8 @@ var FIREBASE_CONFIG = {
   // Older / low-memory phones get a lighter look: fewer particles, no glow loops.
   var LITE = params.get('lite') === '1' || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
     (navigator.deviceMemory && navigator.deviceMemory <= 2) || document.documentElement.classList.contains('slow-net');
-  if (LITE) document.documentElement.classList.add('lite');
+  try { var perfPick = localStorage.getItem('tb-perf'); } catch (e) { perfPick = null; }
+  if ((LITE && perfPick !== 'off') || perfPick === 'on') document.documentElement.classList.add('lite');
   var configured = !/YOUR_/.test(FIREBASE_CONFIG.apiKey + FIREBASE_CONFIG.databaseURL);
   var forceLocal = params.get('local') === '1';
   var useLocal = !configured || forceLocal;
@@ -1908,8 +1909,9 @@ var FIREBASE_CONFIG = {
   // ------------------------------------------------------------ room lifecycle
   function enterRoom(code, watching) {
     roomCode = code;
+    if (!useLocal && net === mainNet) store('tb-lastroom', code);
     room = null;
-    botMem = {};
+    try { botMem = JSON.parse(store('tb-botmem') || '{}') || {}; } catch (e) { botMem = {}; }   // computer knights remember your habits between battles
     shownRound = 0; shownReveal = 0; shownMatch = null; shownHall = null; hudKey = '';
     seenEmote = {};
     var url = new URL(location.href);
@@ -2178,7 +2180,13 @@ var FIREBASE_CONFIG = {
       var p = per[id];
       if (!p) return;
       function ema(k, hit) { botMem[k] = typeof botMem[k] === 'number' ? botMem[k] * 0.7 + (hit ? 0.3 : 0) : (hit ? 0.8 : 0.2); }
-      if (p.claim != null) ema('claimTop', L.worthRank(rd, p.claim) < 4);
+      if (p.claim != null) {
+        var rk = L.worthRank(rd, p.claim);
+        ema('claimTop', rk < 4);
+        ema('claimSame', botMem.lastRank === rk);
+        botMem.lastRank = rk;
+      }
+      store('tb-botmem', JSON.stringify(botMem));
       if (p.trap != null) ema('trapTop', L.worthRank(rd, p.trap) < 4);
     });
   }
@@ -5360,6 +5368,20 @@ var FIREBASE_CONFIG = {
       if (typeof a === 'number' && typeof b === 'number') return Math.max(a, b);
       return b == null ? a : b;
     }
+    function syncDiffers(a, b) {
+      return (a.games || 0) > 0 && (b.games || 0) > 0 && ((a.wins || 0) !== (b.wins || 0) || (a.xp || 0) !== (b.xp || 0) || (a.purse || 0) !== (b.purse || 0));
+    }
+    /** Combine two saves: lists and owned things are joined, numbers keep the higher value. */
+    function bestOf(a, b) {
+      if (typeof a === 'number' && typeof b === 'number') return Math.max(a, b);
+      if (Array.isArray(a) || Array.isArray(b)) return merge(a, b);
+      if (a && b && typeof a === 'object' && typeof b === 'object') {
+        var o = {};
+        Object.keys(a).concat(Object.keys(b)).forEach(function (k) { o[k] = k in b ? (k in a ? bestOf(a[k], b[k]) : b[k]) : a[k]; });
+        return o;
+      }
+      return b === undefined ? a : b;
+    }
     function sync(u) {
       var path = 'profiles/' + u.uid;
       mainNet.get(path).then(function (remote) {
@@ -5367,6 +5389,21 @@ var FIREBASE_CONFIG = {
         var local = clean(profile);
         var name = store('tb-name') || '';
         var next = null;
+        if (remote && first && syncDiffers(local, remote)) {
+          // Sync conflict helper: both sides have real progress, so ask which to keep.
+          store('tb-uid', u.uid); ready = true;
+          askSync(local, remote, function (pick) {
+            var nx = pick === 'local' ? local : pick === 'remote' ? remote : bestOf(local, remote);
+            nx.fc = remote.fc || local.fc;
+            delete nx._n;
+            nx._t = Date.now();
+            store('tb-profile', JSON.stringify(nx));
+            mainNet.set('profiles/' + u.uid, nx).catch(function () {});
+            toast(pick === 'local' ? '📱 Kept this device’s progress.' : pick === 'remote' ? '☁️ Loaded your Google save.' : '✨ Combined both saves.');
+            setTimeout(function () { location.reload(); }, 900);
+          });
+          return;
+        }
         if (remote && first) { next = merge(local, remote); next.fc = remote.fc || local.fc; }
         else if (remote && (remote._t || 0) > (local._t || 0)) next = remote;
         store('tb-uid', u.uid);
@@ -6248,6 +6285,193 @@ var FIREBASE_CONFIG = {
     var a = profile.arcade || {};
     if (a.hunt && a.hunt.w && a.hoard && a.hoard.w && a.memory && a.memory.w && !profile.deeds.arcade) earnDeeds(['arcade']);
   }, 4000);
+
+  // ------------------------------------------------------------ 8.15: speed and reliability
+  // Sync conflict helper window.
+  function askSync(local, remote, done) {
+    function col(p, t) { return '<div class="sc-col"><b>' + t + '</b><span>Level ' + L.knightLevel(p.xp) + '</span><span>' + (p.wins || 0) + ' wins · ' + (p.games || 0) + ' games</span><span>' + (p.purse || 0) + ' 🪙 · ' + (p.gems || 0) + ' 💎</span></div>'; }
+    $('sync-cmp').innerHTML = col(local, '📱 This device') + col(remote, '☁️ Google save');
+    var m = $('modal-sync'), picked = false;
+    m.hidden = false;
+    m.onclick = function (e) {
+      var b = e.target.closest('[data-sync]');
+      if (!b || picked) return;
+      picked = true; m.hidden = true; done(b.dataset.sync);
+    };
+  }
+  window.__syncTest = { ask: askSync };
+
+  // Automatic daily backups on this device (the last 3 days), plus backup files.
+  (function autoBackup() {
+    var k = 'tb-bk-' + L.dayKey();
+    if (!store(k) && profile.games) {
+      store(k, JSON.stringify(profile));
+      var keys = []; for (var i = 0; i < localStorage.length; i++) { var kk = localStorage.key(i); if (/^tb-bk-/.test(kk)) keys.push(kk); }
+      keys.sort().slice(0, Math.max(0, keys.length - 3)).forEach(function (x) { try { localStorage.removeItem(x); } catch (e) {} });
+    }
+  })();
+  function backupData() { return JSON.stringify({ app: 'trapdoor-blitz', v: APP_VERSION, at: new Date().toISOString(), name: getName(), profile: profile }, null, 1); }
+  $('set-backup').addEventListener('click', function () {
+    var blob = new Blob([backupData()], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'trapdoor-blitz-backup-' + L.dayKey() + '.json';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    toast('💾 Backup saved. Keep the file somewhere safe.');
+  });
+  function restoreFrom(p, label) {
+    if (!p || typeof p !== 'object' || typeof p.wins !== 'number') { toast('That file isn’t a Trapdoor Blitz backup.'); return; }
+    p._t = Date.now();
+    store('tb-profile', JSON.stringify(p));
+    toast('📂 Restored ' + label + '. Reloading…');
+    setTimeout(function () { location.reload(); }, 800);
+  }
+  $('set-restore').addEventListener('click', function () {
+    var b = this;
+    var keys = []; for (var i = 0; i < localStorage.length; i++) { var kk = localStorage.key(i); if (/^tb-bk-/.test(kk) && kk !== 'tb-bk-' + L.dayKey()) keys.push(kk); }
+    keys.sort();
+    if (keys.length && !b.dataset.sure) {
+      b.dataset.sure = '1'; b.querySelector('b').textContent = 'From file';
+      toast('Tap “Load” again… or pick “Yesterday” below.');
+      var y = $('set-restore-y');
+      if (!y) { y = document.createElement('button'); y.className = 'set-row'; y.id = 'set-restore-y'; y.innerHTML = '<span>⏪ Restore the automatic backup<small>' + keys[keys.length - 1].slice(6) + '</small></span><b>Restore</b>'; b.parentNode.insertBefore(y, b.nextSibling);
+        y.addEventListener('click', function () { try { restoreFrom(JSON.parse(store(keys[keys.length - 1])), 'the backup from ' + keys[keys.length - 1].slice(6)); } catch (e) { toast('That backup could not be read.'); } }); }
+      return;
+    }
+    $('restore-file').click();
+  });
+  $('restore-file').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () { try { var d = JSON.parse(rd.result); if (d.name) store('tb-name', d.name); restoreFrom(d.profile || d, 'your backup file'); } catch (e) { toast('That file isn’t a Trapdoor Blitz backup.'); } };
+    rd.readAsText(f);
+    this.value = '';
+  });
+
+  // Delete my data (two taps).
+  $('set-delete').addEventListener('click', function () {
+    var b = this;
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.querySelector('b').textContent = 'Tap again'; setTimeout(function () { delete b.dataset.sure; b.querySelector('b').textContent = 'Delete'; }, 4000); return; }
+    var uid = store('tb-uid');
+    var gone = uid && mainNet && mainNet.remove ? mainNet.remove('profiles/' + uid).catch(function () {}) : Promise.resolve();
+    Promise.resolve(gone).then(function () {
+      try { if (window.firebase && firebase.auth) firebase.auth().signOut(); } catch (e) {}
+      var ks = []; for (var i = 0; i < localStorage.length; i++) { var kk = localStorage.key(i); if (/^tb-/.test(kk)) ks.push(kk); }
+      ks.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+      toast('🗑️ Your data was deleted. Starting fresh…');
+      setTimeout(function () { location.href = location.pathname + location.search; }, 1000);
+    });
+  });
+
+  // Performance mode: Auto / On / Off.
+  function paintPerf() {
+    var v = store('tb-perf') || 'auto';
+    $('set-perf').querySelector('b').textContent = { auto: 'Auto' + (LITE ? ' (on)' : ''), on: 'On', off: 'Off' }[v];
+    $('set-perf').classList.toggle('on', v === 'on' || (v === 'auto' && LITE));
+  }
+  $('set-perf').addEventListener('click', function () {
+    var order = ['auto', 'on', 'off'], v = order[(order.indexOf(store('tb-perf') || 'auto') + 1) % 3];
+    store('tb-perf', v);
+    document.documentElement.classList.toggle('lite', v === 'on' || (v === 'auto' && LITE));
+    paintPerf();
+    toast(v === 'on' ? '⚡ Performance mode on: fewer effects.' : v === 'off' ? 'Performance mode off: all effects.' : 'Performance mode: automatic.');
+  });
+  paintPerf();
+
+  // Install as an app.
+  var installEvt = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; $('set-install').hidden = false; });
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  if (!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) $('set-install').hidden = false;
+  $('set-install').addEventListener('click', function () {
+    if (installEvt) { installEvt.prompt(); installEvt.userChoice.then(function (c) { if (c && c.outcome === 'accepted') { $('set-install').hidden = true; toast('📲 Installed! Find Trapdoor Blitz on your home screen.'); } }); installEvt = null; }
+    else toast('📲 On iPhone: tap the Share button, then “Add to Home Screen”.');
+  });
+  window.addEventListener('appinstalled', function () { $('set-install').hidden = true; });
+
+  // Offline pack: keep fonts, pictures and every game file on this device.
+  function paintOffline() { var ok = store('tb-offline') === APP_VERSION; $('set-offline').querySelector('b').textContent = ok ? 'Ready ✓' : 'Download'; $('set-offline').classList.toggle('on', ok); }
+  $('set-offline').addEventListener('click', function () {
+    if (!('caches' in window)) { toast('This browser can’t keep an offline copy.'); return; }
+    var b = this.querySelector('b'); b.textContent = 'Saving…';
+    var files = ['./', './index.html', './style.min.css?v=' + APP_VERSION, './game-logic.min.js?v=' + APP_VERSION, './net.min.js?v=' + APP_VERSION,
+      './app.min.js?v=' + APP_VERSION, './arcade.min.js?v=' + APP_VERSION, './manifest.webmanifest', './icon-192.png', './icon-512.png', './og-image.jpg'];
+    Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"][href^="https://fonts"]'), function (l) { files.push(l.href); });
+    caches.open('tb-offline').then(function (c) {
+      return Promise.all(files.map(function (f) { return fetch(f, { mode: /^https?:/.test(f) && f.indexOf(location.origin) !== 0 ? 'no-cors' : 'same-origin' }).then(function (r) { return c.put(f, r); }).catch(function () {}); }));
+    }).then(function () { store('tb-offline', APP_VERSION); paintOffline(); toast('📦 Offline pack ready. Play vs Computer works without internet.'); })
+      .catch(function () { b.textContent = 'Try again'; });
+  });
+  paintOffline();
+
+  // Network indicator: green when connected, amber when slow, red when offline.
+  var netState = 'ok';
+  function paintNet() {
+    var d = $('net-dot'); if (!d) return;
+    var st = !navigator.onLine ? 'off' : (!useLocal && !dbConnected && everConnectedFlag()) ? 'slow' : 'ok';
+    if (st === netState && d.dataset.s) return;
+    netState = st; d.dataset.s = st;
+    d.title = st === 'ok' ? 'Connected' : st === 'slow' ? 'Reconnecting…' : 'Offline: Play vs Computer still works';
+    if (st === 'off') toast('📴 You’re offline. Play vs Computer still works.');
+  }
+  function everConnectedFlag() { try { return !!everConnected; } catch (e) { return false; } }
+  window.addEventListener('online', paintNet); window.addEventListener('offline', paintNet);
+  setInterval(paintNet, 3000); paintNet();
+
+  // Update prompt: the service worker checks for a new version in the background.
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller !== undefined) {
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener && navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController) { hadController = true; return; }
+      if (room && room.status === 'playing') return;        // never interrupt a battle
+      $('update-bar').hidden = false;
+    });
+    setInterval(function () { navigator.serviceWorker.getRegistration && navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {}); }, 30 * 60 * 1000);
+  }
+  $('update-go').addEventListener('click', function () { location.reload(); });
+  $('update-x').addEventListener('click', function () { $('update-bar').hidden = true; });
+
+  // Old room cleanup: the last online room you made is removed once nobody is in it.
+  (function cleanupOldRoom() {
+    var last = store('tb-lastroom');
+    if (!last || useLocal || !mainNet || !mainNet.get) return;
+    setTimeout(function () {
+      if (roomCode === last) return;
+      mainNet.get('rooms/' + last).then(function (r) {
+        if (!r) { store('tb-lastroom', ''); return; }
+        var anyone = Object.keys(r.players || {}).some(function (id) { var p = r.players[id]; return p && !p.bot && p.online; });
+        if (!anyone && r.hostId === myId) { mainNet.remove('rooms/' + last); mainNet.remove('moves/' + last); store('tb-lastroom', ''); }
+      }).catch(function () {});
+    }, 4000);
+  })();
+
+  // Session timeout: a room left waiting for 30 minutes closes itself.
+  var idleAt = Date.now();
+  ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { idleAt = Date.now(); }, true); });
+  setInterval(function () {
+    if (!roomCode || !room || room.status === 'playing') return;
+    if (Date.now() - idleAt > 30 * 60 * 1000) { leaveRoom(); toast('⏰ You were away for a while, so the room was closed.'); idleAt = Date.now(); }
+  }, 60 * 1000);
+
+  // Faster matchmaking: waiting alone in an online room offers a one-tap start against the computer.
+  setInterval(function () {
+    var b = $('btn-quickfill'); if (!b) return;
+    var r = room;
+    var alone = r && r.status === 'lobby' && !isSolo() && roomIds(r).length === 1 && r.hostId === myId;
+    if (!alone) { b.hidden = true; b._since = 0; return; }
+    b._since = b._since || Date.now();
+    b.hidden = Date.now() - b._since < 20000;
+  }, 1000);
+  $('btn-quickfill').addEventListener('click', function () {
+    this.hidden = true;
+    $('btn-add-bot').click();
+    setTimeout(function () { if (!$('btn-ready').disabled) $('btn-ready').click(); }, 600);
+  });
+
+  // Gold checks: impossible numbers (from a broken save or tampering) are put right.
+  (function goldCheck() {
+    var fixed = L.sanitizeProfile(profile);
+    if (fixed.length) { diag('check', 'profile fixed: ' + fixed.join(', ')); saveProfile(); }
+  })();
 
   // Shared hooks for the Arcade mini-games (arcade.js).
   window.TB_API = { profile: function () { return profile; }, ic: ic, sound: function (n) { if (Sound[n]) Sound[n](); },
