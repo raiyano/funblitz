@@ -34,7 +34,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '8.1.0';
+    var BUILD = '8.2.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -165,7 +165,7 @@
   <link rel="preconnect" href="https://fun-blitz-default-rtdb.firebaseio.com" crossorigin>
   <!-- Fonts load without blocking the first paint. -->
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=8.1.0">
+  <link rel="stylesheet" href="style.css?v=8.2.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -340,7 +340,7 @@
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v8.1.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v8.2.0</span></p>
       </div>
       <nav class="tabbar" id="tabbar" aria-label="Main menu">
         <button class="tab on" data-tab="play"><span>⚔️</span>Play</button>
@@ -434,6 +434,7 @@
 
       <div class="tray">
         <button class="abil-btn" id="btn-ability" hidden></button>
+        <button class="ult-btn" id="btn-ult" hidden aria-label="Ultimate: Thunder Gold"></button>
         <div class="cards" id="cards" aria-label="Power-up cards"></div>
         <button class="emote-toggle team-toggle" id="team-toggle" aria-label="Talk to your teammate" hidden>📣</button>
         <div class="emotes team-chat" id="team-chat" hidden>
@@ -450,6 +451,7 @@
           <button data-e="2" aria-label="Mercy">😱</button>
           <button data-e="3" aria-label="Feel my wrath">🔥</button>
           <button data-e="4" aria-label="Well fought">🤝</button>
+          <button data-e="5" id="emote-hero" aria-label="Hero shout">🤺</button>
           <div class="throw-row"><small>Throw at a rival</small>
             <button data-s="0" aria-label="Throw a tomato">🍅</button>
             <button data-s="1" aria-label="Throw an egg">🥚</button>
@@ -551,7 +553,9 @@
           <ul>
             <li>Pick your hero in <b>Kingdom → My Hero</b>. Its power is the button at the bottom left, ready every 4 rounds.</li>
             <li><b>Classic has no powers</b>: no cards, no hero powers. Pure skill.</li>
-            <li>Powers open as you level up: 🔦 Knight (2), 💸 Thief (3), 🧊 Mage (4), 🎯 Archer (5), 🧪 Alchemist (6).</li>
+            <li>Powers open as you level up: 🔦 Knight (2), 💸 Thief (3), 🧊 Mage (4), 🎯 Archer (5), 🧪 Alchemist (6), 🪦 Necromancer (7), 🌟 Paladin (8).</li>
+            <li>🌩️ <b>Ultimate</b> (level 8): fills one notch per round. When full, tap it and a safe claim pays triple.</li>
+            <li>In My Hero you can read each hero’s story, buy <b>talents</b> and <b>upgrade your cards</b> with gold.</li>
             <li>Cards open too: 🛡️ Shield (2), 🔭 Scout (3), 🪤 Double Trap (4), ✨ Gold Rush (5).</li>
             <li>See every power with its icon in <b>Kingdom → Powers Book</b>.</li>
           </ul>
@@ -563,6 +567,8 @@
             <li>⏱️ <b>Speed Blitz</b>: only 3 seconds to pick!</li>
             <li>🚩 <b>Capture the Flag</b>: each player has a coloured flag door. Claim 2 rival flags to win. Trap your own flag to guard it.</li>
             <li>🔥 <b>Battle Royale</b>: the edge of the board closes every 3 rounds. Richest player at the end wins.</li>
+            <li>❤️ <b>Hardcore</b>: one life. Step on one trap and you’re out. Last one standing wins.</li>
+            <li>🥊 <b>Duel Arena</b>: 1 vs 1 on a tiny 3×3 board, a fresh one every round.</li>
             <li><b>Best of 3</b> · <b>Chaos</b>: lots of mystery doors · <b>Marathon</b> to 40.</li>
             <li>🐲 <b>Boss Raid</b>: everyone vs a giant boss.</li>
             <li>🤝 <b>Teams</b>: 2 vs 2, shared gold (needs 4 players).</li>
@@ -648,6 +654,10 @@
       <h4 class="set-h">Look</h4>
       <div class="chips" id="look-chips"></div>
       <p class="modal-sub small">More looks in the Shop (Heroes tab).</p>
+      <h4 class="set-h">Talents for your hero</h4>
+      <div class="talents" id="talent-list"></div>
+      <h4 class="set-h">Card upgrades</h4>
+      <div class="talents" id="cardup-list"></div>
     </div>
   </div>
 
@@ -861,8 +871,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=8.1.0"></script>
-  <script src="net.js?v=8.1.0"></script>
-  <script src="app.js?v=8.1.0"></script>
+  <script src="game-logic.js?v=8.2.0"></script>
+  <script src="net.js?v=8.2.0"></script>
+  <script src="app.js?v=8.2.0"></script>
 </body>
 </html>

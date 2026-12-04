@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.1.0';
+  var VERSION = '8.2.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -31,10 +31,32 @@
     thief:  { id: 'thief', name: 'Thief', icon: '🗡️', abIcon: '💸', ab: 'steal', abName: 'Pickpocket', desc: 'Safe claim? Steal 3 gold from the richest rival' },
     mage:   { id: 'mage', name: 'Mage', icon: '🔮', abIcon: '🧊', ab: 'freeze', abName: 'Frost', desc: 'Freeze a door: nobody can use it this round' },
     archer: { id: 'archer', name: 'Archer', icon: '🏹', abIcon: '🎯', ab: 'arrow', abName: 'Long Shot', desc: 'Claim a second door from afar this round' },
-    alchemist: { id: 'alchemist', name: 'Alchemist', icon: '⚗️', abIcon: '🧪', ab: 'transmute', abName: 'Transmute', desc: 'Caught in a trap? Turn it into gold instead' }
+    alchemist: { id: 'alchemist', name: 'Alchemist', icon: '⚗️', abIcon: '🧪', ab: 'transmute', abName: 'Transmute', desc: 'Caught in a trap? Turn it into gold instead' },
+    necro: { id: 'necro', name: 'Necromancer', icon: '🦇', abIcon: '🪦', ab: 'drain', abName: 'Soul Drain', desc: 'If your trap catches a rival this round, you take the gold they lose' },
+    paladin: { id: 'paladin', name: 'Paladin', icon: '🦁', abIcon: '🌟', ab: 'aegis', abName: 'Holy Aegis', desc: 'A holy shield: traps can’t hurt your claim this round' }
   };
-  var HERO_IDS = ['knight', 'thief', 'mage', 'archer', 'alchemist'];
-  function abilityReady(last, n) { return typeof last !== 'number' || n - last >= ABILITY_EVERY; }
+  var HERO_IDS = ['knight', 'thief', 'mage', 'archer', 'alchemist', 'necro', 'paladin'];
+  // A short story for each hero (shown on the My Hero page).
+  var HERO_STORY = {
+    knight: 'Sir Brannock guarded the castle gate for twenty winters. He sleeps with one eye open and has never missed a trap.',
+    thief: 'Nobody knows the Thief’s real name. She grew up in the castle cellars, and she can lift a purse without a sound.',
+    mage: 'The Mage studied ice magic in the north tower. One flick of her wand and a door is frozen solid.',
+    archer: 'Raised in the forest beyond the moat, the Archer can hit a coin across the great hall.',
+    alchemist: 'The Alchemist’s workshop smells of smoke and sulphur. He once turned a trap into a pile of gold, and he’s been doing it ever since.',
+    necro: 'The Necromancer lives in the crypt under the chapel. When a rival falls into a trap, the bats bring their gold to her.',
+    paladin: 'The Paladin swore an oath to protect the realm. Her shining shield has turned away a thousand traps.'
+  };
+  // One extra emote per hero.
+  var HERO_EMOTE = { knight: ['🤺', 'For honour!'], thief: ['🗡️', 'Mine now!'], mage: ['🔮', 'Freeze!'], archer: ['🏹', 'Bullseye!'],
+    alchemist: ['⚗️', 'Eureka!'], necro: ['🦇', 'Rise!'], paladin: ['🦁', 'By the light!'] };
+  // Talents: two upgrades per hero, bought with gold once the hero is levelled up.
+  var TALENTS = {
+    swift: { id: 'swift', name: 'Swift Power', icon: '⏩', desc: 'Your hero power is ready every 3 rounds instead of 4', heroLv: 3, price: 150 },
+    mighty: { id: 'mighty', name: 'Mighty Power', icon: '💪', desc: '+1 gold on any round you use your power and claim safely', heroLv: 6, price: 300 }
+  };
+  function abilityReady(last, n, every) { return typeof last !== 'number' || n - last >= (every || ABILITY_EVERY); }
+  // Ultimate: charges one point per round played; at full charge a safe claim pays triple.
+  var ULT_CHARGE = 8;
 
   // Weekly events: one per week for everyone, picked from the date.
   var EVENTS = {
@@ -75,10 +97,12 @@
     speed:   { id: 'speed', name: 'Speed Blitz', desc: '3-second rounds! First to 15 gold', target: 15, penalty: 3, roundMs: 3000 },
     royale:  { id: 'royale', name: 'Battle Royale', desc: 'The edge of the board closes every 3 rounds. Richest knight at the end wins', target: 99, penalty: 3, royale: true },
     ctf:     { id: 'ctf', name: 'Capture the Flag', desc: 'Each knight has a flag door. Claim 2 rival flags (or reach 30 gold) to win. Trap your own flag to guard it!', target: 30, penalty: 3, ctf: true },
+    hardcore:{ id: 'hardcore', name: 'Hardcore', desc: 'One life! Fall in a single trap and you’re out. Last knight standing (or first to 20) wins', target: 20, penalty: 3, hardcore: true },
+    arena:   { id: 'arena', name: 'Duel Arena', desc: '1 vs 1 on a tiny 3×3 board, a fresh one every round. First to 15', target: 15, penalty: 3, arena: true },
     climb:   { id: 'climb', name: 'Castle Climb', desc: 'Story battle', target: 15, penalty: 3, hidden: true },
     raid:    { id: 'raid', name: 'Boss Raid', desc: 'All knights together vs a giant boss. Drain its HP before it hoards 25 gold', target: 25, penalty: 3, raid: true }
   };
-  var MODE_IDS = ['classic', 'quick', 'speed', 'sudden', 'bo3', 'chaos', 'marathon', 'ctf', 'royale', 'raid', 'teams', 'tourney'];
+  var MODE_IDS = ['classic', 'quick', 'speed', 'sudden', 'bo3', 'chaos', 'marathon', 'ctf', 'royale', 'hardcore', 'arena', 'raid', 'teams', 'tourney'];
   var FLAG_BONUS = 8, FLAGS_TO_WIN = 2;
 
   // ---------------------------------------------------------- knight level: unlocks battle modes
@@ -92,10 +116,18 @@
   }
   /** XP needed to reach a level. */
   function levelXP(lv) { return lv <= KNIGHT_XP.length ? KNIGHT_XP[lv - 1] : KNIGHT_XP[KNIGHT_XP.length - 1] + (lv - KNIGHT_XP.length) * 100; }
-  var MODE_LEVEL = { classic: 1, quick: 2, speed: 2, sudden: 3, bo3: 3, chaos: 4, ctf: 4, marathon: 5, royale: 5, raid: 6, teams: 6, tourney: 7 };
+  var MODE_LEVEL = { classic: 1, quick: 2, speed: 2, sudden: 3, bo3: 3, chaos: 4, ctf: 4, marathon: 5, royale: 5, raid: 6, teams: 6, arena: 6, tourney: 7, hardcore: 7 };
   // Powers open with levels too (never in Classic).
   var CARD_LEVEL = { shield: 2, scout: 3, double: 4, rush: 5 };
-  var HERO_LEVEL = { knight: 2, thief: 3, mage: 4, archer: 5, alchemist: 6 };
+  var HERO_LEVEL = { knight: 2, thief: 3, mage: 4, archer: 5, alchemist: 6, necro: 7, paladin: 8 };
+  var ULT_LEVEL = 8;
+  // Card upgrades (bought with gold): each card gets stronger.
+  var CARD_UP = {
+    shield: { name: 'Shield+', desc: 'Also +1 gold when it blocks a trap', price: 120 },
+    scout: { name: 'Scout+', desc: 'Shows every rival trap, not just one', price: 120 },
+    double: { name: 'Double Trap+', desc: '+1 gold for each knight your traps catch', price: 150 },
+    rush: { name: 'Gold Rush+', desc: 'A safe claim pays triple instead of double', price: 200 }
+  };
   // Magic doors open with levels as well (they appear in every mode except Classic).
   var MAGIC = {
     ward:  { id: 'ward', name: 'Ward Door', icon: '🔰', desc: 'Traps don’t work on this door' },
@@ -112,7 +144,7 @@
   /** Everything a level brings: { modes: [...], cards: [...], heroes: [...] }. */
   function levelRewards(lv) {
     function at(map) { return Object.keys(map).filter(function (k) { return map[k] === lv; }); }
-    return { modes: at(MODE_LEVEL), cards: at(CARD_LEVEL), heroes: at(HERO_LEVEL), magic: at(MAGIC_LEVEL) };
+    return { modes: at(MODE_LEVEL), cards: at(CARD_LEVEL), heroes: at(HERO_LEVEL), magic: at(MAGIC_LEVEL), ult: lv === ULT_LEVEL };
   }
   function modeOpen(id, lv) { return (lv || 1) >= (MODE_LEVEL[id] || 1); }
   /** Modes that open at exactly this level. */
@@ -335,7 +367,23 @@
       story: 'The King’s three champions stand before the throne. Outwit all three.' },
     { id: 8, name: 'The Tower Top', icon: '🐲', target: 30, map: 'tower', event: 'dragon',
       boss: [{ name: 'The Dragon Lord', level: 'hard', hero: 'mage', style: 'topTrap' }],
-      story: 'At the top of the tower waits the Dragon Lord, with his dragon curled on a door. Win, and the castle is yours.' }
+      story: 'At the top of the tower waits the Dragon Lord, with his dragon curled on a door. Win, and the castle is yours.' },
+    // ---- Chapter 2: The Sunken Keep
+    { id: 9, chapter: 2, name: 'The Flooded Stair', icon: '🌊', target: 25, map: 'moat', event: null, hazard: 'ghost',
+      boss: [{ name: 'Drowned Sir Mort', level: 'normal', hero: 'necro' }],
+      story: 'Chapter 2 begins. Below the castle lies a sunken keep, and a ghost drifts over its flooded stair.' },
+    { id: 10, chapter: 2, name: 'The Bomb Works', icon: '💣', target: 25, map: 'dungeon', event: null, hazard: 'bomb',
+      boss: [{ name: 'Boomer Bess', level: 'hard', hero: 'archer', style: 'cheap' }, { name: 'Fuse', level: 'normal', hero: 'thief' }],
+      story: 'Barrels of black powder line the walls. Boomer Bess loves a big bang. Mind your step.' },
+    { id: 11, chapter: 2, name: 'The Lava Forge', icon: '🌋', target: 30, map: 'hall', event: null, hazard: 'lava',
+      boss: [{ name: 'The Forge Master', level: 'hard', hero: 'alchemist', style: 'topTrap' }],
+      story: 'Molten rock creeps across the forge floor. The Forge Master turns every trap into gold.' },
+    { id: 12, chapter: 2, name: 'The Crypt', icon: '🪦', target: 30, map: 'tower', event: 'dragon', hazard: 'ghost',
+      boss: [{ name: 'The Bone Queen', level: 'hard', hero: 'necro', style: 'topTrap' }, { name: 'Lord Rattle', level: 'hard', hero: 'mage' }],
+      story: 'The Bone Queen and her servant guard the crypt. Her traps drain your gold into her purse.' },
+    { id: 13, chapter: 2, name: 'The Drowned Throne', icon: '🔱', target: 35, map: 'moat', event: 'frost', hazard: 'all',
+      boss: [{ name: 'The Sunken King', level: 'hard', hero: 'paladin', style: 'topTrap' }, { name: 'Sir Kelp', level: 'hard', hero: 'archer' }, { name: 'Dame Brine', level: 'hard', hero: 'thief' }],
+      story: 'The Sunken King sits on a throne of coral, surrounded by every danger of the keep. Win, and the sunken keep is yours.' }
   ];
   /** Stars for a won floor: 1 win, 2 win by 10+, 3 win without hitting a trap or curse. */
   function climbStars(won, margin, hit) { return !won ? 0 : hit === 0 ? 3 : margin >= 10 ? 2 : 1; }
@@ -590,7 +638,9 @@
     var heroes = opts.heroes || {};
     var abil = opts.abil || {};
     var n = rd.n || 1;
-    function canUse(id, ab) { var h = HEROES[heroes[id]]; return !!h && h.ab === ab && abilityReady(abil[id], n); }
+    var every = opts.every || {}, up = opts.cardUp || {}, mighty = opts.mighty || {};
+    function hasUp(id, c) { return (up[id] || '').split(',').indexOf(c) !== -1; }
+    function canUse(id, ab) { var h = HEROES[heroes[id]]; return !!h && h.ab === ab && abilityReady(abil[id], n, every[id]); }
     // A mage's frost only counts if that mage's ability was ready.
     var frost = rd.frozen && typeof rd.frozen.i === 'number' && canUse(rd.frozen.by, 'freeze') ? rd.frozen : null;
     var blocked = (rd.ice || []).concat(rd.lava || []);
@@ -628,7 +678,7 @@
       var teams = opts.teams || null;
       var trappers = ids.filter(function (o) { return o !== id && (!teams || teams[o] !== teams[id]) && (m[o].trap === c || m[o].trap2 === c); });
       if (trappers.length && magic[c] === 'ward') { r.warded = true; trappers = []; }
-      if (trappers.length && m[id].card === 'shield') {
+      if (trappers.length && (m[id].card === 'shield' || m[id].ab === 'aegis')) {
         r.shielded = true;
       } else if (trappers.length) {
         r.outcome = 'trapped';
@@ -650,7 +700,7 @@
       r.crown = c === rd.crown;
       r.chest = c === rd.chest;
       r.cursed = (rd.kinds || '').charAt(c) === 'c' && c !== rd.chest;
-      if (m[id].card === 'rush' && !r.cursed && base > 0) { base *= RUSH_MULT; r.rush = true; }
+      if (m[id].card === 'rush' && !r.cursed && base > 0) { base *= hasUp(id, 'rush') ? 3 : RUSH_MULT; r.rush = true; }
       if (r.cursed || base <= 0) {
         r.outcome = r.cursed ? 'cursed' : 'claim';
         r.delta = base;
@@ -686,6 +736,30 @@
       res[rich].robbed += amt; res[rich].delta -= amt;
     });
     var penaltyOf = penalty;
+    // Shield+ bonus gold (bonus was set while blocking).
+    ids.forEach(function (id) { var r = res[id]; if (r.shielded && m[id].card === 'shield' && hasUp(id, 'shield') && r.outcome === 'claim') r.delta += 1; });
+    // Double Trap+: +1 per catch.
+    ids.forEach(function (id) { if (m[id].card === 'double' && hasUp(id, 'double') && res[id].caught) res[id].delta += res[id].caught; });
+    // Necromancer's Soul Drain: take the gold your trap made rivals lose.
+    ids.forEach(function (id) {
+      var r = res[id];
+      if (r.ab !== 'drain') return;
+      var got = 0;
+      ids.forEach(function (o) { if (res[o].trappedBy.indexOf(id) !== -1) got += penalty; });
+      if (!got) { r.ab = null; return; }
+      r.drained = got; r.delta += got;
+    });
+    // Paladin's aegis only counts as used when it blocked something.
+    ids.forEach(function (id) { if (res[id].ab === 'aegis' && !res[id].shielded) res[id].ab = null; });
+    // Ultimate: a safe claim pays triple.
+    ids.forEach(function (id) {
+      var r = res[id];
+      if (!(opts.ult || {})[id]) return;
+      r.ult = true;
+      if (r.outcome === 'claim' && r.delta > 0) { r.ultGain = r.delta * 2; r.delta *= 3; }
+    });
+    // Mighty Power talent.
+    ids.forEach(function (id) { var r = res[id]; if (mighty[id] && r.ab && r.outcome === 'claim' && r.delta > 0) { r.delta += 1; r.mighty = true; } });
     // Magic doors (not in Classic): teleport, chain, ice and thief.
     ids.forEach(function (id) {
       var r = res[id], c = r.claim;
@@ -845,6 +919,8 @@
     if (opts.hero === 'thief' && opts.abilityReady) mv0.ab = 'steal';
     if (opts.hero === 'knight' && opts.abilityReady && rng() < 0.5) mv0.ab = 'vigil';
     if (opts.hero === 'alchemist' && opts.abilityReady) mv0.ab = 'transmute';
+    if (opts.hero === 'necro' && opts.abilityReady && mv0.trap != null && rng() < 0.6) mv0.ab = 'drain';
+    if (opts.hero === 'paladin' && opts.abilityReady && rng() < 0.5) mv0.ab = 'aegis';
     if (opts.hero === 'archer' && opts.abilityReady && rng() < 0.6) {
       var far = open.filter(function (i) { return i !== mv0.claim && i !== mv0.trap && i !== mv0.trap2 && i !== rd.ghost; });
       if (far.length) { mv0.ab = 'arrow'; mv0.claim2 = far[Math.floor(rng() * far.length)]; }
@@ -1128,6 +1204,7 @@
     FLAG_BONUS: FLAG_BONUS, FLAGS_TO_WIN: FLAGS_TO_WIN, HAZARDS: HAZARDS, HAZARD_IDS: HAZARD_IDS, BOMB_GAIN: BOMB_GAIN, BOMB_HURT: BOMB_HURT,
     RARITY: RARITY, rarityOf: rarityOf, GEMS_PER_LEVEL: GEMS_PER_LEVEL, GEMS_QUEST: GEMS_QUEST, dailyDeals: dailyDeals, dealPrice: dealPrice,
     MAGIC: MAGIC, MAGIC_IDS: MAGIC_IDS, MAGIC_LEVEL: MAGIC_LEVEL, magicOpen: magicOpen,
+    HERO_STORY: HERO_STORY, HERO_EMOTE: HERO_EMOTE, TALENTS: TALENTS, ULT_CHARGE: ULT_CHARGE, ULT_LEVEL: ULT_LEVEL, CARD_UP: CARD_UP,
     CARD_LEVEL: CARD_LEVEL, HERO_LEVEL: HERO_LEVEL, cardsOpen: cardsOpen, heroOpen: heroOpen, levelRewards: levelRewards,
     KNIGHT_XP: KNIGHT_XP, knightLevel: knightLevel, levelXP: levelXP, MODE_LEVEL: MODE_LEVEL, modeOpen: modeOpen, modesAt: modesAt,
     UNLOCK_COST: UNLOCK_COST, unlockCost: unlockCost,

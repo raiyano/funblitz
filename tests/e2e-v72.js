@@ -46,7 +46,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.click('#btn-ready');
   await S.waitForSelector('#screen-vote.active');
   await S.waitForTimeout(1500);
-  assert.equal(await S.locator('.mode-card.locked').count(), 11);
+  assert.equal(await S.locator('.mode-card.locked').count(), 13);
   await S.click('.mode-card[data-mode="raid"]');
   assert.ok(!((await room()).vote.picks || {})[await S.evaluate(() => window.__tb.myId)], 'locked mode cannot be voted');
   await shot('v72-03-vote-locked');

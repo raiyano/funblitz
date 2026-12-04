@@ -259,7 +259,7 @@ test('7.1 hazards: bomb, ghost; flags; royale rings', () => {
   assert.equal(lava.length, 2); assert.ok(L.gridNeighbors(12, 25).includes(lava[1]));
   const lv = r2({ a: { claim: 12 }, b: { claim: 3 } }, { lava: [12] });
   assert.equal(lv.perPlayer.a.claim, null, 'lava doors cannot be claimed');
-  assert.equal(L.MODE_IDS.length, 12); assert.equal(L.HERO_IDS.length, 5);
+  assert.ok(L.MODE_IDS.length >= 12); assert.ok(L.HERO_IDS.length >= 5);
 });
 
 test('8.1 magic doors, levels, gems and daily deals', () => {
@@ -278,4 +278,21 @@ test('8.1 magic doors, levels, gems and daily deals', () => {
   assert.equal(deals.length, 4); assert.deepEqual(deals, L.dailyDeals(new Date(2026, 11, 4)));
   assert.equal(L.dealPrice({ gems: 100 }, 0.3).gems, 70);
   assert.equal(L.rarityOf(L.shopItem('dance', 'phoenix')), 'legendary');
+});
+
+test('8.2 new heroes, ultimate, card upgrades, modes, chapter 2', () => {
+  const dr = r2({ a: { claim: 0, trap: 3, ab: 'drain' }, b: { claim: 3 } }, {}, { heroes: { a: 'necro' } });
+  assert.equal(dr.perPlayer.a.drained, 3); assert.equal(dr.perPlayer.a.delta, 1 + 3);
+  const ag = r2({ a: { claim: 3, ab: 'aegis' }, b: { claim: 0, trap: 3 } }, {}, { heroes: { a: 'paladin' } });
+  assert.ok(ag.perPlayer.a.shielded); assert.equal(ag.perPlayer.a.delta, 4);
+  const ul = r2({ a: { claim: 3 }, b: { claim: 0 } }, {}, { ult: { a: 1 } });
+  assert.equal(ul.perPlayer.a.delta, 12);
+  const sw = r2({ a: { claim: 3 }, b: { claim: 0 } }, { n: 4 }, { heroes: { a: 'thief' }, abil: { a: 1 }, every: { a: 3 } });
+  assert.ok(sw);
+  assert.ok(L.abilityReady(1, 4, 3)); assert.ok(!L.abilityReady(1, 4));
+  const rp = r2({ a: { claim: 3, card: 'rush' }, b: { claim: 0 } }, {}, { cards: { a: 'rush' }, cardUp: { a: 'rush' } });
+  assert.equal(rp.perPlayer.a.delta, 12);
+  assert.equal(L.MODE_IDS.length, 14); assert.ok(L.MODES.hardcore.hardcore && L.MODES.arena.arena);
+  assert.equal(L.CAMPAIGN.length, 13); assert.equal(L.CAMPAIGN[12].chapter, 2);
+  assert.equal(L.HERO_IDS.length, 7); L.HERO_IDS.forEach(id => assert.ok(L.HERO_STORY[id] && L.HERO_EMOTE[id]));
 });

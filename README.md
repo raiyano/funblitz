@@ -1,6 +1,15 @@
-# Trapdoor Blitz: Castle Edition (v8.1.0)
+# Trapdoor Blitz: Castle Edition (v8.2.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.2:
+- **2 new heroes**: 🦇 **Necromancer** (🪦 Soul Drain: when your trap catches a rival, you take the gold they lose; level 7) and 🦁 **Paladin** (🌟 Holy Aegis: traps can't hurt your claim this round; level 8).
+- **Ultimate** 🌩️ (level 8, not in Classic): charges one notch per round; when full, a safe claim pays triple.
+- **Talents** (My Hero page, gold): ⏩ Swift Power (power every 3 rounds, hero Lv 3) and 💪 Mighty Power (+1 gold when you use it and claim safely, hero Lv 6).
+- **Card upgrades** (gold): Shield+, Scout+ (shows every trap), Double Trap+ (+1 per catch), Gold Rush+ (triple).
+- **Hero stories and hero emotes**: a short story per hero on the My Hero page, and one shout per hero in the emoji bar.
+- **New modes**: ❤️ **Hardcore** (one trap and you're out; last one standing or first to 20; level 7) and 🥊 **Duel Arena** (1 vs 1 on a fresh 3×3 board each round; level 6).
+- **Castle Climb Chapter 2: The Sunken Keep**: 5 new floors (9 to 13) with hazards and the new heroes as bosses.
 
 New in 8.1:
 - **💎 Gems**: a second currency for rare items. Earn 10 per level-up (and 10 for the tutorial), 3 per finished daily quest, and 5 every 5 season-pass tiers.
@@ -268,6 +277,7 @@ node tests/e2e-v71.js                   # 7.1: new modes, hazards, Archer, hero 
 node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no weather
 node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers in Classic, level-up window
 node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic doors
+node tests/e2e-v82.js                   # 8.2: new heroes, talents, ultimate, Hardcore, Duel Arena
 node tests/e2e-v61.js                   # 6.1: castle, season pass, hero levels, trophies, profile card, themes
 node tests/e2e-v60.js                   # 6.0: Boss Raid, duel, weather, training quest
 node tests/e2e-v50.js                   # 5.0: music tracks, stickers, friend links, link preview
