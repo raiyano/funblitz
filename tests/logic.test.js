@@ -292,7 +292,7 @@ test('8.2 new heroes, ultimate, card upgrades, modes, chapter 2', () => {
   assert.ok(L.abilityReady(1, 4, 3)); assert.ok(!L.abilityReady(1, 4));
   const rp = r2({ a: { claim: 3, card: 'rush' }, b: { claim: 0 } }, {}, { cards: { a: 'rush' }, cardUp: { a: 'rush' } });
   assert.equal(rp.perPlayer.a.delta, 12);
-  assert.equal(L.MODE_IDS.length, 17); assert.ok(L.MODES.hardcore.hardcore && L.MODES.arena.arena);
+  assert.equal(L.MODE_IDS.length, 19); assert.ok(L.MODES.hardcore.hardcore && L.MODES.arena.arena);
   assert.equal(L.CAMPAIGN.length, 23); assert.equal(L.CAMPAIGN[22].chapter, 4); assert.equal(L.storyEnding({ a: "mercy", b: "mercy", c: "iron" }), "mercy"); assert.equal(L.storyEnding({ a: "iron", b: "iron", c: "mercy" }), "iron"); assert.equal(L.CAMPAIGN[12].chapter, 2); assert.equal(L.CAMPAIGN[17].chapter, 3);
   L.CAMPAIGN.forEach(function (f) { assert.ok(f.intro && f.intro.length && f.outro && f.outro.length, "story for floor " + f.id); f.intro.concat(f.outro).forEach(function (l) { assert.ok(l[0] === "you" || l[0] === "choice" || l[0] === "ending" || l[0] === "boss" || (l[0] === "boss2" && f.boss.length > 1) || L.CAST[l[0]], "speaker " + l[0]); }); });
   assert.equal(L.HERO_IDS.length, 10); L.HERO_IDS.forEach(id => assert.ok(L.HERO_STORY[id] && L.HERO_EMOTE[id]));
@@ -336,7 +336,7 @@ test('8.7 gear: bonuses, sets, auto-equip, upgrades, drops, materials', () => {
 
 test('8.8 modes: fog of war, escort the king, siege', () => {
   assert.ok(L.MODES.fog.fog && L.MODES.escort.escort && L.MODES.siege.raid && L.MODES.siege.siege);
-  assert.equal(L.MODE_IDS.length, 17);
+  assert.equal(L.MODE_IDS.length, 19);
   const rd = { n: 1, values: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: 'nnnnnnnnn', used: '000000000', king: 4 };
   const out = L.resolveRound(rd, ['a', 'b'], { a: { claim: 4 }, b: { claim: 0 } }, {});
   assert.equal(out.perPlayer.a.escort, L.KING_ESCORT); assert.equal(out.perPlayer.a.delta, 5 + L.KING_ESCORT);
@@ -378,4 +378,27 @@ test('8.11 tips, coach and next unlock', () => {
   const nu = L.nextUnlock(3);
   assert.equal(nu.lv, 4); assert.ok(nu.modes.indexOf('chaos') !== -1); assert.ok(nu.heroes.indexOf('mage') !== -1);
   assert.equal(L.nextUnlock(11), null);
+});
+
+test('8.14 extras: low tide, pity drops, daily bonus, drills, ladder, prestige titles, roadmap, bestiary', () => {
+  assert.ok(L.MODES.turns.turns && L.MODES.reverse.reverse);
+  assert.equal(L.reverseDelta({ outcome: 'claim', delta: 4 }), 4);
+  assert.equal(L.reverseDelta({ outcome: 'clash', delta: 0 }), 0);
+  assert.equal(L.reverseDelta({ outcome: 'trapped', delta: -3 }), L.REVERSE_TRAP);
+  assert.equal(L.reverseDelta({ outcome: 'none', delta: 0 }), L.REVERSE_SKIP);
+  assert.equal(L.reverseWinner({ a: 5, b: 9 }, 7, 8), null);
+  assert.equal(L.reverseWinner({ a: 5, b: 9 }, 8, 8), 'a');
+  assert.equal(L.reverseWinner({ a: 5, b: 5 }, 8, 8), null, 'a tie plays on');
+  assert.equal(L.gearDropPity(3), null);
+  assert.equal(L.GEAR_BY[L.gearDropPity(9)].set, 'coral');
+  assert.equal(L.dailyBonus(0, 40), 20); assert.equal(L.dailyBonus(90, 40), 5); assert.equal(L.dailyBonus(150, 40), 0);
+  assert.ok(L.drillDone('traps', { sprung: 3 }, false, 9));
+  assert.ok(!L.drillDone('safe', { hit: 1 }, true, 9));
+  assert.ok(L.drillDone('sprint', {}, true, 7));
+  assert.equal(L.ladderStep('easy', 3), 'normal'); assert.equal(L.ladderStep('easy', 2), null); assert.equal(L.ladderStep('hard', 9), null);
+  assert.equal(L.prestigeTitle(0), null); assert.equal(L.prestigeTitle(3), 'Elite'); assert.equal(L.prestigeTitle(20), 'Legend');
+  const rm = L.roadmap(); assert.equal(rm[0].lv, 1); assert.ok(rm.some(r => r.heroes.indexOf('engineer') !== -1));
+  const bs = L.bestiary(); assert.ok(bs.length >= 20); assert.ok(bs.some(b => b.name === 'The Dragon Lord'));
+  const secret = L.matchDeeds({ won: true, mode: 'reverse', score: 8, clash: 3, hour: 2, margin: 1 });
+  ['lowtide', 'clashy', 'owl'].forEach(d => assert.ok(secret.indexOf(d) !== -1, d));
 });

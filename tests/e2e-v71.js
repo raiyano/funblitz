@@ -55,7 +55,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await shot(S, 'v71-03-lobby');
   await S.click('#btn-ready');
   await S.waitForSelector('#screen-vote.active');
-  assert.equal(await S.locator('.mode-card').count(), 17);
+  assert.equal(await S.locator('.mode-card').count(), 19);
   await shot(S, 'v71-04-vote');
   await S.click('.mode-card[data-mode="ctf"]');
   await S.waitForSelector('#screen-game.active', { timeout: 10000 });

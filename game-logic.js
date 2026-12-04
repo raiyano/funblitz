@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.13.0';
+  var VERSION = '8.14.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -96,6 +96,8 @@
   var MODES = {
     classic: { id: 'classic', name: 'Classic', desc: 'First to 25 gold. Pure skill: no cards or hero powers', target: 25, penalty: 3, noPowers: true },
     quick:   { id: 'quick', name: 'Quick Skirmish', desc: 'First to 15 gold', target: 15, penalty: 3 },
+    turns:   { id: 'turns', name: 'Turn by Turn', desc: 'No timer! Take your time, then tap Lock in. First to 15', target: 15, penalty: 3, roundMs: 600000, turns: true },
+    reverse: { id: 'reverse', name: 'Low Tide', desc: 'Lowest gold after 8 rounds wins! Grab small doors, and clashes are free', target: 99, penalty: 3, reverse: true, rounds: 8, noPowers: true },
     sudden:  { id: 'sudden', name: 'Sudden Death', desc: 'Traps cost 6! First to 25', target: 25, penalty: 6 },
     bo3:     { id: 'bo3', name: 'Best of 3', desc: 'Win 2 games to 15 gold', target: 15, penalty: 3, bestOf: 3 },
     chaos:   { id: 'chaos', name: 'Chaos Hall', desc: 'Mystery doors galore, a chest every round', target: 25, penalty: 3, mysteries: 8, chest: 1 },
@@ -113,7 +115,7 @@
     escort:  { id: 'escort', name: 'Escort the King', desc: 'The King walks the board. Claim his door to escort him (+4). Escort him 3 times, or reach 25 gold, to win', target: 25, penalty: 3, escort: true },
     fog:     { id: 'fog', name: 'Fog of War', desc: 'Thick fog hides the gold on half the doors every round. First to 25', target: 25, penalty: 3, fog: true }
   };
-  var MODE_IDS = ['classic', 'quick', 'speed', 'sudden', 'bo3', 'chaos', 'fog', 'marathon', 'ctf', 'escort', 'royale', 'hardcore', 'arena', 'raid', 'siege', 'teams', 'tourney'];
+  var MODE_IDS = ['classic', 'quick', 'turns', 'speed', 'reverse', 'sudden', 'bo3', 'chaos', 'fog', 'marathon', 'ctf', 'escort', 'royale', 'hardcore', 'arena', 'raid', 'siege', 'teams', 'tourney'];
   var FLAG_BONUS = 8, FLAGS_TO_WIN = 2;
 
   // ---------------------------------------------------------- knight level: unlocks battle modes
@@ -127,7 +129,7 @@
   }
   /** XP needed to reach a level. */
   function levelXP(lv) { return lv <= KNIGHT_XP.length ? KNIGHT_XP[lv - 1] : KNIGHT_XP[KNIGHT_XP.length - 1] + (lv - KNIGHT_XP.length) * 100; }
-  var MODE_LEVEL = { classic: 1, quick: 2, speed: 2, sudden: 3, bo3: 3, chaos: 4, ctf: 4, marathon: 5, royale: 5, raid: 6, teams: 6, arena: 6, tourney: 7, hardcore: 7, fog: 4, escort: 5, siege: 8 };
+  var MODE_LEVEL = { classic: 1, turns: 1, reverse: 3, quick: 2, speed: 2, sudden: 3, bo3: 3, chaos: 4, ctf: 4, marathon: 5, royale: 5, raid: 6, teams: 6, arena: 6, tourney: 7, hardcore: 7, fog: 4, escort: 5, siege: 8 };
   // Powers open with levels too (never in Classic).
   var CARD_LEVEL = { shield: 2, scout: 3, double: 4, rush: 5 };
   var HERO_LEVEL = { knight: 2, thief: 3, mage: 4, archer: 5, alchemist: 6, necro: 7, paladin: 8, druid: 9, assassin: 10, engineer: 11 };
@@ -1230,6 +1232,93 @@
    * Reaching the target wins; if several cross it in the same round the
    * highest score wins; a tie at the top keeps playing (sudden death).
    */
+  // Low Tide: every claim adds gold, so you want the small doors. Falling in a trap, or not
+  // claiming at all, adds a pile; a clash costs nothing. Lowest after the last round wins.
+  var REVERSE_TRAP = 6, REVERSE_SKIP = 5;
+  function reverseDelta(p) {
+    if (!p) return REVERSE_SKIP;
+    if (p.outcome === 'claim') return Math.max(0, p.delta);
+    if (p.outcome === 'clash') return 0;
+    if (p.outcome === 'none') return REVERSE_SKIP;
+    return REVERSE_TRAP;
+  }
+  function reverseWinner(scores, n, rounds) {
+    if (n < rounds) return null;
+    var ids = Object.keys(scores).sort(function (a, b) { return scores[a] - scores[b]; });
+    if (!ids.length || (ids.length > 1 && scores[ids[0]] === scores[ids[1]])) return null;   // tie: play on
+    return ids[0];
+  }
+  // ---------------------------------------------------------- 8.14: game extras
+  // Gear "chests": every 10th gear drop is guaranteed Epic (a Coral piece).
+  var PITY_EVERY = 10;
+  function gearDropPity(count, rng) {
+    var r = rngOr(rng);
+    if ((count + 1) % PITY_EVERY !== 0) return null;
+    var pool = GEAR.filter(function (g) { return g.set === 'coral'; });
+    return pool[Math.floor(r() * pool.length)].id;
+  }
+  // Daily treasure meter: the first 100 gold each day earns +50%.
+  var DAILY_BONUS_CAP = 100, DAILY_BONUS_PCT = 50;
+  function dailyBonus(earnedToday, gain) {
+    var room = Math.max(0, DAILY_BONUS_CAP - (earnedToday || 0));
+    var counted = Math.min(room, Math.max(0, gain));
+    return Math.round(counted * DAILY_BONUS_PCT / 100);
+  }
+  // Practice drills: short goals for a match against the computer.
+  var DRILLS = [
+    { id: 'traps', icon: '☠️', name: 'Trap Drill', goal: 'Catch the computer knight in 3 traps in one match', gold: 20 },
+    { id: 'safe', icon: '🕊️', name: 'Safe Hands', goal: 'Win without falling into a single trap', gold: 25 },
+    { id: 'treasure', icon: '👑', name: 'Treasure Run', goal: 'Claim 2 crowns or chests in one match', gold: 20 },
+    { id: 'sprint', icon: '⚡', name: 'Sprint', goal: 'Win in 7 rounds or fewer', gold: 25 },
+    { id: 'streak', icon: '🔥', name: 'Hot Streak', goal: 'Make 4 safe claims in a row', gold: 20 }
+  ];
+  function drillDone(id, st, won, rounds) {
+    st = st || {};
+    if (id === 'traps') return (st.sprung || 0) >= 3;
+    if (id === 'safe') return won && !st.hit;
+    if (id === 'treasure') return (st.treasure || 0) >= 2;
+    if (id === 'sprint') return won && rounds <= 7;
+    if (id === 'streak') return (st.best || 0) >= 4;
+    return false;
+  }
+  // The computer knight ladder: 3 wins at a level moves you up.
+  var LADDER = ['easy', 'normal', 'hard'], LADDER_WINS = 3;
+  function ladderStep(level, winsAtLevel) {
+    var i = LADDER.indexOf(level);
+    if (i === -1 || i === LADDER.length - 1 || winsAtLevel < LADDER_WINS) return null;
+    return LADDER[i + 1];
+  }
+  // Prestige titles from all your hero prestige stars together.
+  var PRESTIGE_TITLES = [[1, 'Veteran'], [3, 'Elite'], [6, 'Master'], [10, 'Grandmaster'], [15, 'Legend']];
+  function prestigeTitle(stars) {
+    var t = null;
+    PRESTIGE_TITLES.forEach(function (x) { if ((stars || 0) >= x[0]) t = x[1]; });
+    return t;
+  }
+  /** Everything that opens at each level from 1 to the last unlock. */
+  function roadmap() {
+    var top = 1;
+    [MODE_LEVEL, HERO_LEVEL, CARD_LEVEL].forEach(function (m) { Object.keys(m).forEach(function (k) { top = Math.max(top, m[k]); }); });
+    var out = [];
+    for (var lv = 1; lv <= top; lv++) {
+      var at = function (m) { return Object.keys(m).filter(function (k) { return m[k] === lv; }); };
+      out.push({ lv: lv, xp: levelXP(lv), modes: at(MODE_LEVEL), heroes: at(HERO_LEVEL), cards: at(CARD_LEVEL) });
+    }
+    return out;
+  }
+  /** Bosses of the Castle Climb, for the bestiary. */
+  function bestiary() {
+    var out = [];
+    CAMPAIGN.forEach(function (f, i) {
+      (f.boss || []).forEach(function (b) {
+        if (b.minion) return;
+        out.push({ floor: i, id: f.id, name: b.name, icon: b.icon || f.icon, level: b.level, hero: b.hero, style: b.style || null,
+          hearts: f.bossHearts || 0, chapter: f.chapter || 1, place: f.name, story: f.story });
+      });
+    });
+    return out;
+  }
+
   function checkWinner(scores, target) {
     target = target || 25;
     var ids = Object.keys(scores).filter(function (id) { return scores[id] >= target; });
@@ -1435,7 +1524,14 @@
     { id: 'slayer2', icon: '🗡️', name: 'Dragonslayer', desc: 'Slay the dragon' },
     { id: 'thief', icon: '💰', name: 'Light Fingers', desc: 'Steal gold as a Thief' },
     { id: 'team', icon: '🤜', name: 'Brothers in Arms', desc: 'Win a Team Battle' },
-    { id: 'climb', icon: '🏯', name: 'Lord of the Castle', desc: 'Beat the Dragon Lord at the tower top' }
+    { id: 'climb', icon: '🏯', name: 'Lord of the Castle', desc: 'Beat the Dragon Lord at the tower top' },
+    // Secret deeds: hidden as ??? until you earn them.
+    { id: 'clashy', icon: '🎭', name: 'Clash King', desc: 'Clash 3 times in one match', secret: true },
+    { id: 'owl', icon: '🦉', name: 'Night Owl', desc: 'Finish a match between midnight and 4 AM', secret: true },
+    { id: 'lowtide', icon: '🌊', name: 'Low Tide Legend', desc: 'Win Low Tide with 10 gold or less', secret: true },
+    { id: 'patient', icon: '🐢', name: 'Patient Knight', desc: 'Win a Turn by Turn match', secret: true },
+    { id: 'squeaker', icon: '😅', name: 'By a Whisker', desc: 'Win by exactly 1 gold', secret: true },
+    { id: 'arcade', icon: '🎪', name: 'Arcade Ace', desc: 'Win all three Arcade games', secret: true }
   ];
 
   // Daily quests: one a day, the same for everyone, picked from the date.
@@ -1506,6 +1602,8 @@
     var out = [];
     if (ctx.games >= 25) out.push('veteran');
     if (ctx.humans >= 2 && !ctx.solo) out.push('friends');
+    if ((ctx.clash || 0) >= 3) out.push('clashy');
+    if (ctx.hour != null && ctx.hour < 4) out.push('owl');
     if (!ctx.won) return out;
     out.push('win');
     if (!ctx.hit && !ctx.cursed) out.push('flawless');
@@ -1519,6 +1617,9 @@
     if (ctx.tourney) out.push('grand');
     if (ctx.mode === 'teams') out.push('team');
     if (ctx.climbTop) out.push('climb');
+    if (ctx.mode === 'reverse' && ctx.score <= 10) out.push('lowtide');
+    if (ctx.mode === 'turns') out.push('patient');
+    if (ctx.margin === 1 && ctx.mode !== 'reverse') out.push('squeaker');
     return out;
   }
   function titleFor(wins) {
@@ -1575,6 +1676,10 @@
   }
 
   return {
+    PITY_EVERY: PITY_EVERY, gearDropPity: gearDropPity, DAILY_BONUS_CAP: DAILY_BONUS_CAP, DAILY_BONUS_PCT: DAILY_BONUS_PCT, dailyBonus: dailyBonus,
+    DRILLS: DRILLS, drillDone: drillDone, LADDER: LADDER, LADDER_WINS: LADDER_WINS, ladderStep: ladderStep, PRESTIGE_TITLES: PRESTIGE_TITLES, prestigeTitle: prestigeTitle,
+    roadmap: roadmap, bestiary: bestiary,
+    REVERSE_TRAP: REVERSE_TRAP, REVERSE_SKIP: REVERSE_SKIP, reverseDelta: reverseDelta, reverseWinner: reverseWinner,
     TIPS: TIPS, tipFor: tipFor, coachHint: coachHint, nextUnlock: nextUnlock,
     VERSION: VERSION, MAX_PLAYERS: MAX_PLAYERS, ROUND_MS: ROUND_MS, REVEAL_MS: REVEAL_MS,
     CROWN_MULT: CROWN_MULT, CHEST_VALUE: CHEST_VALUE, STREAK_FROM: STREAK_FROM, STREAK_BONUS: STREAK_BONUS,

@@ -1,6 +1,16 @@
-# Trapdoor Blitz: Castle Edition (v8.13.0)
+# Trapdoor Blitz: Castle Edition (v8.14.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.14 (game extras):
+- **Turn by Turn** mode: no timer. Pick your doors, tap Lock in, and the round resolves when everyone is ready.
+- **Low Tide** mode: lowest gold after 8 rounds wins. Every claim adds gold, traps and skipped turns add a pile, clashes are free.
+- **Training Grounds** (Play tab): 5 practice drills with gold rewards, and the **computer knight ladder** (3 wins moves you up from Easy to Normal to Hard).
+- **Bestiary** and **Unlock Roadmap** (Progress tab). Tapping the next-unlock bar opens the roadmap.
+- **Trophy showcase**: pin up to 3 deeds with ☆; they show on your profile chip. **6 secret deeds** stay hidden until earned.
+- **Every 10th gear drop is Epic** (a Coral piece).
+- **Daily treasure meter**: +50% gold on the first 100 gold each day.
+- **Rewards preview** on the VS card before each battle, and **prestige titles** (Veteran → Legend) from hero prestige stars.
 
 New in 8.13 (look and sound, part 2):
 - **Animated portraits**: every hero has their own idle (the Mage glows, the Thief sways, the Engineer's wrench turns…), and the scoreboard shields flinch when trapped and jump when scoring.
@@ -356,6 +366,7 @@ node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no wea
 node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers in Classic, level-up window
 node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic doors
 node tests/e2e-v82.js                   # 8.2: new heroes, talents, ultimate, Hardcore, Duel Arena
+node tests/e2e-v814.js                  # 8.14: turn mode, low tide, training, bestiary, roadmap, showcase
 node tests/e2e-v813.js                  # 8.13: portraits, hero falls, slow-mo, overlays, music, ambience
 node tests/e2e-v812.js                  # 8.12: logo, seals, soft clicks, piano, parallax, skies, winter
 node tests/e2e-v811.js                  # 8.11: pause, shortcuts, one-thumb, compact, breadcrumbs, next unlock

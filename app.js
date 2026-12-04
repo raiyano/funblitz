@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.13.0)
+ * Trapdoor Blitz: Castle Edition (v8.14.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.13.0';
+  var APP_VERSION = '8.14.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -48,12 +48,12 @@ var FIREBASE_CONFIG = {
   var CARD_ICON = { shield: '🛡️', scout: '🔭', double: '🪤', rush: '✨' };
   var NEAR_WIN = 5;               // "close to victory" glow when this near the target
   // Short lines for the vote cards (the help window has the full rules).
-  var MODE_SHORT = { classic: 'First to 25', quick: 'First to 15', speed: '3-second rounds', sudden: 'Traps cost 6', bo3: 'Win 2 games',
+  var MODE_SHORT = { classic: 'First to 25', turns: 'No timer', reverse: 'Lowest gold wins', quick: 'First to 15', speed: '3-second rounds', sudden: 'Traps cost 6', bo3: 'Win 2 games',
     chaos: 'Mystery doors galore', marathon: 'First to 40', ctf: 'Grab 2 rival flags', royale: 'The board shrinks',
     raid: 'Everyone vs a giant boss', teams: '2 vs 2, shared gold', tourney: '1 vs 1 bracket',
     hardcore: 'One life: one trap and you’re out', arena: '1 vs 1 on a tiny board',
     fog: 'Fog hides half the gold', escort: 'Walk the King to safety', siege: 'Storm an enemy castle together' };
-  var MODE_ICON = { classic: '⚔️', quick: '⚡', sudden: '💀', bo3: '🏆', chaos: '🌀', marathon: '🏃', teams: '🤝', tourney: '🏟️', raid: '🐲', speed: '⏱️', royale: '🔥', ctf: '🚩', hardcore: '❤️', arena: '🥊', fog: '🌫️', escort: '👑', siege: '🏰' };
+  var MODE_ICON = { classic: '⚔️', turns: '🐢', reverse: '🌊', quick: '⚡', sudden: '💀', bo3: '🏆', chaos: '🌀', marathon: '🏃', teams: '🤝', tourney: '🏟️', raid: '🐲', speed: '⏱️', royale: '🔥', ctf: '🚩', hardcore: '❤️', arena: '🥊', fog: '🌫️', escort: '👑', siege: '🏰' };
  
   function diag(kind, msg) { if (window.TB_DIAG) window.TB_DIAG.add(kind, msg); }
   function alarm(title, msg) { if (window.TB_ALERT) window.TB_ALERT(title, msg); }
@@ -177,6 +177,10 @@ var FIREBASE_CONFIG = {
              climb: p.climb || { best: 0, stars: {} }, fc: p.fc || null, friends: p.friends || [] };
   })();
   profile.owned.look = profile.owned.look || { none: 1 };
+  profile.ladder = profile.ladder || {};
+  profile.drills = profile.drills || {};
+  profile.daily = profile.daily || {};
+  profile.showcase = profile.showcase || [];
   // Knight level (unlocks modes). Older players start with credit for the battles they already fought.
   if (typeof profile.xp !== 'number') profile.xp = (profile.games || 0) * 30 + (profile.wins || 0) * 15;
   profile.unlocks = profile.unlocks || { map: {}, event: {}, hz: {} };
@@ -1692,12 +1696,14 @@ var FIREBASE_CONFIG = {
     var title = L.titleFor(profile.wins);
     $('pc-shield').innerHTML = shieldSVG(colorHex(profile.color), profile.crest);
     $('pc-title').textContent = title + (getName() ? ' ' + getName() : '');
-    $('pc-sub').textContent = 'Level ' + myLevel() + ' · ' + profile.wins + (profile.wins === 1 ? ' win' : ' wins');
+    var ptl = L.prestigeTitle(prestigeStars());
+    $('pc-sub').textContent = 'Level ' + myLevel() + (ptl ? ' · ' + ptl : '') + ' · ' + profile.wins + (profile.wins === 1 ? ' win' : ' wins');
     $('armory-shield').innerHTML = shieldSVG(colorHex(profile.color), profile.crest);
     $('armory-rank').textContent = title;
     $('armory-stats').textContent = profile.wins + ' wins of ' + profile.games + ' matches';
     var next = L.TITLES.filter(function (t) { return t[0] > profile.wins; })[0];
     paintNextUnlock();
+    if (typeof paintDaily === 'function' && profile.daily) paintDaily();
     $('armory-next').textContent = next ? 'Next title: ' + next[1] + ' at ' + next[0] + ' wins' : 'You are King. Long may you reign!';
     $('swatches').innerHTML = L.COLORS.map(function (c) {
       var open = unlocked(c);
@@ -1713,10 +1719,12 @@ var FIREBASE_CONFIG = {
     }).join('');
     $('deeds-count').textContent = deedCount() + '/' + L.DEEDS.length;
     $('deeds').innerHTML = L.DEEDS.map(function (d) {
-      var got = !!profile.deeds[d.id];
-      return '<li class="deed' + (got ? ' got' : '') + '"><span class="deed-ic">' + (got ? d.icon : '🔒') + '</span>' +
-        '<span><b>' + esc(d.name) + '</b><small>' + esc(d.desc) + '</small></span></li>';
+      var got = !!profile.deeds[d.id], hide = d.secret && !got, pin = (profile.showcase || []).indexOf(d.id) !== -1;
+      return '<li class="deed' + (got ? ' got' : '') + (hide ? ' secret' : '') + '"><span class="deed-ic">' + (got ? d.icon : hide ? '❔' : '🔒') + '</span>' +
+        '<span><b>' + (hide ? 'Secret deed' : esc(d.name)) + '</b><small>' + (hide ? 'Keep playing to discover it…' : esc(d.desc)) + '</small></span>' +
+        (got ? '<button class="pin-btn' + (pin ? ' on' : '') + '" data-pin="' + d.id + '" aria-label="Show off this deed">' + (pin ? '★' : '☆') + '</button>' : '') + '</li>';
     }).join('');
+    paintShowcase();
   }
   renderProfile();
   renderQuest();
@@ -2074,6 +2082,7 @@ var FIREBASE_CONFIG = {
     if (!rd) return;
     if (rd.phase === 'choose') {
       scheduleBots(r);
+      if (modeOf(r).turns && rd.ready && humanIds(r).every(function (id) { return rd.ready[id]; })) { schedule('resolve-now-' + rd.n, now() + 300, function () { resolve(rd.n); }); return; }
       schedule('resolve-' + rd.n, rd.deadline + RESOLVE_GRACE_MS, function () { resolve(rd.n); });
     } else if (rd.phase === 'reveal') schedule('advance-' + rd.n, rd.revealEnd, function () { advance(rd.n); });
     else if (rd.phase === 'paused' && !rd.hold && allOnline(r)) schedule('resume-' + rd.n, now() + 500, function () { advance(rd.n); });
@@ -2118,6 +2127,7 @@ var FIREBASE_CONFIG = {
       var key = rd.n + '-' + id + '-' + r.matchId;
       if (botTimers[key]) return;
       var span = Math.max(500, rd.deadline - rd.startAt - 2500);
+      if (modeOf(r).turns) span = 2500;        // no timer: computer knights still answer quickly
       var at = rd.startAt + 1200 + Math.random() * span;
       var code = roomCode;
       botTimers[key] = setTimeout(function () {
@@ -2134,6 +2144,11 @@ var FIREBASE_CONFIG = {
             .filter(function (i) { return i !== mv.claim && i !== mv.trap; });
           open2.sort(function (a, b) { return (L.shownValue(lr.round, b) || 3) - (L.shownValue(lr.round, a) || 3); });
           if (open2.length) { mv.card = 'double'; mv.trap2 = open2[Math.floor(Math.random() * Math.min(2, open2.length))]; }
+        }
+        if (modeOf(lr).reverse) {
+          var low = L.activeTiles(L.markUsed(usedOf(lr.round), L.blockedDoors(lr.round))).filter(function (i) { return i !== mv.trap; });
+          low.sort(function (a, b) { return (L.shownValue(lr.round, a) || 3) - (L.shownValue(lr.round, b) || 3); });
+          if (low.length && Math.random() < 0.75) mv.claim = low[Math.floor(Math.random() * Math.min(3, low.length))];
         }
         var fl = lr.round.flags;
         if (fl) {
@@ -2879,6 +2894,7 @@ var FIREBASE_CONFIG = {
         learn(cur, out.perPlayer);
         cur.scores = cur.scores || {};
         cur.stats = cur.stats || {};
+        if (mode.reverse) ids.forEach(function (id) { var p0 = out.perPlayer[id]; if (p0) { p0.delta = L.reverseDelta(p0); p0.low = 1; } });
         ids.forEach(function (id) {
           var p = out.perPlayer[id];
           var st = cur.stats[id] || blankStats();
@@ -2943,7 +2959,7 @@ var FIREBASE_CONFIG = {
           mates.sort(function (a, b) { return (sc[b] || 0) - (sc[a] || 0); });
           cur.winner = cur.winTeam ? mates[0] : null;
         } else {
-          cur.winner = L.checkWinner(sc, mode.target) || null;
+          cur.winner = mode.reverse ? L.reverseWinner(sc, n, mode.rounds) : L.checkWinner(sc, mode.target) || null;
           if (mode.ctf && cur.caps) cur.winner = L.flagWinner(cur.caps, sc) || cur.winner;
           if (mode.escort && cur.escorts && !cur.winner) {
             var kw = ids.filter(function (id) { return (cur.escorts[id] || 0) >= L.KING_WINS; });
@@ -3351,6 +3367,7 @@ var FIREBASE_CONFIG = {
     c.hidden = false;
   }
   function coachPick() {
+    if (room && room.round && room.status === 'playing') paintLockIn(room, room.round, modeOf(room));
     if (profile.coached) { $('coach').hidden = true; return; }
     if (!room || !room.round || room.round.phase !== 'choose') return;
     if (sel.claim === null) coach('👆 Tap a door to CLAIM its gold');
@@ -3833,8 +3850,9 @@ var FIREBASE_CONFIG = {
     } else if (r.teams) {
       var ts = L.teamScores(r.phase === 'reveal' ? r.scores : r.scores, r.teams);
       els.target.innerHTML = '<span class="tA">Azure ' + ts.A + '</span> · <span class="tB">' + ts.B + ' Crimson</span> /' + md.target;
-    } else els.target.textContent = md.name + ' · ' + md.target;
+    } else els.target.textContent = md.reverse ? md.name + ' · round ' + Math.min(rd.n, md.rounds) + '/' + md.rounds : md.name + ' · ' + md.target;
     battleFx(r, rd, md);
+    paintLockIn(r, rd, md);
  
     if (matchTrack.id !== r.matchId) matchTrack = { id: r.matchId, worstGap: 0, nearSeen: {} };
     if (r.matchId !== shownMatch) {
@@ -4544,7 +4562,8 @@ var FIREBASE_CONFIG = {
             setMode(mode);
           }
           fill = left / (rd.ms || L.ROUND_MS);
-          label = (left / 1000).toFixed(1);
+          label = rd.ms >= 600000 ? '∞' : (left / 1000).toFixed(1);
+          if (rd.ms >= 600000) { fill = 1; left = 99999; }
           cls = left < 2500 ? 'danger' : left < 4500 ? 'warn' : '';
           var sec = Math.ceil(left / 1000);
           if (sec <= 3 && lastTick !== sec) { lastTick = sec; Sound.tick(sec === 1); }
@@ -5482,7 +5501,7 @@ var FIREBASE_CONFIG = {
     noteRecent(r);
     if (myWin(r) && botIds(r).length) tut('play');
     if (r.raid) tut('raid');
-    var gain = L.matchPurse(r.scores && r.scores[myId], myWin(r));
+    var gain = L.matchPurse(modeOf(r).reverse ? 15 : r.scores && r.scores[myId], myWin(r));
     var climbTop = false, climbNote = '';
     if (typeof r.campaign === 'number' && r.scores) {
       var best = 0;
@@ -5502,11 +5521,20 @@ var FIREBASE_CONFIG = {
     if (myWin(r)) {
       if (gb.gems && Math.random() * 100 < gb.gems) { profile.gems = (profile.gems || 0) + 1; gearNote += ' 💍 +1 💎!'; }
       var drop = L.gearDrop();
-      if (drop) { profile.gear.items[drop] = (profile.gear.items[drop] || 0) + 1; profile.gear.fresh = 1; gearNote += ' 🎁 Gear drop: ' + L.GEAR_BY[drop].name + '!'; notify('🪖', 'Gear drop: ' + L.GEAR_BY[drop].name + '. Equip it in Kingdom → Gear.'); }
+      if (drop) {
+        var pity = L.gearDropPity(profile.gear.drops || 0);
+        if (pity) { drop = pity; gearNote += ' ✨ Every 10th drop is Epic!'; }
+        profile.gear.drops = (profile.gear.drops || 0) + 1; profile.gear.items[drop] = (profile.gear.items[drop] || 0) + 1; profile.gear.fresh = 1; gearNote += ' 🎁 Gear drop: ' + L.GEAR_BY[drop].name + '!'; notify('🪖', 'Gear drop: ' + L.GEAR_BY[drop].name + '. Equip it in Kingdom → Gear.'); }
       var fm = typeof r.campaign === 'number' ? L.floorMats(L.CAMPAIGN[r.campaign]) : null;
       if (fm) { profile.gear.mats[fm.mat] = (profile.gear.mats[fm.mat] || 0) + fm.n; profile.gear.fresh = 1; gearNote += ' ' + L.MATS[fm.mat].icon + ' +' + fm.n + ' ' + L.MATS[fm.mat].name + '.'; }
     }
     climbNote += gearNote ? gearNote.trim() + ' ' : '';
+    // Daily treasure meter: +50% on the first 100 gold each day.
+    var dk = L.dayKey();
+    if (!profile.daily || profile.daily.k !== dk) profile.daily = { k: dk, g: 0 };
+    var db = L.dailyBonus(profile.daily.g, gain);
+    profile.daily.g += gain;
+    if (db) { gain += db; climbNote += '☀️ +' + db + ' daily bonus. '; }
     profile.purse += gain;
     saveProfile();
     applyCosmetics();
@@ -5521,8 +5549,10 @@ var FIREBASE_CONFIG = {
       hardBot: r.botLevel === 'hard' && botIds(r).length > 0, humans: humanIds(r).length, solo: !!r.solo,
       hit: mySt.hit || 0, cursed: mySt.cursed || 0,
       worstGap: matchTrack.id === r.matchId ? matchTrack.worstGap : 0,
-      series: !!(modeOf(r).bestOf && myWin(r)), games: profile.games, tourney: tourMode && myWin(r), climbTop: climbTop
+      series: !!(modeOf(r).bestOf && myWin(r)), games: profile.games, tourney: tourMode && myWin(r), climbTop: climbTop,
+      clash: mySt.clash || 0, hour: new Date().getHours(), score: r.scores ? r.scores[myId] || 0 : 0, margin: myMargin(r)
     }), true);
+    var extras = trainingAfter(r, mySt);
     var news = [];
     L.CRESTS.forEach(function (c) {
       if (c.deeds && c.deeds > beforeDeeds && c.deeds <= deedCount()) news.push('Unlocked: ' + c.name + ' crest');
@@ -5531,6 +5561,7 @@ var FIREBASE_CONFIG = {
     L.COLORS.concat(L.CRESTS).forEach(function (x) {
       if (!x.deeds && x.wins > before && x.wins <= profile.wins) news.push('Unlocked: ' + x.name + (L.COLORS.indexOf(x) !== -1 ? ' banner' : ' crest'));
     });
+    news = news.concat(extras);
     if (news.length || newDeeds.length) {
       note.innerHTML = (qr ? note.innerHTML : '') + (news.length ? '<span>🎉 ' + esc(news.join(' · ')) + '</span>' : '') +
         (newDeeds.length ? '<span class="deed-chips">' + newDeeds.map(function (id) {
@@ -5591,6 +5622,8 @@ var FIREBASE_CONFIG = {
     var EXTRA = {
       classic: { t: 'First to 25 gold wins. No powers, just wits.', mark: { 4: '🪙' } },
       quick: { t: 'Same rules, but first to 15. Short and sweet.', mark: { 4: '⚡' } },
+      turns: { t: 'No timer. Think it over, then tap Lock in. The round starts when everyone is ready.', mark: { 4: '🐢' } },
+      reverse: { t: 'Low Tide: every claim ADDS gold. Pick small doors, avoid traps. Lowest after 8 rounds wins!', mark: { 0: '🪙', 4: '🌊' } },
       speed: { t: 'Only 3 seconds to choose each round. Be fast!', mark: { 4: '⏱️' } },
       sudden: { t: 'Traps cost 6 gold here. One mistake hurts.', mark: { 2: '💀' } },
       bo3: { t: 'Win 2 games to take the match.', mark: { 4: '🏆' } },
@@ -5938,7 +5971,7 @@ var FIREBASE_CONFIG = {
       '<span class="nu-bar"><i></i></span><small>' + Math.max(0, to - xp) + ' XP to go · win battles to earn XP</small></span>';
     el.dataset.lv = nu.lv;
   }
-  $('next-unlock').addEventListener('click', function () { toast('⭐ Every battle earns XP. Wins earn the most. Level ' + this.dataset.lv + ' is close!'); });
+  $('next-unlock').addEventListener('click', function () { openRoadmap(); });
 
   // After a battle: the coach's advice and a tip.
   var tipN = Math.floor(Math.random() * 100);
@@ -6049,7 +6082,7 @@ var FIREBASE_CONFIG = {
         var hh = L.HEROES[r.players[id].hero];
         return (i ? '<b class="mo-x">VS</b>' : '') + '<span class="mo-p" style="--d:' + (i * 0.12) + 's"><span class="mo-sh">' + shieldSVG(lk[id].hex, lk[id].crest) + '</span>' +
           '<i class="hero-ic" data-h="' + (hh ? hh.id : '') + '">' + (hh ? ic(hh.icon) : '') + '</i><small>' + esc(playerName(r, id)) + '</small></span>';
-      }).join('') + '</div><p class="mo-mode">' + esc(md.name) + (md.target ? ' · first to ' + md.target : '') + '</p>', 'vs', 2100);
+      }).join('') + '</div><p class="mo-mode">' + esc(md.name) + (md.reverse ? ' · lowest gold wins' : md.target ? ' · first to ' + md.target : '') + '</p><p class="mo-rew">' + esc(rewardLine(md)) + '</p>', 'vs', 2400);
     } else if (heat === 2 && !rd.duel && mpMatch !== r.matchId && rd.phase === 'choose' && ids.length) {
       mpMatch = r.matchId;
       matchOverlay('<p class="mo-big">⚡ Match point!</p><p class="mo-mode">One good door could end it.</p>', 'mp', 1500);
@@ -6068,6 +6101,153 @@ var FIREBASE_CONFIG = {
     toast(k === 'off' ? 'Ambience off.' : k === 'rain' ? '🌧️ Soft rain on the castle roof.' : '🏰 Castle wind and crackling torches.');
   });
   paintAmb();
+
+  // ------------------------------------------------------------ 8.14: Turn by Turn lock-in
+  function paintLockIn(r, rd, md) {
+    var b = $('btn-lockin');
+    var on = !!md.turns && rd.phase === 'choose' && amPlaying(r) && !replay.on;
+    b.hidden = !on;
+    if (!on) return;
+    var mine = rd.ready && rd.ready[myId];
+    b.disabled = !!mine || sel.claim === null;
+    b.textContent = mine ? '✓ Locked in. Waiting…' : sel.claim === null ? 'Pick a door to claim' : '🔒 Lock in';
+  }
+  $('btn-lockin').addEventListener('click', function () {
+    var r = liveRoom || room;
+    if (!r || !r.round || sel.claim === null) return;
+    sendMove();
+    net.set('rooms/' + roomCode + '/round/ready/' + myId, true);
+    Sound.lock();
+    this.disabled = true; this.textContent = '✓ Locked in. Waiting…';
+  });
+
+  // ------------------------------------------------------------ 8.14: game extras
+  var activeDrill = null;
+  function prestigeStars() { var n = 0; Object.keys(profile.prestige || {}).forEach(function (k) { n += profile.prestige[k] || 0; }); return n; }
+  function myMargin(r) {
+    if (!r.scores || !myWin(r)) return 0;
+    var best = -1e9; activeIds(r).forEach(function (id) { if (id !== myId) best = Math.max(best, r.scores[id] || 0); });
+    return (r.scores[myId] || 0) - best;
+  }
+  /** A clear look at what a match pays before it starts. */
+  function rewardLine(md) {
+    var t = md.reverse ? 15 : (md.target || 25);
+    var win = L.matchPurse(t, true), lose = L.matchPurse(Math.round(t / 2), false), xp = L.matchXP(t, true, 0);
+    return '🏆 Win: about +' + win + ' 🪙 and +' + xp + ' XP · Lose: about +' + lose + ' 🪙 · 🎁 gear chance';
+  }
+  // After a match: drills, the computer knight ladder. Returns lines for the result note.
+  function trainingAfter(r, st) {
+    profile.ladder = profile.ladder || {}; profile.drills = profile.drills || {};
+    var out = [], won = myWin(r), rounds = r.round ? r.round.n : 0;
+    var vsBots = botIds(r).length > 0 && humanIds(r).length === 1 && typeof r.campaign !== 'number';
+    if (activeDrill && vsBots) {
+      var d = L.DRILLS.filter(function (x) { return x.id === activeDrill; })[0];
+      if (d && L.drillDone(d.id, st, won, rounds)) {
+        var first = !profile.drills[d.id];
+        profile.drills[d.id] = (profile.drills[d.id] || 0) + 1;
+        if (first) { profile.purse += d.gold; out.push('🎯 Drill done: ' + d.name + '! +' + d.gold + ' 🪙'); }
+        else out.push('🎯 Drill done again: ' + d.name + '.');
+        activeDrill = null;
+      } else if (d) out.push('🎯 Drill not done yet: ' + d.goal + '. Try again!');
+    }
+    if (vsBots && won) {
+      var lv = r.botLevel || 'normal';
+      profile.ladder[lv] = (profile.ladder[lv] || 0) + 1;
+      var up = L.ladderStep(lv, profile.ladder[lv]);
+      if (up && profile.botLevel === lv) {
+        profile.botLevel = up;
+        out.push('🪜 Ladder: you beat ' + L.BOT_LEVELS[lv].name + ' knights ' + L.LADDER_WINS + ' times. Next up: ' + L.BOT_LEVELS[up].name + '!');
+        notify('🪜', 'Promoted on the ladder: ' + L.BOT_LEVELS[up].name + ' computer knights from now on.');
+      }
+    }
+    saveProfile();
+    return out;
+  }
+  // Training Grounds: drills and the ladder.
+  function renderGrounds() {
+    profile.ladder = profile.ladder || {}; profile.drills = profile.drills || {};
+    var cur = profile.botLevel, i = L.LADDER.indexOf(cur);
+    $('ladder').innerHTML = L.LADDER.map(function (lv, k) {
+      var w = Math.min(L.LADDER_WINS, profile.ladder[lv] || 0);
+      return '<div class="rung' + (k === i ? ' on' : '') + (k < i ? ' done' : '') + '"><b>' + L.BOT_LEVELS[lv].name + '</b>' +
+        '<span class="rung-pips">' + [0, 1, 2].map(function (p) { return '<i' + (p < w ? ' class="w"' : '') + '></i>'; }).join('') + '</span>' +
+        '<small>' + (k < i ? 'Beaten ✓' : k === i ? (k === L.LADDER.length - 1 ? 'Top of the ladder' : w + '/' + L.LADDER_WINS + ' wins to move up') : 'Locked') + '</small></div>';
+    }).reverse().join('');
+    $('drill-list').innerHTML = L.DRILLS.map(function (d) {
+      var done = profile.drills[d.id];
+      return '<div class="drill' + (done ? ' done' : '') + (activeDrill === d.id ? ' on' : '') + '"><span class="dr-ic">' + d.icon + '</span><span class="dr-t"><b>' + esc(d.name) + (done ? ' ✓' : '') + '</b><small>' + esc(d.goal) + '</small></span>' +
+        '<button class="btn primary sm" data-drill="' + d.id + '">' + (done ? 'Again' : '+' + d.gold + ' 🪙') + '</button></div>';
+    }).join('');
+  }
+  $('btn-training').addEventListener('click', function () { renderGrounds(); $('modal-training').hidden = false; });
+  $('drill-list').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-drill]');
+    if (!b) return;
+    activeDrill = b.dataset.drill;
+    var d = L.DRILLS.filter(function (x) { return x.id === activeDrill; })[0];
+    $('modal-training').hidden = true;
+    toast('🎯 Drill: ' + d.goal + '. Pick any mode!');
+    setTab('play');
+    $('btn-solo').click();
+  });
+  // Bestiary of Castle Climb bosses.
+  function renderBestiary() {
+    var list = L.bestiary(), seenTo = profile.climb.best;
+    var beaten = list.filter(function (b) { return profile.climb.stars[b.floor]; }).length;
+    $('bestiary-count').textContent = beaten + '/' + list.length + ' defeated';
+    $('bestiary-list').innerHTML = list.length ? list.map(function (b) {
+      var seen = b.floor <= seenTo, won = !!profile.climb.stars[b.floor];
+      if (!seen) return '<li class="beast unknown"><span class="bs-ic">❔</span><span><b>???</b><small>Floor ' + b.id + ' · climb higher to meet it</small></span></li>';
+      var h = L.HEROES[b.hero];
+      return '<li class="beast' + (won ? ' won' : '') + '"><span class="bs-ic">' + ic(b.icon) + '</span><span><b>' + esc(b.name) + (won ? ' <i class="bs-ok">defeated</i>' : '') + '</b>' +
+        '<small>Floor ' + b.id + ' · ' + esc(b.place) + ' · ' + L.BOT_LEVELS[b.level || 'normal'].name + (h ? ' · ' + h.icon + ' ' + h.name : '') + (b.hearts ? ' · ' + b.hearts + ' ❤️' : '') + '</small>' +
+        '<small class="bs-story">' + esc(b.story || '') + '</small></span></li>';
+    }).join('') : '<li class="empty">No bosses yet.</li>';
+  }
+  $('btn-bestiary').addEventListener('click', function () { renderBestiary(); $('modal-bestiary').hidden = false; });
+  // Unlock roadmap.
+  function openRoadmap() {
+    var lv = myLevel();
+    $('roadmap-list').innerHTML = L.roadmap().map(function (row) {
+      var names = row.modes.map(function (id) { return MODE_ICON[id] + ' ' + L.MODES[id].name; })
+        .concat(row.heroes.map(function (id) { return L.HEROES[id].icon + ' ' + L.HEROES[id].name; }))
+        .concat(row.cards.map(function (id) { return '🂠 ' + L.CARDS[id].name + ' card'; }));
+      if (!names.length) return '';
+      var state = lv >= row.lv ? 'done' : (L.nextUnlock(lv) || {}).lv === row.lv ? 'next' : '';
+      return '<li class="rm-row ' + state + '"><span class="rm-lv">' + row.lv + '</span><span class="rm-t"><b>' + (state === 'done' ? 'Unlocked ✓' : state === 'next' ? 'Next: ' + Math.max(0, row.xp - (profile.xp || 0)) + ' XP to go' : row.xp + ' XP') + '</b><small>' + esc(names.join(' · ')) + '</small></span></li>';
+    }).join('');
+    $('modal-roadmap').hidden = false;
+  }
+  $('btn-roadmap').addEventListener('click', openRoadmap);
+  // Trophy showcase: pin up to 3 deeds to show off.
+  function paintShowcase() {
+    profile.showcase = profile.showcase || [];
+    var html = profile.showcase.map(function (id) { var d = deedById(id); return d ? '<span class="sc-t" title="' + esc(d.name) + '">' + d.icon + '</span>' : ''; }).join('');
+    $('showcase').innerHTML = html || '<small>Tap ☆ next to a deed to show it off here.</small>';
+    var chip = $('pc-show'); if (chip) chip.innerHTML = html;
+  }
+  $('deeds').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pin]');
+    if (!b) return;
+    profile.showcase = profile.showcase || [];
+    var id = b.dataset.pin, i = profile.showcase.indexOf(id);
+    if (i !== -1) profile.showcase.splice(i, 1);
+    else { if (profile.showcase.length >= 3) profile.showcase.shift(); profile.showcase.push(id); }
+    saveProfile(); renderProfile();
+  });
+  // Daily treasure meter on the Play tab.
+  function paintDaily() {
+    var el = $('daily-meter'); if (!el) return;
+    var dd = profile.daily || {}, g = dd.k === L.dayKey() ? dd.g : 0, cap = L.DAILY_BONUS_CAP;
+    el.style.setProperty('--p', Math.min(100, Math.round(100 * g / cap)) + '%');
+    el.innerHTML = '<span class="dm-ic">☀️</span><span class="dm-t"><b>' + (g >= cap ? 'Daily bonus used up. Back tomorrow!' : 'Daily treasure: +' + L.DAILY_BONUS_PCT + '% gold') + '</b><span class="nu-bar"><i></i></span><small>' + Math.min(g, cap) + ' / ' + cap + ' gold today</small></span>';
+  }
+  paintDaily();
+  // The secret Arcade deed.
+  setInterval(function () {
+    var a = profile.arcade || {};
+    if (a.hunt && a.hunt.w && a.hoard && a.hoard.w && a.memory && a.memory.w && !profile.deeds.arcade) earnDeeds(['arcade']);
+  }, 4000);
 
   // Shared hooks for the Arcade mini-games (arcade.js).
   window.TB_API = { profile: function () { return profile; }, ic: ic, sound: function (n) { if (Sound[n]) Sound[n](); },
