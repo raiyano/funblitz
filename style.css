@@ -1998,3 +1998,14 @@ html.slow-net body { --display: Georgia, 'Times New Roman', serif; }
 .hp-hearts[hidden] { display: none; }
 .hp-hearts .ht { width: 11px; height: 10px; background: #e5383b; clip-path: path('M5.5 10 L0.6 5 A2.8 2.8 0 0 1 5.5 1.6 A2.8 2.8 0 0 1 10.4 5 Z'); }
 .hp-hearts .ht.lost { background: rgba(0,0,0,.45); }
+
+/* ---------- 8.4: hand-drawn icons */
+.ico { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.22em; flex: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); overflow: visible; }
+[data-ic] { line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+[data-ic] > .ico { width: 1.2em; height: 1.2em; vertical-align: 0; }
+.tab > span[data-ic] .ico { width: 30px; height: 30px; }
+.wt-ic[data-ic] .ico, .bc-ic[data-ic] .ico { width: 1.25em; height: 1.25em; }
+.story-face[data-ic] .ico { width: 46px; height: 46px; }
+.hero-ic[data-ic] .ico { width: 1.1em; height: 1.1em; }
+#btn-settings[data-ic] .ico { width: 30px; height: 30px; }
+.purse-chip .ico { width: 1.1em; height: 1.1em; }

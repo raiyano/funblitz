@@ -32,7 +32,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   assert.match(await S.textContent('#char-sub'), /Thief · 💸 Pickpocket/);
   // Powers Book: every power with its own icon
   await S.click('#btn-powers');
-  const icons = await S.$$eval('.pw-ic', els => els.map(e => e.textContent));
+  const icons = await S.$$eval('.pw-ic', els => els.map(e => e.getAttribute('data-ic') || e.textContent));
   assert.ok(icons.length >= 20);
   assert.equal(new Set(icons).size, icons.length, 'each power has its own icon: ' + icons.join(' '));
   assert.ok(await S.locator('.pw-row.locked').count() > 0);

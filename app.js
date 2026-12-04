@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.4.0)
+ * Trapdoor Blitz: Castle Edition (v8.4.1)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.4.0';
+  var APP_VERSION = '8.4.1';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -345,6 +345,37 @@ var FIREBASE_CONFIG = {
     toastTimer = setTimeout(function () { els.toast.hidden = true; }, 2600);
   }
  
+  // ------------------------------------------------------------ hand-drawn icons (sprite in index.html, built by tools/icons.py)
+  var ICO = window.TB_ICONS || {};
+  function icoId(e) { e = String(e || '').trim(); return ICO[e] || ICO[e + '\uFE0F'] || ICO[e.replace(/\uFE0F/g, '')] || null; }
+  function ic(e, cls) {
+    var id = icoId(e);
+    return id ? '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-' + id + '"/></svg>' : esc(e);
+  }
+  // Icon spots: wherever one of these holds just an emoji we have a drawing for, the drawing replaces it.
+  var ICO_SEL = '.tab > span, .wt-ic, .bc-ic, .hc-ic, .mc-icon, .tl-ic, .pw-ic, .hl-ic, .fl-ic, .story-face, .hero-ic, .lc-ic, .boss-face, #lu-list li > span, ' +
+    '#btn-ability > span, #cards button > span, #btn-settings, .lp-ic, .rw-ic';
+  function paintIcon(el) {
+    if (!el || el.nodeType !== 1 || el.children.length) return;
+    var t = el.textContent.trim(), id = t && icoId(t);
+    if (id) { el.innerHTML = ic(t); el.setAttribute('data-ic', id); }
+  }
+  function paintIcons(root) {
+    if (!root || root.nodeType !== 1) return;
+    if (root.matches(ICO_SEL)) paintIcon(root);
+    var l = root.querySelectorAll(ICO_SEL);
+    for (var i = 0; i < l.length; i++) paintIcon(l[i]);
+  }
+  if (window.MutationObserver && !/[?&]emoji=1/.test(location.search)) {
+    new MutationObserver(function (ms) {
+      for (var i = 0; i < ms.length; i++) {
+        var m = ms[i];
+        if (m.target.nodeType === 1 && m.target.matches(ICO_SEL)) paintIcon(m.target);
+        for (var j = 0; j < m.addedNodes.length; j++) if (m.addedNodes[j].nodeType === 1) paintIcons(m.addedNodes[j]);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+    paintIcons(document.body);
+  } else ic = function (e) { return esc(e); };
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -761,8 +792,8 @@ var FIREBASE_CONFIG = {
   var shopKind = 'daily';
   function applyCosmetics() {
     L.SHOP.skin.forEach(function (x) { document.body.classList.toggle('skin-' + x.id, profile.equip.skin === x.id); });
-    $('purse-home').textContent = profile.purse + '🪙';
-    $('purse-top').textContent = profile.purse + ' 🪙 · ' + (profile.gems || 0) + ' 💎';
+    $('purse-home').innerHTML = profile.purse + ' ' + ic('🪙');
+    $('purse-top').innerHTML = profile.purse + ' ' + ic('🪙') + ' · ' + (profile.gems || 0) + ' ' + ic('💎');
   }
   function priceOf(kind, x) {
     var d = shopKind === 'daily' ? dealFor(kind, x.id) : null;
@@ -2052,7 +2083,7 @@ var FIREBASE_CONFIG = {
       return '<button class="hero-card' + (on ? ' on' : '') + (pick ? '' : ' locked') + '" data-pick-hero="' + id + '">' +
         '<span class="hc-ic">' + (pick ? h.icon : '🔒') + '</span>' +
         '<span class="hc-t"><b>' + h.name + (pick ? ' <small>Lv ' + heroLv(id) + '</small>' : '') + '</b>' +
-        '<span class="hc-pow">' + h.abIcon + ' <b>' + h.abName + '</b>: ' + h.desc + '</span>' +
+        '<span class="hc-pow">' + ic(h.abIcon) + ' <b>' + h.abName + '</b>: ' + h.desc + '</span>' +
         (open ? '' : '<em>' + (id === 'knight' ? 'Power opens' : 'Opens') + ' at level ' + L.HERO_LEVEL[id] + '</em>') +
         '<span class="hc-story" data-story="' + id + '">📜 Story</span><span class="hc-story-t" hidden>' + esc(L.HERO_STORY[id]) + '</span></span>' +
         '<span class="hc-go">' + (on ? '✓' : pick ? 'Pick' : '') + '</span></button>';
@@ -3193,7 +3224,7 @@ var FIREBASE_CONFIG = {
     var wait = ready ? 0 : L.ABILITY_EVERY - (rd.n - room.abil[myId]);
     var html = '<span>' + (h.abIcon || h.icon) + '</span><b>' + h.abName + '</b><small>' +
       (h.ab === 'transmute' && ready ? 'on guard' : used ? 'used ✓' : aiming ? 'tap a door' : ready ? 'ready' : 'in ' + wait) + '</small>';
-    if (b.innerHTML !== html) b.innerHTML = html;
+    if (b._h !== html) { b._h = html; b.innerHTML = html; }
     b.classList.toggle('ready', ready && !used);
     b.classList.toggle('on', !!used || aiming);
     b.disabled = !ready || (used && ['steal', 'arrow', 'drain', 'aegis'].indexOf(h.ab) === -1);
@@ -3216,7 +3247,7 @@ var FIREBASE_CONFIG = {
     if (!on) return;
     var ch = (room.ultm && room.ultm[myId]) || 0, full = ch >= L.ULT_CHARGE;
     var html = '<span>🌩️</span><small>' + (sel.ult ? 'ON!' : full ? 'ULT' : ch + '/' + L.ULT_CHARGE) + '</small>';
-    if (b.innerHTML !== html) b.innerHTML = html;
+    if (b._h !== html) { b._h = html; b.innerHTML = html; }
     b.classList.toggle('full', full && !sel.ult); b.classList.toggle('on', !!sel.ult);
     b.disabled = !full;
     b.style.setProperty('--charge', Math.min(1, ch / L.ULT_CHARGE));
@@ -4500,7 +4531,7 @@ var FIREBASE_CONFIG = {
         (it ? it.icon + ' ' + esc(it.name) : '🪙 ' + rw.gold) + '</span><span class="pt-s">' + (st === 'got' ? '✓' : st === 'ready' ? '🎁' : '🔒') + '</span></li>';
     }
     $('pass-tiers').innerHTML = html;
-    $('purse-home').textContent = profile.purse + '🪙';
+    $('purse-home').innerHTML = profile.purse + ' ' + ic('🪙');
   }
   $('btn-pass').addEventListener('click', function () {
     renderPass(); $('modal-pass').hidden = false;
