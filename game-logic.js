@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '7.0.0';
+  var VERSION = '7.1.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -29,9 +29,11 @@
   var HEROES = {
     knight: { id: 'knight', name: 'Knight', icon: '🛡️', ab: 'vigil', abName: 'Vigil', desc: 'See one rival’s trap' },
     thief:  { id: 'thief', name: 'Thief', icon: '🗡️', ab: 'steal', abName: 'Pickpocket', desc: 'Safe claim? Steal 3 gold from the richest rival' },
-    mage:   { id: 'mage', name: 'Mage', icon: '🔮', ab: 'freeze', abName: 'Frost', desc: 'Freeze a door: nobody can use it this round' }
+    mage:   { id: 'mage', name: 'Mage', icon: '🔮', ab: 'freeze', abName: 'Frost', desc: 'Freeze a door: nobody can use it this round' },
+    archer: { id: 'archer', name: 'Archer', icon: '🏹', ab: 'arrow', abName: 'Long Shot', desc: 'Claim a second door from afar this round' },
+    alchemist: { id: 'alchemist', name: 'Alchemist', icon: '⚗️', ab: 'transmute', abName: 'Transmute', desc: 'Caught in a trap? Turn it into gold instead' }
   };
-  var HERO_IDS = ['knight', 'thief', 'mage'];
+  var HERO_IDS = ['knight', 'thief', 'mage', 'archer', 'alchemist'];
   function abilityReady(last, n) { return typeof last !== 'number' || n - last >= ABILITY_EVERY; }
 
   // Weekly events: one per week for everyone, picked from the date.
@@ -70,10 +72,51 @@
     marathon:{ id: 'marathon', name: 'Marathon', desc: 'First to 40, cards every 2 rounds', target: 40, penalty: 3, cardEvery: 2 },
     tourney: { id: 'tourney', name: 'Tournament', desc: '1v1 bracket, bouts to 15. Computer knights fill empty seats', target: 15, penalty: 3, tourney: true },
     teams:   { id: 'teams', name: 'Team Battle', desc: '2 vs 2, shared gold, first team to 40. Needs 4 knights', target: 40, penalty: 3, teams: true },
+    speed:   { id: 'speed', name: 'Speed Blitz', desc: '3-second rounds! First to 15 gold', target: 15, penalty: 3, roundMs: 3000 },
+    royale:  { id: 'royale', name: 'Battle Royale', desc: 'The edge of the board closes every 3 rounds. Richest knight at the end wins', target: 99, penalty: 3, royale: true },
+    ctf:     { id: 'ctf', name: 'Capture the Flag', desc: 'Each knight has a flag door. Claim 2 rival flags (or reach 30 gold) to win. Trap your own flag to guard it!', target: 30, penalty: 3, ctf: true },
     climb:   { id: 'climb', name: 'Castle Climb', desc: 'Story battle', target: 15, penalty: 3, hidden: true },
     raid:    { id: 'raid', name: 'Boss Raid', desc: 'All knights together vs a giant boss. Drain its HP before it hoards 25 gold', target: 25, penalty: 3, raid: true }
   };
-  var MODE_IDS = ['classic', 'quick', 'sudden', 'bo3', 'chaos', 'marathon', 'raid', 'teams', 'tourney'];
+  var MODE_IDS = ['classic', 'quick', 'speed', 'sudden', 'bo3', 'chaos', 'marathon', 'ctf', 'royale', 'raid', 'teams', 'tourney'];
+  var FLAG_BONUS = 8, FLAGS_TO_WIN = 2;
+
+  // ---------------------------------------------------------- hazards: bombs, lava, a ghost
+  var HAZARDS = {
+    bomb:  { id: 'bomb', name: 'Bombs', icon: '💣', desc: 'Claim the bomb: +3, and every door around it blows away' },
+    lava:  { id: 'lava', name: 'Lava', icon: '🌋', desc: 'Lava spreads one door each round. Nobody can use lava doors' },
+    ghost: { id: 'ghost', name: 'Ghost', icon: '👻', desc: 'A ghost drifts across the board and steals 1 gold from each door it passes' }
+  };
+  var HAZARD_IDS = ['bomb', 'lava', 'ghost'];
+  var BOMB_GAIN = 3, BOMB_HURT = 2;
+  /** Ring number of a door: 0 on the edge, growing to the middle. */
+  function ringOf(i, size) { var g = gridOf(size), r = Math.floor(i / g), c = i % g; return Math.min(r, c, g - 1 - r, g - 1 - c); }
+  /** Battle royale: the doors of the outer ring(s) that have closed by round n (one ring every 3 rounds, from round 4). */
+  function royaleClosed(n, size) {
+    var rings = Math.floor((n - 1) / 3), out = [];
+    for (var i = 0; i < size; i++) if (ringOf(i, size) < rings) out.push(i);
+    return out;
+  }
+  /** Lava creeps to one standing neighbour of the current lava. */
+  function spreadLava(lava, used, size, rng) {
+    var cand = [];
+    (lava || []).forEach(function (i) { gridNeighbors(i, size).forEach(function (j) { if (!isUsed(used, j) && lava.indexOf(j) === -1 && cand.indexOf(j) === -1) cand.push(j); }); });
+    if (!cand.length) return (lava || []).slice();
+    return (lava || []).concat([cand[Math.floor(rngOr(rng)() * cand.length)]]);
+  }
+  /** The ghost drifts to a standing neighbour (or stays). */
+  function moveGhost(at, used, size, rng) {
+    var opts = gridNeighbors(at, size).filter(function (j) { return !isUsed(used, j); });
+    return opts.length ? opts[Math.floor(rngOr(rng)() * opts.length)] : at;
+  }
+
+  // ---------------------------------------------------------- hero looks (cosmetic skins)
+  var HERO_SKINS = [
+    { id: 'none', name: 'Classic', icon: '🛡️', price: 0 },
+    { id: 'viking', name: 'Viking', icon: '🪓', price: 120 },
+    { id: 'samurai', name: 'Samurai', icon: '🏯', price: 150 },
+    { id: 'pirate', name: 'Pirate', icon: '🏴‍☠️', price: 180 }
+  ];
 
   // ---------------------------------------------------------- training quest (tutorial)
   var TRAINING = [
@@ -271,6 +314,7 @@
       { id: 'dragon', name: 'Dragon Flight', price: 250, icon: '🐉' }
     ]
   };
+  SHOP.look = HERO_SKINS;
   function shopItem(kind, id) { return (SHOP[kind] || []).filter(function (x) { return x.id === id; })[0] || null; }
   /** Gold earned for a finished match: your positive score, +10 for a win. */
   function matchPurse(score, won) { return Math.max(0, score || 0) + (won ? 10 : 0); }
@@ -347,7 +391,7 @@
   }
   /** Doors nobody can use this round (event ice and a mage's frost). */
   function blockedDoors(rd) {
-    var out = (rd.ice || []).slice();
+    var out = (rd.ice || []).concat(rd.lava || []);
     if (rd.frozen && typeof rd.frozen.i === 'number') out.push(rd.frozen.i);
     return out;
   }
@@ -471,7 +515,7 @@
     function canUse(id, ab) { var h = HEROES[heroes[id]]; return !!h && h.ab === ab && abilityReady(abil[id], n); }
     // A mage's frost only counts if that mage's ability was ready.
     var frost = rd.frozen && typeof rd.frozen.i === 'number' && canUse(rd.frozen.by, 'freeze') ? rd.frozen : null;
-    var blocked = (rd.ice || []).slice();
+    var blocked = (rd.ice || []).concat(rd.lava || []);
     if (frost) blocked.push(frost.i);
     var res = {};
     var m = {};
@@ -560,7 +604,76 @@
       r.stole = amt; r.stoleFrom = rich; r.delta += amt;
       res[rich].robbed += amt; res[rich].delta -= amt;
     });
+    var penaltyOf = penalty;
+    // Alchemist: a trap turns into gold (the ability is only spent when it fires).
+    ids.forEach(function (id) {
+      var r = res[id];
+      if (r.ab !== 'transmute') return;
+      if (r.outcome !== 'trapped') { r.ab = null; return; }
+      var v = Math.max(1, rd.values[r.claim] || 3);
+      r.delta = v; r.transmuted = v; r.outcome = 'claim'; r.streak = 0;
+    });
+    // Ghost: its door pays nothing.
+    if (typeof rd.ghost === 'number') ids.forEach(function (id) {
+      var r = res[id];
+      if (r.claim === rd.ghost && r.outcome === 'claim' && r.delta > 0) { r.delta = r.stole; r.haunted = true; r.streak = 0; }
+    });
+    // Archer: a second claim from afar.
+    ids.forEach(function (id) {
+      var r = res[id];
+      if (r.ab !== 'arrow') return;
+      var c2 = moves && moves[id] && moves[id].claim2;
+      if (!isTile(c2, size) || isUsed(used, c2) || blocked.indexOf(c2) !== -1 || c2 === r.claim || claimCount[c2]) { r.ab = null; return; }
+      fall(c2);
+      r.claim2 = c2;
+      var hit = ids.filter(function (o) { return o !== id && (!opts.teams || opts.teams[o] !== opts.teams[id]) && (m[o].trap === c2 || m[o].trap2 === c2); });
+      if (hit.length) { r.arrow = -penaltyOf; hit.forEach(function (o) { res[o].caught++; }); }
+      else if (c2 === rd.dragon) r.arrow = -DRAGON_BITE;
+      else {
+        var roll2 = (rd.kinds || '').charAt(c2) === 'm' && c2 !== rd.chest ? randInt(opts.rng, MYSTERY_MIN, MYSTERY_MAX) : null;
+        r.arrow = c2 === rd.ghost ? 0 : doorValue(rd, c2, roll2);
+      }
+      r.delta += r.arrow;
+    });
+    // Bomb: claim it safely for +3, and every door around it blows away (hurting anyone standing there).
+    if (typeof rd.bomb === 'number') ids.forEach(function (id) {
+      var r = res[id];
+      if (r.claim !== rd.bomb || r.outcome !== 'claim') return;
+      r.boom = true; r.delta += BOMB_GAIN;
+      gridNeighbors(rd.bomb, size).forEach(function (j) {
+        if (isUsed(used, j)) return;
+        fall(j);
+        ids.forEach(function (o) { if (o !== id && res[o].claim === j && res[o].outcome === 'claim') { res[o].delta -= BOMB_HURT; res[o].blasted = true; } });
+      });
+    });
+    // Capture the flag: claim a rival's flag door safely.
+    if (rd.flags) ids.forEach(function (id) {
+      var r = res[id];
+      if (r.outcome !== 'claim' || r.claim === null) return;
+      Object.keys(rd.flags).forEach(function (o) {
+        if (o === id || rd.flags[o] !== r.claim || (opts.teams && opts.teams[o] === opts.teams[id])) return;
+        r.flag = o; r.delta += FLAG_BONUS;
+      });
+    });
     return { perPlayer: res, fallen: fallen, clashes: clashes, frozen: frost ? frost.i : null };
+  }
+
+  /** Capture the flag: one flag door per knight, on distinct standing ordinary doors. */
+  function placeFlags(ids, used, kinds, avoid, rng) {
+    var open = activeTiles(used).filter(function (i) { return (kinds || '').charAt(i) !== 'c' && (avoid || []).indexOf(i) === -1; });
+    var out = {};
+    ids.forEach(function (id) {
+      if (!open.length) return;
+      out[id] = open.splice(Math.floor(rngOr(rng)() * open.length), 1)[0];
+    });
+    return out;
+  }
+  /** Who won capture the flag: enough captures (most captures, then most gold), or null. */
+  function flagWinner(caps, scores) {
+    var ids = Object.keys(caps || {}).filter(function (id) { return caps[id] >= FLAGS_TO_WIN; });
+    if (!ids.length) return null;
+    ids.sort(function (a, b) { return (caps[b] - caps[a]) || ((scores[b] || 0) - (scores[a] || 0)); });
+    return ids[0];
   }
  
   /** Remove the cards players used; every CARD_EVERY rounds deal a new one. Returns { id: 'a,b' }. */
@@ -624,6 +737,11 @@
         !isUsed(used, rd.dragon)) { if (mv0.trap2 === rd.dragon) mv0.trap2 = null; mv0.trap = rd.dragon; }
     if (opts.hero === 'thief' && opts.abilityReady) mv0.ab = 'steal';
     if (opts.hero === 'knight' && opts.abilityReady && rng() < 0.5) mv0.ab = 'vigil';
+    if (opts.hero === 'alchemist' && opts.abilityReady) mv0.ab = 'transmute';
+    if (opts.hero === 'archer' && opts.abilityReady && rng() < 0.6) {
+      var far = open.filter(function (i) { return i !== mv0.claim && i !== mv0.trap && i !== mv0.trap2 && i !== rd.ghost; });
+      if (far.length) { mv0.ab = 'arrow'; mv0.claim2 = far[Math.floor(rng() * far.length)]; }
+    }
     return mv0;
 
     function applyStyle(mv) {
@@ -900,6 +1018,9 @@
     HERO_XP: HERO_XP, heroLevel: heroLevel, heroNext: heroNext, HERO_LOOKS: HERO_LOOKS, heroLook: heroLook,
     CASTLE: CASTLE, CASTLE_COST: CASTLE_COST, castleCode: castleCode, castleFrom: castleFrom, castleLevel: castleLevel,
     TRAINING: TRAINING, TRAIN_GOLD: TRAIN_GOLD, TRAIN_BONUS: TRAIN_BONUS,
+    FLAG_BONUS: FLAG_BONUS, FLAGS_TO_WIN: FLAGS_TO_WIN, HAZARDS: HAZARDS, HAZARD_IDS: HAZARD_IDS, BOMB_GAIN: BOMB_GAIN, BOMB_HURT: BOMB_HURT,
+    placeFlags: placeFlags, flagWinner: flagWinner,
+    ringOf: ringOf, royaleClosed: royaleClosed, spreadLava: spreadLava, moveGhost: moveGhost, HERO_SKINS: HERO_SKINS,
     RAID_BOSSES: RAID_BOSSES, raidHP: raidHP, raidWinner: raidWinner,
     WEATHER: WEATHER, WEATHER_IDS: WEATHER_IDS, SLIP_CHANCE: SLIP_CHANCE, gridNeighbors: gridNeighbors, fogDoors: fogDoors, slipClaim: slipClaim, stormShuffle: stormShuffle,
     tiedLeaders: tiedLeaders, duelHall: duelHall, duelWinner: duelWinner

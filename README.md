@@ -1,6 +1,14 @@
-# Trapdoor Blitz: Castle Edition (v7.0.0)
+# Trapdoor Blitz: Castle Edition (v7.1.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 7.1:
+- **3 new modes**: ⏱️ **Speed Blitz** (3-second rounds, first to 15), 🚩 **Capture the Flag** (every knight has a flag door in their colour. Claim 2 rival flags, or reach 30 gold, to win. Trap your own flag to guard it), 🔥 **Battle Royale** (the outer ring of the board closes every 3 rounds; the richest knight when it's nearly gone wins, and a tie goes to a duel).
+- **Hazards** (room host picks in the lobby: off, bombs, lava, ghost, or all): 💣 claim the bomb for +3 and the doors around it blow away (−2 to anyone on them); 🌋 lava spreads one door per round and blocks doors; 👻 a ghost drifts around taking 1 gold from each door it visits, and its own door pays nothing.
+- **2 new heroes**: 🏹 **Archer** (Long Shot: claim a second door from afar) and ⚗️ **Alchemist** (Transmute: works by itself; if you step on a trap it turns into gold).
+- **Hero skins**: Viking, Samurai and Pirate looks in the Shop's Heroes tab. They show in rooms, the battle bar and your profile card.
+- **Friends leaderboard**: wins, season XP and castle size, in the Friends tab.
+- **Google sign-in (optional)**: Settings → "Keep progress with Google" saves your progress to your Google account so it follows you to other devices. Needs a one-time Firebase setup (see "Google sign-in" below).
 
 New in 7.0:
 - **New menu**: the home screen has four tabs at the bottom: **Play** (play the computer, make or join a room, Castle Climb, today's quest), **Kingdom** (castle, shop, banner), **Progress** (season pass, trophies, training checklist, profile card) and **Friends**. Your rank, gold, settings and help sit in the top bar.
@@ -143,6 +151,24 @@ Open `http://localhost:8080` in two tabs. Create a room in one tab, then join it
 }
 ```
 
+### Google sign-in (optional, 7.1)
+
+1. Firebase console → **Build → Authentication** → **Get started**.
+2. **Sign-in method** tab → **Google** → turn on **Enable**, pick a support email → **Save**.
+3. **Settings** tab → **Authorized domains** → **Add domain** → `raiyano.github.io` (or wherever you host).
+4. Realtime Database → **Rules**: add this next to `presence` and `invites`, then **Publish**:
+
+```json
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    }
+```
+
+Each player can only read and write their own saved progress. Without this setup the game works exactly as before; the sign-in button just shows an error.
+
 `presence` and `invites` (added in 4.1) power the friends list. Without them the rest of the game still works, and the Friends window shows these rules.
 
 The moves rule makes the database itself reject a move written after the round's deadline, using Firebase server time with a small allowance for network delay. This means a lagging or tampered client can't sneak in a late pick.
@@ -215,6 +241,7 @@ node --test tests/logic.test.js         # rules: scoring, traps, clash, win, roo
 npx http-server -p 8766 -s -c-1 . &
 node tests/e2e.js                       # (uses ?local=1) 2 players, solo vs 3 bots, Best of 3, landscape
 node tests/e2e-v70.js                   # 7.0: tab menu, tutorial, help topics
+node tests/e2e-v71.js                   # 7.1: new modes, hazards, Archer, hero skins, leaderboard
 node tests/e2e-v61.js                   # 6.1: castle, season pass, hero levels, trophies, profile card, themes
 node tests/e2e-v60.js                   # 6.0: Boss Raid, duel, weather, training quest
 node tests/e2e-v50.js                   # 5.0: music tracks, stickers, friend links, link preview

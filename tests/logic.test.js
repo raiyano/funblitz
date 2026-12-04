@@ -232,3 +232,32 @@ test('tournament bracket', () => {
   assert.equal(L.champion(s, ['a', 'c', 'e', 'g', 'a', 'e', 'e']), 'e');
   assert.equal(L.bracket(['a', 'b', 'c', 'd'], []).length, 2);
 });
+
+test('7.1 heroes: archer claims a second door, alchemist turns a trap into gold', () => {
+  const ar = r2({ a: { claim: 0, ab: 'arrow', claim2: 4 }, b: { claim: 10, trap: 7 } }, {}, { heroes: { a: 'archer' } });
+  assert.equal(ar.perPlayer.a.claim2, 4); assert.equal(ar.perPlayer.a.delta, 1 + 5);
+  assert.ok(ar.fallen.includes(4));
+  const hit = r2({ a: { claim: 0, ab: 'arrow', claim2: 4 }, b: { claim: 10, trap: 4 } }, {}, { heroes: { a: 'archer' } });
+  assert.equal(hit.perPlayer.a.delta, 1 - 3); assert.equal(hit.perPlayer.b.caught, 1);
+  const al = r2({ a: { claim: 4, ab: 'transmute' }, b: { claim: 10, trap: 4 } }, {}, { heroes: { a: 'alchemist' } });
+  assert.equal(al.perPlayer.a.delta, 5); assert.equal(al.perPlayer.a.transmuted, 5);
+  const idle = r2({ a: { claim: 4, ab: 'transmute' }, b: { claim: 10 } }, {}, { heroes: { a: 'alchemist' } });
+  assert.equal(idle.perPlayer.a.ab, null, 'transmute is not spent when no trap fires');
+});
+
+test('7.1 hazards: bomb, ghost; flags; royale rings', () => {
+  const bo = r2({ a: { claim: 12 }, b: { claim: 13 } }, { bomb: 12 });
+  assert.equal(bo.perPlayer.a.delta, 3 + 3); assert.equal(bo.perPlayer.b.delta, 4 - 2);
+  [7, 11, 13, 17].forEach(i => assert.ok(bo.fallen.includes(i)));
+  const gh = r2({ a: { claim: 12 }, b: { claim: 3 } }, { ghost: 12 });
+  assert.equal(gh.perPlayer.a.delta, 0); assert.ok(gh.perPlayer.a.haunted);
+  const fl = r2({ a: { claim: 3 }, b: { claim: 9 } }, { flags: { a: 9, b: 3 } });
+  assert.equal(fl.perPlayer.a.flag, 'b'); assert.equal(fl.perPlayer.a.delta, 4 + L.FLAG_BONUS);
+  assert.equal(L.flagWinner({ a: 2, b: 1 }, {}), 'a'); assert.equal(L.flagWinner({ a: 1 }, {}), null);
+  assert.deepEqual(L.royaleClosed(3, 25), []); assert.equal(L.royaleClosed(4, 25).length, 16);
+  const lava = L.spreadLava([12], L.freshUsed(25), 25);
+  assert.equal(lava.length, 2); assert.ok(L.gridNeighbors(12, 25).includes(lava[1]));
+  const lv = r2({ a: { claim: 12 }, b: { claim: 3 } }, { lava: [12] });
+  assert.equal(lv.perPlayer.a.claim, null, 'lava doors cannot be claimed');
+  assert.equal(L.MODE_IDS.length, 12); assert.equal(L.HERO_IDS.length, 5);
+});

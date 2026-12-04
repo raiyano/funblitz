@@ -34,7 +34,7 @@
        screen with a "Copy details" button instead of failing silently. -->
   <script>
   (function () {
-    var BUILD = '7.0.0';
+    var BUILD = '7.1.0';
     window.TB_BUILD = BUILD;
     var log = [];
     var shown = {};
@@ -165,7 +165,7 @@
   <link rel="preconnect" href="https://fun-blitz-default-rtdb.firebaseio.com" crossorigin>
   <!-- Fonts load without blocking the first paint. -->
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=7.0.0">
+  <link rel="stylesheet" href="style.css?v=7.1.0">
 </head>
 <body>
   <!-- SVG icon sprite -->
@@ -306,7 +306,7 @@
         </div>
 
         <p class="mode-note" id="mode-note"></p>
-        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v7.0.0</span></p>
+        <p class="footer-note"><button class="link-btn" id="btn-diag">Connection check</button> · <span id="build-tag">v7.1.0</span></p>
       </div>
       <nav class="tabbar" id="tabbar" aria-label="Main menu">
         <button class="tab on" data-tab="play"><span>⚔️</span>Play</button>
@@ -344,6 +344,7 @@
             <div class="opt-row"><span>Hall</span><div class="chips" id="map-chips"></div></div>
             <div class="opt-row"><span>Event</span><div class="chips" id="event-chips"></div></div>
             <div class="opt-row"><span>Weather</span><div class="chips" id="weather-chips"></div></div>
+            <div class="opt-row"><span>Hazards</span><div class="chips" id="hazard-chips"></div></div>
             <p class="opt-desc" id="opt-desc"></p>
           </div>
           <button class="btn primary" id="btn-ready">I'm Ready</button>
@@ -518,6 +519,9 @@
             <li>🛡️ <b>Knight</b>: see one rival’s trap.</li>
             <li>🗡️ <b>Thief</b>: a safe claim also steals 3 gold.</li>
             <li>🔮 <b>Mage</b>: freeze a door so no one can use it.</li>
+            <li>🏹 <b>Archer</b>: tap the power, then a second door. You claim both.</li>
+            <li>⚗️ <b>Alchemist</b>: works by itself. Step on a trap and it turns into gold.</li>
+            <li>Buy <b>Viking, Samurai and Pirate</b> looks in the Shop (Heroes tab).</li>
             <li>Heroes level up as you play. Levels 3, 6 and 10 add a glow.</li>
           </ul>
         </details>
@@ -525,6 +529,9 @@
           <ul>
             <li>Everyone votes for a mode before the battle.</li>
             <li><b>Classic</b> to 25 · <b>Quick</b> to 15 · <b>Sudden Death</b>: traps cost 6.</li>
+            <li>⏱️ <b>Speed Blitz</b>: only 3 seconds to pick!</li>
+            <li>🚩 <b>Capture the Flag</b>: each player has a coloured flag door. Claim 2 rival flags to win. Trap your own flag to guard it.</li>
+            <li>🔥 <b>Battle Royale</b>: the edge of the board closes every 3 rounds. Richest player at the end wins.</li>
             <li><b>Best of 3</b> · <b>Chaos</b>: lots of mystery doors · <b>Marathon</b> to 40.</li>
             <li>🐲 <b>Boss Raid</b>: everyone vs a giant boss.</li>
             <li>🤝 <b>Teams</b>: 2 vs 2, shared gold (needs 4 players).</li>
@@ -532,12 +539,15 @@
             <li>A tie? A quick <b>sudden-death duel</b> decides it.</li>
           </ul>
         </details>
-        <details><summary><span>🌦️</span>Weather, halls and events</summary>
+        <details><summary><span>🌦️</span>Weather, hazards and events</summary>
           <ul>
             <li>The room host picks these before the battle.</li>
             <li>🌫️ <b>Fog</b> hides some gold · 🌧️ <b>Rain</b>: claims can slip · ⛈️ <b>Storm</b> shuffles gold.</li>
             <li><b>Halls</b> change the board shape: pillars, towers, moats.</li>
             <li><b>Weekly event</b>: a dragon door, gold moon or frozen doors.</li>
+            <li>💣 <b>Bomb</b>: claim it for +3, and the doors around it blow away (−2 to anyone on them).</li>
+            <li>🌋 <b>Lava</b> spreads one door each round. Lava doors can’t be used.</li>
+            <li>👻 <b>Ghost</b> drifts around, taking 1 gold from doors. Its own door pays nothing.</li>
           </ul>
         </details>
         <details><summary><span>🏰</span>Rewards and progress</summary>
@@ -554,6 +564,8 @@
             <li>In the Friends tab, tap <b>Send my link</b>. Whoever opens it becomes your friend.</li>
             <li>Tap 😀 in a battle to send an emoji or throw a tomato.</li>
             <li>Join a full room to watch. After a battle you can share a replay.</li>
+            <li>The Friends tab has a <b>leaderboard</b>: wins, season XP and castle size.</li>
+            <li>☁️ In Settings, sign in with Google to keep your progress on any device (optional).</li>
           </ul>
         </details>
       </div>
@@ -599,7 +611,7 @@
       <h3 id="shop-title">The Merchant</h3>
       <p class="modal-sub">Your purse: <b id="purse-shop">0</b> 🪙 gold. Earn gold by playing: your score plus 10 for a win, and more for Castle Climb stars.</p>
       <div class="shop-tabs" id="shop-tabs">
-        <button data-k="skin" class="on">Doors</button><button data-k="fall">Trapdoors</button><button data-k="dance">Victory</button>
+        <button data-k="skin" class="on">Doors</button><button data-k="fall">Trapdoors</button><button data-k="dance">Victory</button><button data-k="look">Heroes</button>
       </div>
       <div class="shop-grid" id="shop-grid"></div>
     </div>
@@ -627,6 +639,11 @@
       </div>
       <p class="error" id="friends-error"></p>
       <div class="rules-help" id="friends-rules" hidden></div>
+      <div class="friend-board" id="friend-board" hidden>
+        <div class="fb-head"><h4 class="set-h">Leaderboard</h4>
+          <div class="seg"><button data-bk="w" class="on">Wins</button><button data-bk="xp">Season</button><button data-bk="cl">Castle</button></div></div>
+        <ol class="lb"></ol>
+      </div>
       <ul class="friend-list" id="friend-list"></ul>
       <h4 class="set-h" id="recent-h" hidden>Knights you played against</h4>
       <ul class="friend-list recent" id="recent-list"></ul>
@@ -732,6 +749,7 @@
         <button class="set-row" id="set-sound"><span>🔊 Sound effects</span><b>On</b></button>
         <button class="set-row" id="set-music"><span>🎵 Castle music</span><b>On</b></button>
         <button class="set-row" id="set-vibe"><span>📳 Vibration</span><b>On</b></button>
+        <button class="set-row" id="set-google" hidden><span>☁️ Keep progress with Google</span><b>Sign in</b></button>
         <button class="set-row" id="set-tutorial" hidden><span>🎓 Replay the tutorial</span><b>▶</b></button>
         <label class="set-slider"><span>🔉 Effects</span><input type="range" id="set-svol" min="0" max="100" step="5"></label>
         <label class="set-slider"><span>🎶 Music</span><input type="range" id="set-mvol" min="0" max="100" step="5"></label>
@@ -773,8 +791,8 @@
       }
     }
   </script>
-  <script src="game-logic.js?v=7.0.0"></script>
-  <script src="net.js?v=7.0.0"></script>
-  <script src="app.js?v=7.0.0"></script>
+  <script src="game-logic.js?v=7.1.0"></script>
+  <script src="net.js?v=7.1.0"></script>
+  <script src="app.js?v=7.1.0"></script>
 </body>
 </html>
