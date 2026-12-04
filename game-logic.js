@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.10.0';
+  var VERSION = '8.11.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -1537,7 +1537,45 @@
     return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
   }
  
+  // ---------------------------------------------------------- 8.11: tips, coach and the next unlock
+  var TIPS = [
+    'Rivals love the biggest door. Trapping it catches the greedy.',
+    'The second-best door is often the safest gold on the board.',
+    'Press and hold a door to trap it straight away.',
+    'A 👑 crown door pays double. Expect it to be trapped!',
+    'Doors two knights both claim CLASH and pay nobody.',
+    'Every door that was claimed or trapped falls away for good.',
+    'Hero powers charge up every few rounds. Watch the ring on the button.',
+    'Power-up cards are dealt as you play. Use them before the sand runs out.',
+    'Gear never changes a battle. It only boosts the rewards afterwards.',
+    'Win streaks pay a bonus. Play safe when you are on a roll.',
+    'Losing badly? Try trapping the door you would have picked yourself.',
+    'The Arcade on the Play tab has quick games that also pay gold.'
+  ];
+  function tipFor(n) { return TIPS[((n || 0) % TIPS.length + TIPS.length) % TIPS.length]; }
+  /** A friendly piece of advice based on how the last match went. */
+  function coachHint(st, rounds, won) {
+    st = st || {}; rounds = rounds || 0;
+    if ((st.hit || 0) >= 3) return { k: 'hit', t: 'You fell into ' + st.hit + ' traps. Rivals trap the richest door most, so try the second-best one.' };
+    if ((st.clash || 0) >= 3) return { k: 'clash', t: st.clash + ' clashes this game. When everyone wants the big door, a smaller safe door wins more.' };
+    if (rounds >= 4 && !(st.sprung)) return { k: 'trap', t: 'None of your traps caught anyone. Trap the door with the most gold: that’s where rivals go.' };
+    if (rounds >= 5 && !(st.treasure)) return { k: 'treasure', t: 'Crowns and chests are worth extra. Grab them when they appear.' };
+    if (won) return { k: 'won', t: 'Great battle! Ready for a tougher computer knight?' };
+    return { k: 'tip', t: tipFor(rounds) };
+  }
+  /** What opens at the next level that unlocks anything: { lv, modes, heroes, cards }. */
+  function nextUnlock(lv) {
+    lv = lv || 1;
+    var best = null;
+    function see(map) { Object.keys(map).forEach(function (k) { if (map[k] > lv && (best === null || map[k] < best)) best = map[k]; }); }
+    see(MODE_LEVEL); see(HERO_LEVEL); see(CARD_LEVEL);
+    if (best === null) return null;
+    function at(map) { return Object.keys(map).filter(function (k) { return map[k] === best; }); }
+    return { lv: best, modes: at(MODE_LEVEL), heroes: at(HERO_LEVEL), cards: at(CARD_LEVEL) };
+  }
+
   return {
+    TIPS: TIPS, tipFor: tipFor, coachHint: coachHint, nextUnlock: nextUnlock,
     VERSION: VERSION, MAX_PLAYERS: MAX_PLAYERS, ROUND_MS: ROUND_MS, REVEAL_MS: REVEAL_MS,
     CROWN_MULT: CROWN_MULT, CHEST_VALUE: CHEST_VALUE, STREAK_FROM: STREAK_FROM, STREAK_BONUS: STREAK_BONUS,
     CARD_EVERY: CARD_EVERY, MAX_CARDS: MAX_CARDS, MYSTERY_MIN: MYSTERY_MIN, MYSTERY_MAX: MYSTERY_MAX,

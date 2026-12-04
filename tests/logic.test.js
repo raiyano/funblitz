@@ -367,3 +367,15 @@ test('8.10 arcade: treasure hunt, dragon hoard, memory duel rules', () => {
   const seen = {}; seen[a] = 1; seen[b] = 1;
   assert.deepEqual(A.memBot(deck, {}, seen, rng).sort((x, y) => x - y), [a, b].sort((x, y) => x - y));
 });
+
+test('8.11 tips, coach and next unlock', () => {
+  assert.ok(L.TIPS.length >= 10);
+  assert.equal(L.tipFor(L.TIPS.length), L.TIPS[0]);
+  assert.equal(L.coachHint({ hit: 4 }, 8, false).k, 'hit');
+  assert.equal(L.coachHint({ clash: 3, sprung: 1 }, 8, false).k, 'clash');
+  assert.equal(L.coachHint({ sprung: 0 }, 6, false).k, 'trap');
+  assert.equal(L.coachHint({ sprung: 2, treasure: 1 }, 6, true).k, 'won');
+  const nu = L.nextUnlock(3);
+  assert.equal(nu.lv, 4); assert.ok(nu.modes.indexOf('chaos') !== -1); assert.ok(nu.heroes.indexOf('mage') !== -1);
+  assert.equal(L.nextUnlock(11), null);
+});

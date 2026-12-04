@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.10.0)
+ * Trapdoor Blitz: Castle Edition (v8.11.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.10.0';
+  var APP_VERSION = '8.11.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -170,7 +170,7 @@ var FIREBASE_CONFIG = {
     var p = {};
     try { p = JSON.parse(store('tb-profile') || '{}') || {}; } catch (e) { p = {}; }
     return { wins: p.wins || 0, games: p.games || 0, color: p.color || 'azure', crest: p.crest || 'cross', seen: p.seen || {},
-             deeds: p.deeds || {}, botLevel: p.botLevel || 'normal', quest: p.quest || null, coached: !!p.coached,
+             deeds: p.deeds || {}, botLevel: p.botLevel || ((p.games || 0) < 3 ? 'easy' : 'normal'), quest: p.quest || null, coached: !!p.coached,
              hero: L.HEROES[p.hero] ? p.hero : 'knight', map: p.map || 'hall',
              purse: p.purse || 0, owned: p.owned || { skin: { oak: 1 }, fall: { dust: 1 }, dance: { confetti: 1 } },
              equip: p.equip || { skin: 'oak', fall: 'dust', dance: 'confetti' },
@@ -1647,6 +1647,7 @@ var FIREBASE_CONFIG = {
     $('armory-rank').textContent = title;
     $('armory-stats').textContent = profile.wins + ' wins of ' + profile.games + ' matches';
     var next = L.TITLES.filter(function (t) { return t[0] > profile.wins; })[0];
+    paintNextUnlock();
     $('armory-next').textContent = next ? 'Next title: ' + next[1] + ' at ' + next[0] + ' wins' : 'You are King. Long may you reign!';
     $('swatches').innerHTML = L.COLORS.map(function (c) {
       var open = unlocked(c);
@@ -2025,7 +2026,7 @@ var FIREBASE_CONFIG = {
       scheduleBots(r);
       schedule('resolve-' + rd.n, rd.deadline + RESOLVE_GRACE_MS, function () { resolve(rd.n); });
     } else if (rd.phase === 'reveal') schedule('advance-' + rd.n, rd.revealEnd, function () { advance(rd.n); });
-    else if (rd.phase === 'paused' && allOnline(r)) schedule('resume-' + rd.n, now() + 500, function () { advance(rd.n); });
+    else if (rd.phase === 'paused' && !rd.hold && allOnline(r)) schedule('resume-' + rd.n, now() + 500, function () { advance(rd.n); });
   }
  
   // ------------------------------------------------------------ computer knights
@@ -2305,7 +2306,7 @@ var FIREBASE_CONFIG = {
         '<small>' + L.RARITY[g.rarity].name + ' ' + L.GEAR_SLOTS[g.slot].name.toLowerCase() + ' · ' + L.GEAR_SETS[g.set].name + ' set · ' + gearTag(g.id) + ' · Lv ' + lv + '</small>' +
         '<span class="gi-acts"><button class="gbtn main" data-equip="' + g.id + '">' + (on ? 'Equipped ✓' : 'Equip') + '</button>' +
         (lv < L.GEAR_MAX_LV ? '<button class="gbtn" data-up="' + g.id + '">⬆ Lv ' + (lv + 1) + ' · ' + up + ' 💎</button>' : '<button class="gbtn" disabled>Max level</button>') + sell + gift + '</span>' + friends + '</span></div>';
-    }).join('') : '<p class="modal-sub small">No gear yet. About 1 in 4 wins drops a piece.</p>';
+    }).join('') : '<div class="empty-state"><span>🪖</span><b>No gear yet</b><small>About 1 in 4 wins drops a piece. Castle Climb bosses drop materials for crafting.</small><button class="btn primary sm" data-empty-go="solo">⚔️ Play a battle</button></div>';
     $('gear-mats').innerHTML = Object.keys(L.MATS).map(function (k) {
       var m = L.MATS[k];
       return '<span class="gmat"><span class="gm-ic">' + m.icon + '</span><b>' + (G.mats[k] || 0) + '</b><small>' + m.name + ' (chapter ' + m.from + ')</small></span>';
@@ -2938,6 +2939,7 @@ var FIREBASE_CONFIG = {
     net.transaction('rooms/' + code, function (cur) {
       if (!cur || cur.status !== 'playing' || !cur.round || cur.round.n !== n) return;
       if (cur.round.phase !== 'reveal' && cur.round.phase !== 'paused') return;
+      if (cur.round.hold) return;          // paused from the pause menu
       var mode = modeOf(cur);
       if (cur.winner && cur.tourney && mode.tourney) {
         cur.status = 'over';
@@ -3846,7 +3848,10 @@ var FIREBASE_CONFIG = {
     }
  
     var away = activeIds(r).filter(function (id) { var p = r.players[id]; return !p.bot && !p.online; });
-    if (rd.phase === 'paused' || away.length) {
+    if (rd.hold) {
+      els.banner.hidden = false;
+      els.banner.textContent = '⏸ Paused';
+    } else if (rd.phase === 'paused' || away.length) {
       els.banner.hidden = false;
       els.banner.textContent = (away.length ? away.map(function (id) { return playerName(r, id); }).join(', ') + ' disconnected. ' : '') + 'Waiting for them to return…';
     } else {
@@ -4589,6 +4594,7 @@ var FIREBASE_CONFIG = {
     $('stat-streak').textContent = st.best || 0;
     $('stat-rounds').textContent = r.round ? r.round.n : 0;
     $('highlights').innerHTML = highlights(r, ids, lk);
+    paintCoachTip(r, st, interlude);
     $('chronicle').innerHTML = chronicle(r, ids, lk);
     $('replay-row').hidden = !myReplay(r);
     if (r.matchId !== recordedShown) { $('purse-note').hidden = true; recordedShown = r.matchId; }
@@ -5709,6 +5715,190 @@ var FIREBASE_CONFIG = {
     }).catch(function () {});
   }
  
+  // ------------------------------------------------------------ 8.11: ease of use
+  // Pause menu. Games against the computer freeze the clock; online battles keep running.
+  var pausedAt = 0;
+  function canFreeze() {
+    var r = liveRoom || room;
+    return !!(r && isSolo() && r.status === 'playing' && r.round && r.round.phase === 'choose' && humanIds(r).length === 1 && !replay.on);
+  }
+  function inBattle() { var r = liveRoom || room; return !!(r && r.status === 'playing' && $('screen-game').classList.contains('active')); }
+  function paintPauseSound() { $('pause-sound').textContent = Sound.muted ? '🔇 Sound: Off' : '🔊 Sound: On'; }
+  function pauseGame() {
+    if (!inBattle()) return;
+    paintPauseSound();
+    $('modal-pause').hidden = false;
+    if (!canFreeze()) {
+      var r0 = liveRoom || room;
+      $('pause-note').textContent = r0 && r0.round && r0.round.hold ? 'The clock is stopped.' : isSolo() ? 'The clock stops at the start of the next turn.' : 'Online battles keep running while this is open.';
+      return;
+    }
+    $('pause-note').textContent = 'The clock is stopped.';
+    var code = roomCode, n = (liveRoom || room).round.n;
+    clearTimeout(hostTimer.t); hostTimer.key = null;
+    Object.keys(botTimers).forEach(function (k) { if (k.indexOf(n + '-') === 0) { clearTimeout(botTimers[k]); delete botTimers[k]; } });
+    pausedAt = now();
+    net.transaction('rooms/' + code, function (cur) {
+      if (!cur || !cur.round || cur.round.n !== n || cur.round.phase !== 'choose') return;
+      var t = now();
+      cur.round.left = Math.max(3000, cur.round.deadline - Math.max(t, cur.round.startAt));
+      cur.round.phase = 'paused'; cur.round.hold = 1;
+      return cur;
+    }).catch(function () {});
+  }
+  function resumeGame() {
+    if (!$('modal-pause').hidden) $('modal-pause').hidden = true;   // (the observer below calls this again)
+    var r = liveRoom || room;
+    if (!r || !r.round || !r.round.hold) return;
+    var n = r.round.n;
+    net.transaction('rooms/' + roomCode, function (cur) {
+      if (!cur || !cur.round || cur.round.n !== n || !cur.round.hold) return;
+      var t = now();
+      cur.round.phase = 'choose';
+      cur.round.startAt = t + 3000;              // a short 3-2-1 before the clock runs again
+      cur.round.deadline = cur.round.startAt + cur.round.left;
+      delete cur.round.hold; delete cur.round.left;
+      return cur;
+    }).catch(function () {});
+  }
+  $('btn-pause').addEventListener('click', function () { Sound.tap('claim'); pauseGame(); });
+  $('pause-resume').addEventListener('click', resumeGame);
+  // Closing the pause window any other way (✕, tap outside, back button) also resumes.
+  new MutationObserver(function () { if ($('modal-pause').hidden) resumeGame(); }).observe($('modal-pause'), { attributes: true, attributeFilter: ['hidden'] });
+  $('pause-sound').addEventListener('click', function () { Sound.toggle(); paintSettings(); paintPauseSound(); });
+  $('pause-help').addEventListener('click', function () { helpModal.hidden = false; });
+  $('pause-settings').addEventListener('click', function () { $('modal-settings').hidden = false; });
+  $('pause-leave').addEventListener('click', function () {
+    var b = this;
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '🚪 Tap again to leave'; setTimeout(function () { delete b.dataset.sure; b.textContent = '🚪 Leave battle'; }, 3000); return; }
+    delete b.dataset.sure; b.textContent = '🚪 Leave battle';
+    $('modal-pause').hidden = true;
+    leaveRoom();
+  });
+  // Switching away from the game pauses a game against the computer.
+  document.addEventListener('visibilitychange', function () { if (document.hidden && canFreeze()) pauseGame(); });
+
+  // Keyboard shortcuts (computers and tablets with keyboards).
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    var k = e.key, anyModal = document.querySelector('.modal:not([hidden])');
+    if (k === '?') { helpModal.hidden = false; e.preventDefault(); return; }
+    if (!$('arcade').hidden) return;
+    if (inBattle()) {
+      if (k === 'p' || k === 'P' || k === ' ') { e.preventDefault(); if ($('modal-pause').hidden) pauseGame(); else resumeGame(); return; }
+      if (anyModal) return;
+      if (/^[1-9]$/.test(k)) {
+        var tiles = els.board.querySelectorAll('.tile'), t = tiles[+k - 1];
+        if (t) { var b = t.getBoundingClientRect(); onTileAction(t, mode, b.left + b.width / 2, b.top + b.height / 2); }
+        return;
+      }
+      if (k === 'c' || k === 'C') { setMode('claim'); return; }
+      if (k === 't' || k === 'T') { setMode('trap'); return; }
+      if ((k === 'a' || k === 'A') && !$('btn-ability').hidden) { $('btn-ability').click(); return; }
+      if ((k === 'u' || k === 'U') && !$('btn-ult').hidden) { $('btn-ult').click(); return; }
+      return;
+    }
+    if (anyModal) return;
+    if ($('screen-result').classList.contains('active')) {
+      if ((k === 'r' || k === 'R') && !$('btn-same').hidden) $('btn-same').click();
+      return;
+    }
+    if ($('screen-home').classList.contains('active')) {
+      var tabs = document.querySelectorAll('#tabbar .tab');
+      if (/^[1-9]$/.test(k) && tabs[+k - 1]) { tabs[+k - 1].click(); return; }
+      if (k === 'Enter' && curTab === 'play' && (!document.activeElement || document.activeElement === document.body)) $('btn-solo').click();
+    }
+  });
+
+  // One-thumb mode and compact / comfy layout.
+  var thumbOn = store('tb-thumb') === '1', compactOn = store('tb-compact') === '1';
+  function paintLayout() {
+    document.body.classList.toggle('thumb', thumbOn);
+    document.body.classList.toggle('compact', compactOn);
+    $('set-thumb').classList.toggle('on', thumbOn);
+    $('set-thumb').querySelector('b').textContent = thumbOn ? 'On' : 'Off';
+    $('set-compact').classList.toggle('on', compactOn);
+    $('set-compact').querySelector('b').textContent = compactOn ? 'Compact' : 'Comfy';
+  }
+  document.querySelectorAll('.modal .modal-card').forEach(function (c) {
+    if (!c.querySelector('.modal-x') || c.closest('.story-modal')) return;
+    var b = document.createElement('button');
+    b.className = 'btn ghost thumb-close'; b.setAttribute('data-close', ''); b.textContent = 'Close';
+    c.appendChild(b);
+  });
+  $('set-thumb').addEventListener('click', function () {
+    thumbOn = !thumbOn; store('tb-thumb', thumbOn ? '1' : '0'); paintLayout(); Sound.tap('claim');
+    toast(thumbOn ? '👍 One-thumb mode: windows open at the bottom.' : 'One-thumb mode off.');
+  });
+  $('set-compact').addEventListener('click', function () {
+    compactOn = !compactOn; store('tb-compact', compactOn ? '1' : '0'); paintLayout(); Sound.tap('claim');
+  });
+  paintLayout();
+
+  // Breadcrumbs: every window shows where you are, e.g. Home › Kingdom › Gear & Crafting.
+  var TAB_NAMES = {};
+  document.querySelectorAll('#tabbar .tab').forEach(function (b) { TAB_NAMES[b.dataset.tab] = (b.textContent || '').replace(/\s+/g, ' ').trim(); });
+  var crumbStack = [];
+  function modalTitle(m) { var h = m.querySelector('h3'); return h ? h.textContent.replace(/\s+/g, ' ').trim() : ''; }
+  function paintCrumbs() {
+    var open = Array.prototype.filter.call(document.querySelectorAll('.modal'), function (m) { return !m.hidden; });
+    crumbStack = crumbStack.filter(function (m) { return open.indexOf(m) !== -1; });
+    open.forEach(function (m) { if (crumbStack.indexOf(m) === -1) crumbStack.push(m); });
+    var base = $('screen-game').classList.contains('active') ? ['Battle'] : $('screen-home').classList.contains('active') ? ['Home'].concat(TAB_NAMES[curTab] ? [TAB_NAMES[curTab]] : []) : [];
+    crumbStack.forEach(function (m, i) {
+      if (m.classList.contains('story-modal') || m.id === 'modal-pause') return;
+      var card = m.querySelector('.modal-card'); if (!card) return;
+      var c = card.querySelector('.crumbs');
+      if (!c) { c = document.createElement('p'); c.className = 'crumbs'; c.setAttribute('aria-label', 'You are here'); card.insertBefore(c, card.firstChild); }
+      var trail = base.concat(crumbStack.slice(0, i).map(modalTitle).filter(Boolean));
+      c.textContent = trail.length ? trail.join(' › ') + ' ›' : '';
+      c.hidden = !trail.length;
+    });
+  }
+  var crumbMo = new MutationObserver(paintCrumbs);
+  document.querySelectorAll('.modal').forEach(function (m) { crumbMo.observe(m, { attributes: true, attributeFilter: ['hidden'] }); });
+
+  // Next-unlock progress bar on the Play tab.
+  function paintNextUnlock() {
+    var el = $('next-unlock'); if (!el) return;
+    var lv = myLevel(), nu = unlockAll ? null : L.nextUnlock(lv);
+    if (!nu) { el.hidden = true; return; }
+    var names = nu.modes.map(function (id) { return L.MODES[id] ? L.MODES[id].name : id; })
+      .concat(nu.heroes.map(function (id) { return L.HEROES[id] ? L.HEROES[id].name : id; }))
+      .concat(nu.cards.map(function (id) { return L.CARDS[id] ? L.CARDS[id].name + ' card' : id; }));
+    var from = L.levelXP(lv), to = L.levelXP(nu.lv), xp = profile.xp || 0;
+    var pct = Math.max(0, Math.min(100, Math.round(100 * (xp - from) / Math.max(1, to - from))));
+    el.hidden = false;
+    el.style.setProperty('--p', pct + '%');
+    el.innerHTML = '<span class="nu-lv">Lv ' + nu.lv + '</span><span class="nu-t"><b>Next unlock: ' + esc(names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) : '')) + '</b>' +
+      '<span class="nu-bar"><i></i></span><small>' + Math.max(0, to - xp) + ' XP to go · win battles to earn XP</small></span>';
+    el.dataset.lv = nu.lv;
+  }
+  $('next-unlock').addEventListener('click', function () { toast('⭐ Every battle earns XP. Wins earn the most. Level ' + this.dataset.lv + ' is close!'); });
+
+  // After a battle: the coach's advice and a tip.
+  var tipN = Math.floor(Math.random() * 100);
+  function paintCoachTip(r, st, interlude) {
+    var el = $('coach-tip');
+    if (!amPlaying(r) || simpleOn) { el.hidden = true; return; }
+    var h = L.coachHint(st, r.round ? r.round.n : 0, r.winner === myId);
+    var tip = L.tipFor(tipN++);
+    el.hidden = false;
+    el.innerHTML = (h.k !== 'tip' ? '<p><b>🧙 Coach:</b> ' + esc(h.t) + '</p>' : '') + '<p><b>💡 Tip:</b> ' + esc(h.k === 'tip' ? h.t : tip) + '</p>';
+  }
+
+  // Empty states can send you straight to the thing that fills them.
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-empty-go]');
+    if (!b) return;
+    document.querySelectorAll('.modal:not([hidden])').forEach(function (m) { m.hidden = true; });
+    if (b.dataset.emptyGo === 'solo') { setTab('play'); $('btn-solo').click(); }
+    else if (b.dataset.emptyGo === 'friends') setTab('friends');
+    else if (b.dataset.emptyGo === 'shop') $('btn-shop').click();
+  });
+
   // Shared hooks for the Arcade mini-games (arcade.js).
   window.TB_API = { profile: function () { return profile; }, ic: ic, sound: function (n) { if (Sound[n]) Sound[n](); },
     addGold: function (n) { profile.purse += n; saveProfile(); applyCosmetics(); }, burst: function (el) { FX.burstAt(el, 'gold', 40); } };

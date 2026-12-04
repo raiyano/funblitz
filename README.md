@@ -1,6 +1,15 @@
-# Trapdoor Blitz: Castle Edition (v8.10.0)
+# Trapdoor Blitz: Castle Edition (v8.11.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.11 (easier to use):
+- **Pause menu** (⏸ in battle, or P / Space): against the computer the clock really stops, with a 3-2-1 when you resume. Leaving needs two taps.
+- **Keyboard shortcuts**: 1–9 doors, C claim, T trap, A power, U ultimate, R same mode again, ? help. Listed in How to Play.
+- **One-thumb mode** and **Compact / Comfy layout** in Settings.
+- **Breadcrumbs** at the top of every window (Home › Kingdom › …).
+- **Next unlock bar** on the Play tab: what opens at your next level and how much XP is left.
+- **Coach and tips** after each battle, based on how you played.
+- **Smart defaults**: brand-new knights start against Easy computer knights. Friendlier empty screens that point you to what fills them.
 
 New in 8.10:
 - **Arcade** (Play tab): three quick sister games against Sir Botsworth, each paying gold for a win.
@@ -331,6 +340,7 @@ node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no wea
 node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers in Classic, level-up window
 node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic doors
 node tests/e2e-v82.js                   # 8.2: new heroes, talents, ultimate, Hardcore, Duel Arena
+node tests/e2e-v811.js                  # 8.11: pause, shortcuts, one-thumb, compact, breadcrumbs, next unlock
 node tests/e2e-v810.js                  # 8.10: the Arcade (Treasure Hunt, Dragon's Hoard, Memory Duel)
 node tests/e2e-v89.js                   # 8.9: simple mode, settings tabs, notifications, back button, guides, same-mode rematch
 node tests/e2e-v88.js                   # 8.8: fog of war, escort the king, siege
