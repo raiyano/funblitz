@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.11.0)
+ * Trapdoor Blitz: Castle Edition (v8.12.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.11.0';
+  var APP_VERSION = '8.12.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -300,6 +300,7 @@ var FIREBASE_CONFIG = {
     keepAwake(screen !== 'home');
     if (Sound) Sound.setMood(screen === 'game' ? 'battle' : 'menu');
     if (screen !== 'game') document.body.classList.remove('wx-fog', 'wx-rain', 'wx-storm');
+    document.body.setAttribute('data-from', document.body.getAttribute('data-screen') || '');
     document.body.setAttribute('data-screen', screen);
     if (typeof updatePresence === 'function') updatePresence();
     document.querySelectorAll('.screen').forEach(function (s) {
@@ -395,7 +396,7 @@ var FIREBASE_CONFIG = {
     var musicOn = store('tb-music') !== '0';
     var musicVol = Math.max(0, Math.min(1, parseFloat(store('tb-mvol') || '0.6')));
     var sfxVol = Math.max(0, Math.min(1, parseFloat(store('tb-svol') || '0.7')));
-    var trackId = store('tb-track') || 'shuffle';
+    var trackId = store('tb-track') || 'piano';   // the piano is the menu theme for new players
     function get() {
       if (muted) return null;
       if (!ctx) {
@@ -552,6 +553,12 @@ var FIREBASE_CONFIG = {
         [48, [55, 60, 64], [67, 0, 72, 71, 0, 67]],
         [40, [56, 59, 64], [68, 0, 71, 0, 0, 0]]
       ]) },
+      piano: { name: 'Castle Piano', icon: '🎹', beat: 0.36, steps: 8, voice: 'piano', bars: bars([
+        [48, [60, 64, 67], [76, 0, 74, 72, 0, 67, 72, 0]],
+        [45, [57, 60, 64], [72, 0, 71, 69, 0, 64, 69, 0]],
+        [41, [53, 57, 60], [69, 0, 72, 77, 0, 76, 74, 0]],
+        [43, [55, 59, 62], [74, 0, 0, 71, 0, 0, 0, 0]]
+      ]) },
       meadow: { name: 'Morning Meadow', icon: '🌾', beat: 0.28, steps: 8, voice: 'flute', bars: bars([
         [43, [55, 59, 62], [74, 76, 79, 0, 76, 0, 74, 0]],
         [48, [55, 60, 64], [72, 0, 74, 76, 0, 0, 72, 0]],
@@ -567,6 +574,7 @@ var FIREBASE_CONFIG = {
       if (v === 'harp') { tone('triangle', f, null, len * 3, 0.07 * accent, d, 2200); tone('sine', f * 2, null, len, 0.015, d); }
       else if (v === 'bell') { tone('sine', f, null, len * 4, 0.06 * accent, d); tone('sine', f * 3, null, len, 0.01, d); }
       else if (v === 'pad') { tone('sine', f, null, len * 3, 0.05 * accent, d, 0, 0.35); tone('triangle', f * 1.003, null, len * 3, 0.03, d, 1200, 0.4); }
+      else if (v === 'piano') { tone('triangle', f, null, len * 2.6, 0.075 * accent, d, 2600, 0.004); tone('sine', f * 2, null, len * 1.2, 0.018 * accent, d, 0, 0.004); tone('sine', f / 2, null, len * 2, 0.02, d, 0, 0.004); }
       else if (v === 'lute') { tone('triangle', f, null, len * 1.6, 0.08 * accent, d, 1800); }
       else { tone('sine', f, null, len * 1.8, 0.06 * accent, d, 0, 0.06); tone('sine', f * 2, null, len, 0.008, d, 0, 0.06); }
     }
@@ -689,6 +697,7 @@ var FIREBASE_CONFIG = {
       frost: function () { [1568, 1976, 2349].forEach(function (f, i) { tone('sine', f, null, 0.6, 0.03, i * 0.08); }); },
       steal: function () { noise(0.2, 0.08, 1500, 600, 0, 'bandpass'); coins(3, 0.1); },
       vigil: function () { bell(659, 0.07); bell(988, 0.05, 0.14); },
+      soft: function () { tone('sine', 1320, 900, 0.04, 0.025, 0, 0, 0.002); },
       tap: function (kind) { kind === 'trap' ? pluck(220, 0.11) : pluck(440, 0.1); },
       tick: function (last) { tone('sine', last ? 740 : 587, null, 0.12, last ? 0.07 : 0.05, 0, 0, 0.005); },
       lock: function () { tone('sine', 330, 247, 0.18, 0.07); },
@@ -3772,6 +3781,7 @@ var FIREBASE_CONFIG = {
     buildHud(r);
     phaseWatch(r);
     els.round.textContent = (r.series ? 'Game ' + r.series.game + ' · ' : '') + (rd.duel ? 'Duel' : 'Round ' + rd.n) + (L.WEATHER[rd.wx] ? ' ' + L.WEATHER[rd.wx].icon : '');
+    if (document.body.getAttribute('data-sky') !== (rd.map || 'hall')) document.body.setAttribute('data-sky', rd.map || 'hall');
     document.body.classList.toggle('wx-fog', rd.wx === 'fog'); document.body.classList.toggle('wx-rain', rd.wx === 'rain'); document.body.classList.toggle('wx-storm', rd.wx === 'storm');
     if (r.raid) {
       var rs = L.teamScores(r.scores, r.teams);
@@ -5898,6 +5908,44 @@ var FIREBASE_CONFIG = {
     else if (b.dataset.emptyGo === 'friends') setTab('friends');
     else if (b.dataset.emptyGo === 'shop') $('btn-shop').click();
   });
+
+  // ------------------------------------------------------------ 8.12: look and sound
+  // Soft clicks on every button (Settings › Advanced can turn them off).
+  var softOn = store('tb-soft') !== '0';
+  document.addEventListener('pointerdown', function (e) {
+    if (!softOn || !e.target.closest) return;
+    var b = e.target.closest('button, .btn, [role="button"]');
+    if (b && !b.disabled && !b.closest('#board')) Sound.soft();
+  }, true);
+  function paintSoft() { $('set-soft').classList.toggle('on', softOn); $('set-soft').querySelector('b').textContent = softOn ? 'On' : 'Off'; }
+  $('set-soft').addEventListener('click', function () { softOn = !softOn; store('tb-soft', softOn ? '1' : '0'); paintSoft(); });
+  paintSoft();
+
+  // Wax seals on the big buttons; they stamp when pressed.
+  document.querySelectorAll('.big-choice, .btn.big').forEach(function (b) {
+    if (b.querySelector('.seal')) return;
+    var s = document.createElement('span'); s.className = 'seal'; s.setAttribute('aria-hidden', 'true'); b.appendChild(s);
+  });
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target.closest && e.target.closest('.big-choice, .btn.big');
+    if (!b) return;
+    b.classList.remove('stamp'); void b.offsetWidth; b.classList.add('stamp');
+  });
+
+  // Parallax home: the castle wall and torchlight drift as you tilt the phone or move the mouse.
+  (function parallax() {
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return;
+    var tx = 0, ty = 0, queued = false, root = document.documentElement;
+    function apply() { queued = false; root.style.setProperty('--px', tx.toFixed(3)); root.style.setProperty('--py', ty.toFixed(3)); }
+    function set(x, y) { tx = Math.max(-1, Math.min(1, x)); ty = Math.max(-1, Math.min(1, y)); if (!queued) { queued = true; requestAnimationFrame(apply); } }
+    window.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') set(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
+    window.addEventListener('deviceorientation', function (e) { if (e.gamma != null) set(e.gamma / 30, (e.beta - 45) / 30); }, { passive: true });
+  })();
+
+  // Winter festival: in December the doors wear snow caps and snow falls in the hall.
+  var winterOn = new Date().getMonth() === 11 || /[?&]winter=1/.test(location.search);
+  document.documentElement.classList.toggle('winter', winterOn);
 
   // Shared hooks for the Arcade mini-games (arcade.js).
   window.TB_API = { profile: function () { return profile; }, ic: ic, sound: function (n) { if (Sound[n]) Sound[n](); },

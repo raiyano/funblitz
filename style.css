@@ -2260,3 +2260,84 @@ body.compact .big-choice small { display: none; }
 body.compact .logo .emblem { height: 70px; width: auto; }
 body.compact .logo h1 { font-size: 0.7em; margin: 0; }
 body.compact .learn-card, body.compact .next-unlock { padding-top: 6px; padding-bottom: 6px; }
+
+/* ================================= 8.12: look and sound */
+/* parallax home */
+.castle-bg .wall { transform: translate3d(calc(var(--px, 0) * -10px), calc(var(--py, 0) * -8px), 0) scale(1.05); transition: transform .4s ease-out; will-change: transform; }
+.castle-bg .light-l { transform: translate3d(calc(var(--px, 0) * 22px), calc(var(--py, 0) * 14px), 0); }
+.castle-bg .light-r { transform: translate3d(calc(var(--px, 0) * 22px), calc(var(--py, 0) * 14px), 0); }
+body[data-screen="home"] .torch { transform: translate3d(calc(var(--px, 0) * 6px), calc(var(--py, 0) * 4px), 0); transition: transform .4s ease-out; }
+body[data-screen="home"] .logo .emblem { transform: translate3d(calc(var(--px, 0) * 5px), calc(var(--py, 0) * 4px), 0); transition: transform .4s ease-out; }
+
+/* animated skies per hall (battle only) */
+.castle-bg .sky { position: absolute; inset: 0 0 45% 0; opacity: 0; transition: opacity 1s; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent); mask-image: linear-gradient(180deg, #000 30%, transparent); }
+.castle-bg .sky i { position: absolute; inset: 0; }
+body[data-screen="game"] .castle-bg .sky { opacity: .85; }
+/* Great Hall: warm sunset with drifting light beams */
+body[data-sky="hall"] .sky { background: linear-gradient(180deg, #ff9a4a55, #a3242a33 60%, transparent); }
+body[data-sky="hall"] .sky-a { background: repeating-linear-gradient(100deg, transparent 0 60px, rgba(255, 210, 140, .12) 60px 90px, transparent 90px 170px); animation: beams 14s linear infinite; }
+@keyframes beams { to { background-position: 340px 0; } }
+/* Dungeon: dark green murk and slow falling drips */
+body[data-sky="dungeon"] .sky { background: linear-gradient(180deg, #0f2a1d88, transparent); }
+body[data-sky="dungeon"] .sky-a { background-image: radial-gradient(2px 6px at 40px 0, #7fd3a8aa, transparent), radial-gradient(2px 6px at 190px 40px, #7fd3a8aa, transparent), radial-gradient(2px 6px at 300px 10px, #7fd3a8aa, transparent);
+  background-size: 360px 200px; animation: drips 3.5s linear infinite; }
+@keyframes drips { to { background-position: 0 200px; } }
+/* Tower Ring: night sky, moon and twinkling stars */
+body[data-sky="tower"] .sky { background: radial-gradient(40px 40px at 78% 22%, #fff8dc, #fff8dc66 60%, transparent 70%), linear-gradient(180deg, #0b1440cc, #1a1550 60%, transparent); }
+body[data-sky="tower"] .sky-a { background-image: radial-gradient(1.5px 1.5px at 20px 30px, #fff, transparent), radial-gradient(1px 1px at 90px 80px, #fff, transparent), radial-gradient(2px 2px at 160px 20px, #fff, transparent), radial-gradient(1px 1px at 230px 110px, #fff, transparent);
+  background-size: 260px 140px; animation: twinkle 2.4s ease-in-out infinite alternate; }
+body[data-sky="tower"] .sky-b { background-image: radial-gradient(1px 1px at 60px 50px, #cfe0ff, transparent), radial-gradient(1.5px 1.5px at 200px 70px, #cfe0ff, transparent);
+  background-size: 300px 120px; animation: twinkle 3.1s ease-in-out infinite alternate-reverse; }
+@keyframes twinkle { from { opacity: .3; } to { opacity: 1; } }
+/* Moat & Bridges: bright morning with drifting clouds */
+body[data-sky="moat"] .sky { background: linear-gradient(180deg, #6ea3efaa, #9fd0ff55 60%, transparent); }
+body[data-sky="moat"] .sky-a { background-image: radial-gradient(60px 18px at 80px 40px, #ffffffcc, transparent), radial-gradient(80px 22px at 300px 90px, #ffffffaa, transparent);
+  background-size: 480px 160px; animation: clouds 40s linear infinite; }
+body[data-sky="moat"] .sky-b { background-image: radial-gradient(50px 14px at 200px 20px, #ffffff99, transparent); background-size: 520px 140px; animation: clouds 65s linear infinite reverse; }
+@keyframes clouds { to { background-position: 480px 0; } }
+
+/* animated logo: letters shimmer, the title settles in, the trapdoor lid flaps */
+.logo-anim .t1, .logo-anim .t2 { background-image: linear-gradient(100deg, transparent 42%, rgba(255, 255, 240, .95) 50%, transparent 58%), linear-gradient(180deg, #fff6cf 0%, #f2cf6a 40%, #b47d1f 75%, #f2cf6a 100%);
+  background-size: 260% 100%, 100% 100%; background-repeat: no-repeat; animation: titleShine 6s ease-in-out infinite; }
+.logo-anim .t2 { animation-delay: .25s; }
+.logo-anim { animation: titleIn .9s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes titleIn { from { transform: translateY(-14px) scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes titleShine { 0%, 60% { background-position: 130% 0, 0 0; } 100% { background-position: -30% 0, 0 0; } }
+.emblem .em-lid { animation: lidFlap 4s ease-in-out infinite; transform-origin: 96px 128px; }
+@keyframes lidFlap { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-14deg); } 86% { transform: rotate(4deg); } }
+
+/* page transitions */
+body[data-screen="game"] #screen-game.active { animation: toBattle .45s cubic-bezier(.2, .9, .3, 1); }
+body[data-screen="result"] #screen-result.active { animation: toResult .5s cubic-bezier(.2, 1.3, .4, 1); }
+body[data-screen="home"][data-from]:not([data-from=""]) #screen-home.active { animation: toHome .35s ease-out; }
+body[data-screen="lobby"] #screen-lobby.active { animation: toHome .35s ease-out; }
+@keyframes toBattle { from { opacity: 0; transform: scale(1.06); filter: brightness(1.8); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes toResult { from { opacity: 0; transform: translateY(-30px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes toHome { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+
+/* wax-seal buttons */
+.big-choice, .btn.big { position: relative; }
+.seal { position: absolute; right: 10px; top: 50%; width: 30px; height: 30px; margin-top: -15px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 38% 35%, #e0605a, #a3242a 55%, #5e1010); box-shadow: 0 2px 3px rgba(0,0,0,.45), inset 0 0 0 3px rgba(94,16,16,.6), inset 0 0 0 5px rgba(255,140,120,.25);
+  clip-path: polygon(50% 0, 61% 6%, 74% 4%, 80% 15%, 93% 20%, 93% 33%, 100% 45%, 95% 58%, 98% 72%, 86% 80%, 80% 93%, 66% 94%, 54% 100%, 42% 95%, 28% 98%, 21% 86%, 8% 80%, 7% 66%, 0 54%, 5% 41%, 3% 27%, 14% 20%, 20% 7%, 34% 6%); }
+.seal::after { content: '♛'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; color: rgba(255, 220, 200, .75); text-shadow: 0 -1px 0 rgba(0,0,0,.5); }
+.stamp .seal { animation: sealStamp .35s ease-out; }
+@keyframes sealStamp { 0% { transform: scale(1.5) rotate(-20deg); opacity: .4; } 60% { transform: scale(.88); opacity: 1; } 100% { transform: none; } }
+.big-choice .bc-t { padding-right: 34px; }
+body.simple .seal { display: none; }
+
+/* winter festival: snow caps on doors and snow in the hall */
+html.winter .tile::after { content: ''; position: absolute; left: -2px; right: -2px; top: -4px; height: 9px; z-index: 3; pointer-events: none; border-radius: 6px 6px 50% 50% / 6px 6px 100% 100%;
+  background: radial-gradient(8px 6px at 20% 100%, #fff 60%, transparent 62%), radial-gradient(9px 7px at 62% 100%, #fff 60%, transparent 62%), linear-gradient(180deg, #fff, #e3eefc);
+  box-shadow: 0 2px 2px rgba(0,0,0,.25); }
+html.winter .tile.fallen::after { display: none; }
+html.winter body[data-screen="game"] .castle-bg::before { content: ''; position: absolute; inset: -100px 0 0; pointer-events: none; z-index: 2;
+  background-image: radial-gradient(2.5px 2.5px at 30px 40px, #fff, transparent), radial-gradient(2px 2px at 110px 150px, #fff, transparent), radial-gradient(3px 3px at 190px 80px, #fff, transparent), radial-gradient(2px 2px at 250px 200px, #fff, transparent);
+  background-size: 280px 260px; opacity: .55; animation: snowfall 12s linear infinite; }
+@keyframes snowfall { to { background-position: 40px 260px, -30px 260px, 20px 260px, -15px 260px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .castle-bg .sky i, .logo-anim, .logo-anim .t1, .logo-anim .t2, .emblem .em-lid, html.winter body .castle-bg::before { animation: none !important; }
+  .screen.active { animation: none !important; }
+}

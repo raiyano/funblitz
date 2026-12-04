@@ -1,6 +1,14 @@
-# Trapdoor Blitz: Castle Edition (v8.11.0)
+# Trapdoor Blitz: Castle Edition (v8.12.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.12 (look and sound, part 1):
+- **Animated logo**: the title shimmers, settles in, and the trapdoor lid flaps.
+- **Parallax home**: the castle wall and torchlight drift as you tilt your phone or move the mouse.
+- **Animated skies per hall** in battle: sunset beams (Great Hall), dripping murk (Dungeon), moon and stars (Tower Ring), drifting clouds (Moat). No weather effects.
+- **Wax-seal buttons** that stamp when pressed, and **page transitions** between screens.
+- **Winter festival**: in December the doors wear snow caps and snow falls in battle.
+- **Soft button clicks** (switch off in Settings › Advanced) and a new **Castle Piano** menu track, the default for new players.
 
 New in 8.11 (easier to use):
 - **Pause menu** (⏸ in battle, or P / Space): against the computer the clock really stops, with a 3-2-1 when you resume. Leaving needs two taps.
@@ -340,6 +348,7 @@ node tests/e2e-v72.js                   # 7.2: level locks, gold unlocks, no wea
 node tests/e2e-v80.js                   # 8.0: My Hero, Powers Book, no powers in Classic, level-up window
 node tests/e2e-v81.js                   # 8.1: gems, rarities, daily shop, magic doors
 node tests/e2e-v82.js                   # 8.2: new heroes, talents, ultimate, Hardcore, Duel Arena
+node tests/e2e-v812.js                  # 8.12: logo, seals, soft clicks, piano, parallax, skies, winter
 node tests/e2e-v811.js                  # 8.11: pause, shortcuts, one-thumb, compact, breadcrumbs, next unlock
 node tests/e2e-v810.js                  # 8.10: the Arcade (Treasure Hunt, Dragon's Hoard, Memory Duel)
 node tests/e2e-v89.js                   # 8.9: simple mode, settings tabs, notifications, back button, guides, same-mode rematch
