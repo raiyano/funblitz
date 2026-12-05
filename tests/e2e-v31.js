@@ -76,7 +76,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
 
   await waitPhase(S, 'choose', 2);
   await setPath(S, 'scores/$me', 25);
-  await S.waitForSelector('#screen-result.active', { timeout: 20000 });
+  await S.waitForSelector('#screen-result.active', { timeout: 40000 });
   await S.waitForTimeout(1800);
   await shot(S, 'v31-04-result');
   assert.ok(await S.locator('#highlights li').count() >= 1, 'highlights shown');

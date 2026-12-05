@@ -59,7 +59,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   assert.equal(await S.evaluate(() => (window.__tb.room.vote.picks || {})[window.__tb.myId] || null), null, 'the ? does not vote');
   await S.click('#modal-guide .modal-x');
   await S.click('.mode-card[data-mode="quick"]');
-  await S.waitForSelector('#screen-game.active', { timeout: 15000 });
+  await S.waitForSelector('#screen-game.active', { timeout: 25000 });
   await S.evaluate(() => window.__tb.net.set('rooms/' + window.__tb.room.code + '/scores/' + window.__tb.myId, 15));
   await S.waitForSelector('#screen-result.active', { timeout: 30000 });
   // same mode again: straight back into Quick, no vote needed

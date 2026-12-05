@@ -56,7 +56,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await shot(S, 'v71-03-lobby');
   await S.click('#btn-ready');
   await S.waitForSelector('#screen-vote.active');
-  assert.equal(await S.locator('.mode-card').count(), 19);
+  assert.equal(await S.locator('.mode-card:not(.surprise)').count(), 19);
   await shot(S, 'v71-04-vote');
   await S.click('.mode-card[data-mode="ctf"]');
   await S.waitForSelector('#screen-game.active', { timeout: 10000 });
@@ -86,18 +86,18 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.waitForTimeout(900);
   await shot(S, 'v71-06-reveal');
   await setPath(S, 'scores/$me', 40);
-  await S.waitForSelector('#screen-result.active', { timeout: 25000 });
-  // ---- Speed Blitz: 3-second rounds
+  await S.waitForSelector('#screen-result.active', { timeout: 40000 });
+  // ---- Speed Blitz: 4-second rounds (9.0)
   await S.click('#btn-rematch');
   await S.waitForSelector('#screen-vote.active', { timeout: 8000 });
   await S.click('.mode-card[data-mode="speed"]');
   await S.waitForSelector('#screen-game.active', { timeout: 10000 });
   r = await room(S);
-  assert.equal(r.round.ms, 3000); assert.equal(r.round.deadline - r.round.startAt, 3000);
+  assert.equal(r.round.ms, 4000); assert.equal(r.round.deadline - r.round.startAt, 4000);
   await unlocked(S);
-  assert.ok(parseFloat(await S.textContent('#hud-timer')) <= 3.1);
+  assert.ok(parseFloat(await S.textContent('#hud-timer')) <= 4.1);
   await setPath(S, 'scores/$me', 40);
-  await S.waitForSelector('#screen-result.active', { timeout: 25000 });
+  await S.waitForSelector('#screen-result.active', { timeout: 40000 });
   // ---- Battle Royale: the edge closes from round 4
   await S.click('#btn-rematch');
   await S.waitForSelector('#screen-vote.active', { timeout: 8000 });

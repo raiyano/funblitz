@@ -32,7 +32,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.click('#btn-ready');
   await S.waitForSelector('#screen-vote.active');
   // ---- Boss Raid
-  assert.equal(await S.locator('.mode-card').count(), 19);
+  assert.equal(await S.locator('.mode-card:not(.surprise)').count(), 19);
   await S.click('.mode-card[data-mode="raid"]');
   await S.waitForSelector('#screen-game.active', { timeout: 10000 });
   r = await room(S);
@@ -51,7 +51,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   assert.equal(r.round.result.boss.card, 'double', 'boss sets two traps');
   await S.waitForTimeout(1200);
   await setPath(S, 'scores/$me', 60);
-  await S.waitForSelector('#screen-result.active', { timeout: 20000 });
+  await S.waitForSelector('#screen-result.active', { timeout: 40000 });
   await S.waitForTimeout(1200);
   assert.equal(await S.textContent('#result-title'), 'BOSS SLAIN');
   await shot(S, 'v60-03-raid-won');
