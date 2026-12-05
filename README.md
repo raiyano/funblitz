@@ -1,6 +1,8 @@
-# Trapdoor Blitz: Castle Edition (v8.19.0)
+# Trapdoor Blitz: Castle Edition (v8.21.0)
 
 A mobile-first real-time web game for 2 to 4 players (or against computer knights) set in a torch-lit castle. Each 9-second round, everyone secretly picks one trapdoor to **CLAIM** and another to **TRAP** (press and hold a door to trap it straight away). Then everything is revealed. A safe claim wins the door's gold, a trapped claim collapses and costs gold, and doors claimed by two or more players **CLASH** for nothing. Every door that was claimed or trapped falls away for good; when too few remain a fresh hall is built.
+
+New in 8.21 (heroes first): My Castle, the kingdom, gear and crafting, Squire's Training, hero talents and card upgrades are gone. In their place the Heroes tab has 15 heroes on a big animated stage, each with a live mini-board demo of its power and a Hero Mastery bar. New knights start as the **Squire** (no power, but may draw a random power card every 4th round), and four new heroes join: **Bard** (Lullaby puts rival traps to sleep), **Merchant** (Haggle: +5 on a safe claim), **Warden** (Reflect: a trap that catches you hurts its setter) and **Pirate** (Plunder: steal 2 from every richer rival). The Shop, My Hero and Powers Book were redrawn; Banner & Crest has tabs for 20 colors, 11 patterns with a second color, 24 crests and 6 rims, plus "Surprise me". The Arcade has Easy, Normal and Hard bots (harder pays more). Also: a Hall of Foes with every Castle Climb boss, heroes that idle in the lobby, a victory pose on the results screen, a battle theme for each hall, tension music in the last 5 seconds, a sound for every hero power, crowd cheers in friend rooms, a dragon roar for bosses, a Voices volume slider, high-contrast mode, a safe-name filter, a recovery code that copies your save to the cloud for a new phone, and automatic error reports (no personal info). The recovery code and error reports need the new `recovery` and `errors` parts of `database.rules.json`, so publish the rules again.
 
 Also in 8.20: the drawn gold coin replaces every 🪙 in the game. Every purchase (shop, gear, forge, talents, card upgrades, halls/events/hazards, castle and kingdom) opens a window with a preview, what it does and the price, and asks before spending. Rooms with two or more real players open every mode, hall, hero power and card for everyone; vs-computer and Castle Climb keep the level rules. The tester's Google account (matched by a SHA-256 hash of its address) gets everything unlocked.
 
@@ -292,15 +294,34 @@ Open `http://localhost:8080` in two tabs. Create a room in one tab, then join it
       }
     },
     "presence": {
-      "$fc": { ".read": true, ".write": true }
+      "$fc": {
+        ".read": true,
+        ".write": true
+      }
     },
     "invites": {
-      "$fc": { ".read": true, ".write": true }
+      "$fc": {
+        ".read": true,
+        ".write": true
+      }
     },
     "profiles": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "recovery": {
+      "$code": {
+        ".read": true,
+        ".write": true,
+        ".validate": "$code.matches(/^[A-HJ-NP-Z2-9]{10}$/) && (!newData.exists() || (newData.hasChildren(['p', 'at']) && newData.child('p').isString() && newData.child('p').val().length < 200000))"
+      }
+    },
+    "errors": {
+      "$id": {
+        ".write": "!data.exists()",
+        ".validate": "newData.hasChildren(['m', 't']) && newData.child('m').isString() && newData.child('m').val().length <= 300 && (!newData.child('s').exists() || newData.child('s').val().length <= 500)"
       }
     }
   }

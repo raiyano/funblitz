@@ -20,21 +20,16 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.fill('#input-name', 'Percival');
   await S.waitForTimeout(400);
   await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 4560; p.purse = 1000; p.heroXp = { paladin: 300 }; });   // level 17 (8.20 curve)
-  // My Hero: paladin, story, talents, card upgrades
+  // My Hero (8.21): a big stage for the picked hero, with its story and a power demo; no talents or card upgrades
   await S.click('[data-tab="kingdom"]');
   await S.click('#btn-character');
-  assert.equal(await S.locator('.hero-card.locked').count(), 1);
-  await S.click('[data-pick-hero="paladin"] .hc-story');
-  assert.ok(await S.locator('[data-pick-hero="paladin"] .hc-story-t').isVisible());
-  assert.equal(await S.evaluate(() => window.__tb.profile.hero), 'knight', 'opening a story does not pick the hero');
+  assert.equal(await S.locator('.hero-card.locked').count(), 5, 'engineer, bard, merchant, warden and pirate locked at level 17');
   await S.click('[data-pick-hero="paladin"]');
   assert.equal(await S.evaluate(() => window.__tb.profile.hero), 'paladin');
-  await S.click('[data-talent="swift"]'); await S.click('#buy-yes');
-  assert.ok(await S.evaluate(() => window.__tb.profile.talents.paladin.swift));
-  await S.click('[data-cardup="rush"]'); await S.click('#buy-yes');
-  assert.ok(await S.evaluate(() => window.__tb.profile.cardUp.rush));
-  assert.equal(await S.evaluate(() => window.__tb.profile.purse), 1000 - 150 - 200);
-  await shot('v82-01-hero-talents');
+  assert.match(await S.textContent('#hero-stage .hs-story'), /\w/);
+  assert.ok(await S.locator('#hero-stage .hs-demo').isVisible(), 'power demo plays');
+  assert.equal(await S.locator('[data-talent]:visible, [data-cardup]:visible').count(), 0, 'talents and card upgrades are gone');
+  await shot('v82-01-hero-stage');
   await S.click('#modal-character .modal-x');
   // a Quick battle: ultimate charges, hero emote
   await S.click('[data-tab="play"]');
@@ -42,7 +37,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.waitForSelector('#screen-lobby.active');
   let r = await room();
   const p = r.players[await me()];
-  assert.equal(p.hero, 'paladin'); assert.equal(p.tal, 'swift'); assert.equal(p.cu, 'rush');
+  assert.equal(p.hero, 'paladin'); assert.ok(!p.tal && !p.cu);
   await S.click('#btn-ready');
   await S.waitForSelector('#screen-vote.active');
   assert.ok(await S.locator('.mode-card[data-mode="arena"]').isEnabled(), 'arena open for 2 knights');

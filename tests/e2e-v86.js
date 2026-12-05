@@ -16,10 +16,10 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.goto(BASE);
   await S.fill('#input-name', 'Bedwyr');
   await S.waitForTimeout(400);
-  await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 9000; p.gems = 0; p.heroXp = { druid: 5000 }; });   // level 11+
+  await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 99999; p.gems = 0; p.heroXp = { druid: 5000 }; });   // level 11+
   await S.click('[data-tab="kingdom"]');
   await S.click('#btn-character');
-  assert.equal(await S.locator('.hero-card').count(), 10);
+  assert.equal(await S.locator('.hero-card').count(), 15);
   assert.equal(await S.locator('.hero-card.locked').count(), 0);
   // loadout: save the Druid, switch away, load it back
   await S.click('[data-pick-hero="druid"]');
@@ -34,7 +34,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.click('[data-prestige="druid"]');
   const p = await S.evaluate(() => window.__tb.profile);
   assert.equal(p.prestige.druid, 1); assert.equal(p.heroXp.druid, 0); assert.equal(p.gems, 50);
-  assert.equal(await S.locator('[data-pick-hero="druid"] .hc-stars').count(), 1);
+  assert.match(await S.textContent('#hero-stage'), /Druid/);
   await shot('v86-01-heroes');
   await S.click('#modal-character .modal-x');
   // a battle as the Assassin: the power button toggles and shows the cooldown bar

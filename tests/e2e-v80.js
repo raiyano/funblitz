@@ -21,10 +21,10 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   // My Hero page
   await S.click('[data-tab="kingdom"]');
   await S.click('#btn-character');
-  assert.equal(await S.locator('.hero-card').count(), 10);
-  assert.equal(await S.locator('.hero-card.locked').count(), 8, 'mage, archer, alchemist, necromancer, paladin locked at level 3');
+  assert.equal(await S.locator('.hero-card').count(), 15);
+  assert.equal(await S.locator('.hero-card.locked').count(), 12, 'only squire, knight and thief open at level 3');
   await S.click('[data-pick-hero="mage"]');                     // locked: refused
-  assert.equal(await S.evaluate(() => window.__tb.profile.hero), 'knight');
+  assert.equal(await S.evaluate(() => window.__tb.profile.hero), 'squire', '8.21: new knights start as the Squire');
   await S.click('[data-pick-hero="thief"]');
   assert.equal(await S.evaluate(() => window.__tb.profile.hero), 'thief');
   await shot('v80-01-my-hero');
@@ -33,9 +33,9 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   // Powers Book: every power with its own icon
   await S.click('#btn-powers');
   const icons = await S.$$eval('.pw-ic', els => els.map(e => e.getAttribute('data-ic') || e.textContent));
-  assert.ok(icons.length >= 20);
+  assert.ok(icons.length >= 15);
   assert.equal(new Set(icons).size, icons.length, 'each power has its own icon: ' + icons.join(' '));
-  assert.ok(await S.locator('.pw-row.locked').count() > 0);
+  assert.ok(await S.locator('.pw-card.locked').count() > 0);
   await shot('v80-02-powers');
   await S.click('#modal-powers .modal-x');
   // Classic: no ability button, no cards

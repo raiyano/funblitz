@@ -20,18 +20,9 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   const A = await ctx.newPage(), B = await ctx.newPage(); watch('A', A); watch('B', B);
   await A.goto(BASE + '&fc=AAAAAA'); await A.fill('#input-name', 'Arthur');
   await A.waitForTimeout(500);
-  // ---- castle: build two parts
-  await A.evaluate(() => { window.__tb.profile.purse = 400; });
+  // ---- 8.21: the castle is gone from the Heroes tab
   await A.click('[data-tab="kingdom"]');
-  await A.click('#btn-castle');
-  assert.equal(await A.locator('.cs-hut').count(), 1, 'a hut to start');
-  await A.click('[data-build="keep"]'); await A.click('#buy-yes');
-  await A.click('[data-build="walls"]'); await A.click('#buy-yes');
-  assert.equal(await A.locator('.cs-keep.k1').count(), 1);
-  assert.equal(await A.evaluate(() => window.__tb.profile.purse), 400 - 160);
-  await A.locator('#castle-scene').screenshot({ path: SHOTS + '/v61-01-castle.png' });
-  await A.click('#modal-castle .modal-x');
-  assert.match(await A.textContent('#castle-lv'), /Lv 2/);
+  assert.equal(await A.locator('#btn-castle').isVisible(), false, 'castle hidden');
   // ---- a battle earns season XP and hero XP
   await A.click('[data-tab="play"]');
   await A.click('#btn-solo');
@@ -82,9 +73,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await B.waitForFunction(() => window.__tb.profile.friends.some(f => f.fc === 'AAAAAA'), null, { timeout: 5000 });
   await A.evaluate(() => document.getElementById('input-name').dispatchEvent(new Event('input')));
   await B.click('#btn-friends');
-  await B.waitForSelector('#friend-list button[data-visit="AAAAAA"]', { timeout: 6000 });
-  await B.click('#friend-list button[data-visit="AAAAAA"]');
-  await B.waitForSelector('#modal-visit:not([hidden]) .cs-keep.k1');
+  await B.waitForFunction(() => /Arthur/.test(document.getElementById('friend-list').textContent), null, { timeout: 6000 });
   await shot(B, 'v61-06-visit');
   await ctx.close();
 

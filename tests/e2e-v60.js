@@ -23,17 +23,12 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   const S = await ctx.newPage(); watch('S', S);
   await S.goto(BASE);
   await S.waitForTimeout(500);
-  // ---- Squire's Training: card on home, list, practice battle with Old Sir Tutor
-  assert.match(await S.textContent('#train-prog'), /^0\/12$/);
-  await S.click('[data-tab="progress"]');
-  await S.click('#train-card');
-  assert.equal(await S.locator('#train-list li').count(), 12);
-  await shot(S, 'v60-01-training');
+  // ---- 8.21: Squire's Training is gone; a plain battle vs the computer
+  assert.equal(await S.locator('#train-card').isVisible(), false, 'training card hidden');
   await S.fill('#input-name', 'Gawain').catch(() => {});
-  await S.click('#btn-lesson');
+  await S.click('#btn-solo');
   await S.waitForSelector('#screen-lobby.active');
   let r = await room(S);
-  assert.ok(Object.values(r.players).some(p => p.name === 'Old Sir Tutor' && p.level === 'easy'));
   await S.click('#btn-ready');
   await S.waitForSelector('#screen-vote.active');
   // ---- Boss Raid
@@ -60,8 +55,6 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.waitForTimeout(1200);
   assert.equal(await S.textContent('#result-title'), 'BOSS SLAIN');
   await shot(S, 'v60-03-raid-won');
-  const prof = await S.evaluate(() => window.__tb.profile.train);
-  assert.ok(prof.raid && prof.sticker && prof.play, 'lessons ticked: ' + JSON.stringify(prof));
   // ---- the boss goes home; then a tie forces a sudden-death duel (fog this time)
   await S.click('#btn-rematch');
   await S.waitForSelector('#screen-vote.active', { timeout: 8000 });

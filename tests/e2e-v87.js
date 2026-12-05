@@ -20,30 +20,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.evaluate(() => { const p = window.__tb.profile; p.tutDone = true; p.xp = 1320; p.purse = 1000; p.gems = 40;
     p.gear.items = { 'sq-helm': 2, 'sq-armor': 1, 'sq-ring': 1, 'rg-armor': 1 }; p.gear.mats = { coral: 4, shard: 10 }; p.gear.fresh = 1; });
   await S.click('[data-tab="kingdom"]');
-  await S.evaluate(() => document.getElementById('btn-gear').click());   // refresh the kingdom first
-  await S.click('#modal-gear .modal-x');
-  assert.ok(await S.locator('#dot-gear').isHidden(), 'opening gear clears the red dot');
-  await S.click('#btn-gear');
-  // auto-equip: the full Squire set (with its bonus) beats mixing in the Ranger jerkin
-  await S.click('#gear-auto');
-  let p = await prof();
-  assert.deepEqual(p.gear.eq, { helm: 'sq-helm', armor: 'sq-armor', ring: 'sq-ring' });
-  assert.match(await S.textContent('#gear-bonus'), /Squire set bonus/);
-  // 8.20: upgrades cost gold + Iron Shards and need a second tap
-  await S.click('[data-up="sq-helm"]');
-  assert.equal((await prof()).purse, 1000);
-  assert.ok(await S.locator('#modal-buy').isVisible(), 'asks first, with a preview');
-  await S.click('#buy-yes');
-  p = await prof(); assert.equal(p.purse, 970); assert.equal(p.gear.mats.shard, 7); assert.equal(p.gear.lv['sq-helm'], 2);
-  // salvage the spare helm: shards + a gem
-  await S.click('[data-sell="sq-helm"]');
-  p = await prof(); assert.equal(p.gear.items['sq-helm'], 1); assert.equal(p.gems, 41); assert.equal(p.gear.mats.shard, 9);
-  // forge a Coral Crown (level 9, 4 coral + 250 gold)
-  await S.click('#gear-tabs [data-gt="forge"]');
-  await S.click('[data-craft="co-helm"]'); await S.click('#buy-yes');
-  p = await prof(); assert.equal(p.gear.items['co-helm'], 1); assert.equal(p.gear.mats.coral, 0); assert.equal(p.purse, 720);
-  await shot('v87-01-gear');
-  await S.click('#modal-gear .modal-x');
+  assert.equal(await S.locator('#btn-gear').isVisible(), false, '8.21: gear is gone');
   // shop: filter and sort; gem items ask before spending
   await S.click('#btn-shop'); await S.click('#shop-tabs [data-k="skin"]');
   await S.selectOption('#shop-sort', 'rarity');
@@ -73,7 +50,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.evaluate(() => window.__tb.net.set('rooms/' + window.__tb.room.code + '/scores/' + window.__tb.myId, 15));
   await S.waitForSelector('#screen-result.active', { timeout: 30000 });
   await S.waitForTimeout(800);
-  assert.match(await S.textContent('#purse-note'), /gear gold/);
+  assert.doesNotMatch(await S.textContent('#purse-note'), /gear/i);
   console.log('page errors:', errors.length ? errors : 'none');
   assert.equal(errors.length, 0);
   console.log('E2E 8.7 PASS');

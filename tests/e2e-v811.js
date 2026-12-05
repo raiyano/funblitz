@@ -25,13 +25,14 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   assert.match(await S.textContent('#next-unlock'), /Lv 2/);
   assert.match(await S.textContent('#next-unlock'), /XP to go/);
   await shot(S, 'v811-01-next-unlock');
-  // breadcrumbs and the gear empty state
+  // breadcrumbs (8.21: gear is gone; the Hall of Foes lives in the Heroes tab)
   await S.click('[data-tab="kingdom"]');
-  await S.click('#btn-gear');
-  assert.match(await S.textContent('#modal-gear .crumbs'), /Home › Kingdom/);
-  assert.ok(await S.locator('#gear-list .empty-state').isVisible());
-  await shot(S, 'v811-02-gear-empty');
-  await S.click('#modal-gear .modal-x');
+  assert.equal(await S.locator('#btn-gear').isVisible(), false);
+  await S.click('#btn-foes');
+  assert.match(await S.textContent('#modal-foes .crumbs'), /Home › Heroes/);
+  assert.equal(await S.locator('#foes-list .foe').count(), 23);
+  await shot(S, 'v811-02-foes');
+  await S.click('#modal-foes .modal-x');
   // one-thumb mode: windows open as bottom sheets with a big Close button
   await S.click('#btn-settings'); await S.click('#set-tabs [data-st="look"]');
   await S.click('#set-thumb');

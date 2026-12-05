@@ -20,15 +20,34 @@
       }
     },
     "presence": {
-      "$fc": { ".read": true, ".write": true }
+      "$fc": {
+        ".read": true,
+        ".write": true
+      }
     },
     "invites": {
-      "$fc": { ".read": true, ".write": true }
+      "$fc": {
+        ".read": true,
+        ".write": true
+      }
     },
     "profiles": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "recovery": {
+      "$code": {
+        ".read": true,
+        ".write": true,
+        ".validate": "$code.matches(/^[A-HJ-NP-Z2-9]{10}$/) && (!newData.exists() || (newData.hasChildren(['p', 'at']) && newData.child('p').isString() && newData.child('p').val().length < 200000))"
+      }
+    },
+    "errors": {
+      "$id": {
+        ".write": "!data.exists()",
+        ".validate": "newData.hasChildren(['m', 't']) && newData.child('m').isString() && newData.child('m').val().length <= 300 && (!newData.child('s').exists() || newData.child('s').val().length <= 500)"
       }
     }
   }

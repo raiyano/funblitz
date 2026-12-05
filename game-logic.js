@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.20.1';
+  var VERSION = '8.21.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -36,10 +36,33 @@
     paladin: { id: 'paladin', name: 'Paladin', icon: '🦁', abIcon: '🌟', ab: 'aegis', abName: 'Holy Aegis', desc: 'A holy shield: traps can’t hurt your claim this round' },
     druid: { id: 'druid', name: 'Druid', icon: '🌿', abIcon: '🍃', ab: 'vines', abName: 'Creeping Vines', desc: 'Vines grow around your claim: rivals who claim a door next to yours lose 2 gold to you' },
     assassin: { id: 'assassin', name: 'Assassin', icon: '🥷', abIcon: '🌑', ab: 'shadow', abName: 'Shadow Trap', desc: 'Your traps are hidden from Vigil and Scout, and a rival you catch loses 2 more gold to you' },
-    engineer: { id: 'engineer', name: 'Engineer', icon: '🔧', abIcon: '🗼', ab: 'turret', abName: 'Trap Turret', desc: 'Your trap also covers one door right next to it' }
+    engineer: { id: 'engineer', name: 'Engineer', icon: '🔧', abIcon: '🗼', ab: 'turret', abName: 'Trap Turret', desc: 'Your trap also covers one door right next to it' },
+    // 8.21: a starter hero with no power (so random power cards come instead), and four new heroes.
+    squire: { id: 'squire', name: 'Squire', icon: '🧑‍🌾', abIcon: '🃏', ab: null, abName: 'No power', desc: 'No hero power. Instead you may draw a random power card every 4 rounds' },
+    bard:   { id: 'bard', name: 'Bard', icon: '🪕', abIcon: '🎶', ab: 'lullaby', abName: 'Lullaby', desc: 'Sing every rival’s traps to sleep: no trap can catch anyone this round' },
+    merchant: { id: 'merchant', name: 'Merchant', icon: '🧔', abIcon: '⚖️', ab: 'haggle', abName: 'Haggle', desc: 'A safe claim this round pays 5 extra gold' },
+    warden: { id: 'warden', name: 'Warden', icon: '🛡️', abIcon: '🪞', ab: 'reflect', abName: 'Mirror Shield', desc: 'If a trap catches you this round, the trapper loses the gold instead' },
+    pirate: { id: 'pirate', name: 'Pirate', icon: '🏴‍☠️', abIcon: '🦜', ab: 'plunder', abName: 'Plunder', desc: 'A safe claim this round takes 2 gold from every rival' }
   };
+  var HAGGLE = 5, PLUNDER = 2;
   var SHADOW_CUT = 2, VINE_CUT = 2;
-  var HERO_IDS = ['knight', 'thief', 'mage', 'archer', 'alchemist', 'necro', 'paladin', 'druid', 'assassin', 'engineer'];
+  // New heroes go at the end (emote numbers follow this order); HERO_ORDER is how lists show them.
+  var HERO_IDS = ['knight', 'thief', 'mage', 'archer', 'alchemist', 'necro', 'paladin', 'druid', 'assassin', 'engineer', 'squire', 'bard', 'merchant', 'warden', 'pirate'];
+  var HERO_ORDER = ['squire', 'knight', 'thief', 'mage', 'archer', 'alchemist', 'necro', 'paladin', 'druid', 'assassin', 'engineer', 'bard', 'merchant', 'warden', 'pirate'];
+  function hasPower(id) { return !!(HEROES[id] && HEROES[id].ab); }
+
+  // 8.21: a safe-name filter. Rude words (stored scrambled) become "Knight".
+  function rot13(w) { return w.replace(/[a-z]/g, function (c) { return String.fromCharCode((c.charCodeAt(0) - 84) % 26 + 97); }); }
+  var BAD_ANY = 'shpx,fuvg,ovgpu,phag,chffl,nffubyr,onfgneq,fyhg,juber,avttre,avttn,snttbg,ergneq,cravf,intvan,uvgyre,gjng,jnax,obbo,qvyqb'.split(',').map(rot13);
+  var BAD_WORD = 'qvpx,pbpx,cbea,encr,anmv,gvgf,snt,xlf'.split(',').map(rot13);
+  function leet(s) { return String(s || '').toLowerCase().replace(/[0@4]/g, function (c) { return c === '0' ? 'o' : 'a'; }).replace(/[1!|]/g, 'i').replace(/3/g, 'e').replace(/[5$]/g, 's').replace(/7/g, 't'); }
+  function nameIsRude(s) {
+    var l = leet(s), squash = l.replace(/[^a-z]/g, '');
+    if (BAD_ANY.some(function (w) { return squash.indexOf(w) !== -1; })) return true;
+    var words = l.split(/[^a-z]+/).concat([squash]);
+    return words.some(function (w) { return BAD_WORD.indexOf(w) !== -1; });
+  }
+  function cleanName(s) { return nameIsRude(s) ? 'Knight' : s; }
   // A short story for each hero (shown on the My Hero page).
   var HERO_STORY = {
     knight: 'Sir Brannock guarded the castle gate for twenty winters. He sleeps with one eye open and has never missed a trap.',
@@ -51,12 +74,18 @@
     paladin: 'The Paladin swore an oath to protect the realm. Her shining shield has turned away a thousand traps.',
     druid: 'The Druid tends the wild garden behind the castle walls. Step too close to his doors and the vines will empty your pockets.',
     assassin: 'Nobody has ever seen the Assassin set a trap. Not even Wren. You only know she was there when your gold is gone.',
-    engineer: 'The Engineer builds clever machines in the old clock tower. Her little turrets guard two doors at once.'
+    engineer: 'The Engineer builds clever machines in the old clock tower. Her little turrets guard two doors at once.',
+    squire: 'Every great knight starts as a squire. No tricks, no magic, just a brave heart and whatever luck the cards bring.',
+    bard: 'The Bard plays in every tavern in Blitzhold. One soft song and even the sharpest trap snaps shut and falls asleep.',
+    merchant: 'The Merchant can sell a bucket of sand in the desert. Every deal he makes ends with a little extra gold.',
+    warden: 'The Warden keeps the castle prison. Her polished mirror shield turns every trap back on whoever set it.',
+    pirate: 'Captain Saltbeard sailed up the moat one night and never left. When his parrot squawks, everybody pays.'
   };
   // One extra emote per hero.
   var HERO_EMOTE = { knight: ['🤺', 'For honour!'], thief: ['🗡️', 'Mine now!'], mage: ['🔮', 'Freeze!'], archer: ['🏹', 'Bullseye!'],
     alchemist: ['⚗️', 'Eureka!'], necro: ['🦇', 'Rise!'], paladin: ['🦁', 'By the light!'],
-    druid: ['🌿', 'Grow!'], assassin: ['🥷', '...'], engineer: ['🔧', 'Built it!'] };
+    druid: ['🌿', 'Grow!'], assassin: ['🥷', '...'], engineer: ['🔧', 'Built it!'],
+    squire: ['🧑‍🌾', 'I’ll do my best!'], bard: ['🪕', 'La la laaa!'], merchant: ['🧔', 'Good deal!'], warden: ['🛡️', 'Not today!'], pirate: ['🏴‍☠️', 'Arrr!'] };
   // Talents: two upgrades per hero, bought with gold once the hero is levelled up.
   var TALENTS = {
     swift: { id: 'swift', name: 'Second Wind', icon: '⏩', desc: 'Use your hero power twice per match instead of once', heroLv: 3, price: 150 },
@@ -147,7 +176,7 @@
   var MODE_LEVEL = { classic: 1, turns: 1, quick: 2, speed: 3, reverse: 4, sudden: 5, bo3: 6, fog: 7, chaos: 8, ctf: 9, marathon: 10, escort: 11, royale: 12, raid: 13, teams: 14, arena: 15, tourney: 16, hardcore: 17, siege: 18 };
   // Powers open with levels too (never in Classic).
   var CARD_LEVEL = { shield: 2, scout: 4, double: 6, rush: 9 };
-  var HERO_LEVEL = { knight: 2, thief: 3, mage: 5, archer: 7, alchemist: 9, necro: 11, paladin: 13, druid: 15, assassin: 17, engineer: 20 };
+  var HERO_LEVEL = { squire: 1, knight: 2, thief: 3, mage: 5, archer: 7, alchemist: 9, necro: 11, paladin: 13, druid: 15, assassin: 17, engineer: 20, bard: 22, merchant: 24, warden: 26, pirate: 28 };
   var ULT_LEVEL = 8;
   // Card upgrades (bought with gold): each card gets stronger.
   var CARD_UP = {
@@ -266,9 +295,9 @@
   function passReward(tier) {
     var cos = PASS_BIG[tier];
     if (cos) return { cosmetic: cos, gold: 150, gems: tier === 30 ? 20 : 5 };
-    if (tier % 7 === 0 || tier === 18) return { gear: 1, gold: 0 };            // a gear chest
+    if (tier % 7 === 0 || tier === 18) return { chest: 1, gems: 6, gold: 60 };   // a treasure chest
     if (tier % 4 === 0) return { gems: 3 + Math.floor(tier / 8), gold: 0 };
-    if (tier % 3 === 0) return { shards: 3 + Math.floor(tier / 6), gold: 20 };
+    if (tier % 3 === 0) return { gold: 40 + tier * 3 };
     return { gold: 15 + tier * 3 };
   }
   /** After tier 30 the pass keeps going: a bonus chest every 150 XP. */
@@ -1175,6 +1204,18 @@
       if (!near.length) { mv.ab = res[id].ab = null; return; }
       mv.trap2 = res[id].trap2 = near[0]; res[id].turret = near[0];
     });
+    // Bard's Lullaby: every rival's traps fall asleep this round (only spent if it stopped a trap).
+    ids.forEach(function (id) {
+      if (m[id].ab !== 'lullaby') return;
+      var slept = 0;
+      ids.forEach(function (o) {
+        if (o === id || (opts.teams && opts.teams[o] === opts.teams[id])) return;
+        if (m[o].trap !== null) { slept++; m[o].trap = null; } if (m[o].trap2 !== null) { slept++; m[o].trap2 = null; }
+        res[o].trap = m[o].trap; res[o].trap2 = m[o].trap2; res[o].lulled = true;
+      });
+      if (!slept) { m[id].ab = res[id].ab = null; return; }
+      res[id].lullaby = slept;
+    });
  
     var fallen = [], claimCount = {};
     function fall(i) { if (i !== null && fallen.indexOf(i) === -1) fallen.push(i); }
@@ -1192,7 +1233,10 @@
       var teams = opts.teams || null;
       var trappers = ids.filter(function (o) { return o !== id && (!teams || teams[o] !== teams[id]) && (m[o].trap === c || m[o].trap2 === c); });
       if (trappers.length && magic[c] === 'ward') { r.warded = true; trappers = []; }
-      if (trappers.length && (m[id].card === 'shield' || m[id].ab === 'aegis')) {
+      if (trappers.length && m[id].ab === 'reflect') {
+        r.shielded = true; r.reflected = trappers.slice();
+        trappers.forEach(function (o) { res[o].delta -= penalty; res[o].mirrored = (res[o].mirrored || 0) + penalty; });
+      } else if (trappers.length && (m[id].card === 'shield' || m[id].ab === 'aegis')) {
         r.shielded = true;
       } else if (trappers.length) {
         r.outcome = 'trapped';
@@ -1254,6 +1298,29 @@
       r.stole = amt; r.stoleFrom = rich; r.delta += amt;
       res[rich].robbed += amt; res[rich].delta -= amt;
     });
+    // Merchant's Haggle: a safe paying claim earns 5 more.
+    ids.forEach(function (id) {
+      var r = res[id];
+      if (r.ab !== 'haggle') return;
+      if (r.outcome !== 'claim' || r.delta <= 0) { r.ab = null; return; }
+      r.haggled = HAGGLE; r.delta += HAGGLE;
+    });
+    // Pirate's Plunder: a safe paying claim takes 2 gold from every rival.
+    ids.forEach(function (id) {
+      var r = res[id];
+      if (r.ab !== 'plunder') return;
+      if (r.outcome !== 'claim' || r.delta <= 0) { r.ab = null; return; }
+      var got = 0;
+      ids.forEach(function (o) {
+        if (o === id || (opts.teams && opts.teams[o] === opts.teams[id])) return;
+        var amt = Math.min(PLUNDER, Math.max(0, (before[o] || 0) + res[o].delta));
+        if (!amt) return;
+        res[o].delta -= amt; res[o].plunderedBy = id; got += amt;
+      });
+      if (!got) { r.ab = null; return; }
+      r.plundered = got; r.delta += got;
+    });
+    ids.forEach(function (id) { if (res[id].ab === 'reflect' && !res[id].reflected) res[id].ab = null; });
     var penaltyOf = penalty;
     // Shield+ bonus gold (bonus was set while blocking).
     ids.forEach(function (id) { var r = res[id]; if (r.shielded && m[id].card === 'shield' && hasUp(id, 'shield') && r.outcome === 'claim') r.delta += 1; });
@@ -1673,6 +1740,10 @@
     if (opts.hero === 'druid' && opts.abilityReady && mv0.claim != null && rng() < 0.5) mv0.ab = 'vines';
     if (opts.hero === 'assassin' && opts.abilityReady && mv0.trap != null && rng() < 0.6) mv0.ab = 'shadow';
     if (opts.hero === 'engineer' && opts.abilityReady && mv0.trap != null && mv0.trap2 == null && rng() < 0.6) mv0.ab = 'turret';
+    if (opts.hero === 'bard' && opts.abilityReady && rng() < 0.4) mv0.ab = 'lullaby';
+    if (opts.hero === 'merchant' && opts.abilityReady && mv0.claim != null && rng() < 0.4) mv0.ab = 'haggle';
+    if (opts.hero === 'warden' && opts.abilityReady && rng() < 0.4) mv0.ab = 'reflect';
+    if (opts.hero === 'pirate' && opts.abilityReady && mv0.claim != null && rng() < 0.4) mv0.ab = 'plunder';
     if (opts.hero === 'archer' && opts.abilityReady && rng() < 0.6) {
       var far = open.filter(function (i) { return i !== mv0.claim && i !== mv0.trap && i !== mv0.trap2 && i !== rd.ghost; });
       if (far.length) { mv0.ab = 'arrow'; mv0.claim2 = far[Math.floor(rng() * far.length)]; }
@@ -1795,7 +1866,30 @@
     { id: 'emerald', name: 'Emerald', hex: '#2f7a3a', wins: 1 },
     { id: 'purpure', name: 'Purpure', hex: '#7b2d8e', wins: 3 },
     { id: 'sable', name: 'Sable', hex: '#3a3430', wins: 6 },
-    { id: 'gold', name: 'Royal Gold', hex: '#b8862a', wins: 10 }
+    { id: 'gold', name: 'Royal Gold', hex: '#b8862a', wins: 10 },
+    // 8.21: more tinctures
+    { id: 'sky', name: 'Sky', hex: '#4a9ad8', wins: 0 },
+    { id: 'rose', name: 'Rose', hex: '#d85a8a', wins: 0 },
+    { id: 'forest', name: 'Forest', hex: '#1f5a2a', wins: 2 },
+    { id: 'ember', name: 'Ember', hex: '#d8641a', wins: 4 },
+    { id: 'teal', name: 'Teal', hex: '#1a8a8a', lv: 3 },
+    { id: 'violet', name: 'Violet', hex: '#5a3ab8', lv: 5 },
+    { id: 'snow', name: 'Snow', hex: '#e6e6ea', lv: 7 },
+    { id: 'wine', name: 'Wine', hex: '#6a1a3a', lv: 9 },
+    { id: 'lime', name: 'Lime', hex: '#7aa82a', wins: 15 },
+    { id: 'midnight', name: 'Midnight', hex: '#1a2244', wins: 20 }
+  ];
+  // 8.21: field patterns (in a second color) and rims.
+  var PATTERNS = [
+    { id: 'none', name: 'Plain' }, { id: 'pale', name: 'Split' }, { id: 'fess', name: 'Halves' },
+    { id: 'quarter', name: 'Quarters', lv: 2 }, { id: 'bend', name: 'Bend', lv: 3 }, { id: 'chevron', name: 'Chevron', lv: 4 },
+    { id: 'barry', name: 'Stripes', lv: 6 }, { id: 'bordure', name: 'Border', lv: 8 }, { id: 'checky', name: 'Checks', lv: 10 },
+    { id: 'saltire', name: 'Saltire', wins: 8 }, { id: 'gyrony', name: 'Pinwheel', wins: 25 }
+  ];
+  var RIMS = [
+    { id: 'gold', name: 'Gold', hex: '' }, { id: 'silver', name: 'Silver', hex: '#dfe6ee' },
+    { id: 'bronze', name: 'Bronze', hex: '#c07a3a', wins: 3 }, { id: 'iron', name: 'Iron', hex: '#2a2a2e', lv: 5 },
+    { id: 'ruby', name: 'Ruby', hex: '#e02a4a', lv: 12 }, { id: 'jade', name: 'Jade', hex: '#2ad88a', wins: 30 }
   ];
   var CRESTS = [
     { id: 'plain', name: 'Plain', wins: 0 },
@@ -1806,7 +1900,13 @@
     { id: 'crown', name: 'Crown', wins: 12 },
     { id: 'key', name: 'Key', wins: 0, deeds: 4 },
     { id: 'flame', name: 'Flame', wins: 0, deeds: 8 },
-    { id: 'sun', name: 'Sun', wins: 0, deeds: 12 }
+    { id: 'sun', name: 'Sun', wins: 0, deeds: 12 },
+    { id: 'moon', name: 'Moon', wins: 0 }, { id: 'heart', name: 'Heart', wins: 0 },
+    { id: 'sword', name: 'Sword', wins: 1 }, { id: 'leaf', name: 'Leaf', wins: 3 },
+    { id: 'bolt', name: 'Bolt', lv: 4 }, { id: 'anchor', name: 'Anchor', lv: 6 },
+    { id: 'diamond', name: 'Gem', lv: 8 }, { id: 'paw', name: 'Paw', wins: 9 },
+    { id: 'skull', name: 'Skull', lv: 11 }, { id: 'wing', name: 'Wing', lv: 14 },
+    { id: 'eye', name: 'Eye', deeds: 16 }, { id: 'dragon', name: 'Dragon', wins: 40 }
   ];
 
   // Deeds: little achievements saved in the browser. Some unlock crests.
@@ -2000,7 +2100,7 @@
     CROWN_MULT: CROWN_MULT, CHEST_VALUE: CHEST_VALUE, STREAK_FROM: STREAK_FROM, STREAK_BONUS: STREAK_BONUS,
     CARD_EVERY: CARD_EVERY, MAX_CARDS: MAX_CARDS, MYSTERY_MIN: MYSTERY_MIN, MYSTERY_MAX: MYSTERY_MAX,
     MODES: MODES, MODE_IDS: MODE_IDS, CARDS: CARDS, CARD_IDS: CARD_IDS,
-    TITLES: TITLES, COLORS: COLORS, CRESTS: CRESTS, titleFor: titleFor,
+    TITLES: TITLES, COLORS: COLORS, CRESTS: CRESTS, PATTERNS: PATTERNS, RIMS: RIMS, titleFor: titleFor,
     ROOM_MAX: ROOM_MAX, DRAGON_BITE: DRAGON_BITE, DRAGON_SLAY: DRAGON_SLAY, STEAL: STEAL, ABILITY_EVERY: ABILITY_EVERY,
     MAPS: MAPS, MAP_IDS: MAP_IDS, HEROES: HEROES, HERO_IDS: HERO_IDS, abilityReady: abilityReady,
     EVENTS: EVENTS, EVENT_IDS: EVENT_IDS, eventFor: eventFor, pickEventDoors: pickEventDoors, blockedDoors: blockedDoors,
@@ -2028,7 +2128,7 @@
     FLAG_BONUS: FLAG_BONUS, FLAGS_TO_WIN: FLAGS_TO_WIN, HAZARDS: HAZARDS, HAZARD_IDS: HAZARD_IDS, BOMB_GAIN: BOMB_GAIN, BOMB_HURT: BOMB_HURT,
     RARITY: RARITY, rarityOf: rarityOf, GEMS_PER_LEVEL: GEMS_PER_LEVEL, GEMS_QUEST: GEMS_QUEST, dailyDeals: dailyDeals, dealPrice: dealPrice,
     MAGIC: MAGIC, MAGIC_IDS: MAGIC_IDS, MAGIC_LEVEL: MAGIC_LEVEL, magicOpen: magicOpen,
-    HERO_STORY: HERO_STORY, HERO_EMOTE: HERO_EMOTE, TALENTS: TALENTS, ULT_CHARGE: ULT_CHARGE, ULT_LEVEL: ULT_LEVEL, CARD_UP: CARD_UP,
+    HERO_STORY: HERO_STORY, HERO_ORDER: HERO_ORDER, hasPower: hasPower, nameIsRude: nameIsRude, cleanName: cleanName, HAGGLE: HAGGLE, PLUNDER: PLUNDER, HERO_EMOTE: HERO_EMOTE, TALENTS: TALENTS, ULT_CHARGE: ULT_CHARGE, ULT_LEVEL: ULT_LEVEL, CARD_UP: CARD_UP,
     CARD_LEVEL: CARD_LEVEL, HERO_LEVEL: HERO_LEVEL, cardsOpen: cardsOpen, heroOpen: heroOpen, levelRewards: levelRewards,
     KNIGHT_XP: KNIGHT_XP, knightLevel: knightLevel, levelXP: levelXP, MAX_LEVEL: MAX_LEVEL, migrateXP: migrateXP, oldKnightLevel: oldKnightLevel,
     gearUpPrice: gearUpPrice, gearMight: gearMight, floorMight: floorMight, CHAPTER_LEVEL: CHAPTER_LEVEL, climbHeadStart: climbHeadStart, SALVAGE: SALVAGE, craftMat: craftMat,

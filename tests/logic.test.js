@@ -297,7 +297,7 @@ test('8.2 new heroes, ultimate, card upgrades, modes, chapter 2', () => {
   assert.equal(L.MODE_IDS.length, 19); assert.ok(L.MODES.hardcore.hardcore && L.MODES.arena.arena);
   assert.equal(L.CAMPAIGN.length, 23); assert.equal(L.CAMPAIGN[22].chapter, 4); assert.equal(L.storyEnding({ a: "mercy", b: "mercy", c: "iron" }), "mercy"); assert.equal(L.storyEnding({ a: "iron", b: "iron", c: "mercy" }), "iron"); assert.equal(L.CAMPAIGN[12].chapter, 2); assert.equal(L.CAMPAIGN[17].chapter, 3);
   L.CAMPAIGN.forEach(function (f) { assert.ok(f.intro && f.intro.length && f.outro && f.outro.length, "story for floor " + f.id); f.intro.concat(f.outro).forEach(function (l) { assert.ok(l[0] === "you" || l[0] === "choice" || l[0] === "ending" || l[0] === "boss" || (l[0] === "boss2" && f.boss.length > 1) || L.CAST[l[0]], "speaker " + l[0]); }); });
-  assert.equal(L.HERO_IDS.length, 10); L.HERO_IDS.forEach(id => assert.ok(L.HERO_STORY[id] && L.HERO_EMOTE[id]));
+  assert.equal(L.HERO_IDS.length, 15); L.HERO_IDS.forEach(id => assert.ok(L.HERO_STORY[id] && L.HERO_EMOTE[id]));
 });
 
 test('8.6 Druid, Assassin, Engineer and prestige', () => {
@@ -360,6 +360,10 @@ test('8.10 arcade: treasure hunt, dragon hoard, memory duel rules', () => {
   assert.equal(A.hoardBotBanks(5, 1, 26, 0), true, 'banks when the pile wins');
   assert.equal(A.hoardBotBanks(3, 1, 0, 0), false);
   assert.equal(A.hoardBotBanks(9, 3, 0, 20), false, 'braver when far behind');
+  assert.equal(A.hoardBotBanks(5, 2, 0, 0, 'easy'), true, 'easy bot banks early');
+  assert.equal(A.hoardBotBanks(5, 2, 0, 0, 'hard'), false, 'hard bot pushes on');
+  assert.ok(A.DIFFS.easy.smart < A.DIFFS.normal.smart && A.DIFFS.normal.smart < A.DIFFS.hard.smart, 'difficulty ladder');
+  assert.ok(A.DIFFS.hard.pay > 1 && A.DIFFS.easy.pay < 1, 'harder pays more');
   const deck = A.memDeck(rng);
   assert.equal(deck.length, 16);
   const counts = {}; deck.forEach(c => counts[c] = (counts[c] || 0) + 1);
@@ -379,7 +383,7 @@ test('8.11 tips, coach and next unlock', () => {
   assert.equal(L.coachHint({ sprung: 2, treasure: 1 }, 6, true).k, 'won');
   const nu = L.nextUnlock(4);
   assert.equal(nu.lv, 5); assert.ok(nu.modes.indexOf('sudden') !== -1); assert.ok(nu.heroes.indexOf('mage') !== -1);
-  assert.equal(L.nextUnlock(20), null);
+  assert.equal(L.nextUnlock(28), null);
 });
 
 test('8.14 extras: low tide, pity drops, daily bonus, drills, ladder, prestige titles, roadmap, bestiary', () => {
@@ -472,10 +476,39 @@ test('8.20 one power per match, longer levels, gear might, season pass', () => {
   assert.equal(L.climbHeadStart(30, 20), 0); assert.equal(L.climbHeadStart(0, 40), 12); assert.equal(L.climbHeadStart(10, 14), 2);
   const up = L.gearUpPrice('sq-helm', 1); assert.ok(up.gold > 0 && up.shard > 0);
   assert.equal(L.craftMat('squire'), 'shard'); assert.equal(L.craftMat('dragon'), 'scale');
-  for (let t = 1; t <= L.PASS_TIERS; t++) { const rw = L.passReward(t); assert.ok(rw.gold || rw.gems || rw.shards || rw.gear || rw.cosmetic, 'tier ' + t); }
+  for (let t = 1; t <= L.PASS_TIERS; t++) { const rw = L.passReward(t); assert.ok(rw.gold || rw.gems || rw.cosmetic, 'tier ' + t); }
   Object.keys(L.PASS_BIG).forEach(t => { const c = L.PASS_BIG[t]; assert.ok(L.shopItem(c.kind, c.id).pass); });
   assert.equal(L.passBonusChests(3000), 0); assert.equal(L.passBonusChests(3300), 2);
   assert.equal(L.passQuestsFor('2026-w1130').length, 3); assert.equal(L.weekKey(new Date(2026, 11, 4)), L.weekKey(new Date(2026, 11, 1)));
   const sp = {}; L.nextCards({ a: 'shield' }, { a: { card: 'shield' } }, ['a'], 4, () => 0, null, null, sp);
   assert.equal(L.nextCards({}, {}, ['a'], 8, () => 0, null, null, sp).a, null);
+});
+
+test('8.21 new heroes: squire, bard, merchant, warden, pirate', () => {
+  assert.ok(!L.hasPower('squire') && L.hasPower('bard') && L.heroOpen('squire', 1));
+  assert.equal(L.HERO_ORDER.length, L.HERO_IDS.length);
+  // Lullaby: b's trap falls asleep, a's claim is safe
+  const lu = r2({ a: { claim: 3, ab: 'lullaby' }, b: { claim: 0, trap: 3 } }, {}, { heroes: { a: 'bard' } });
+  assert.equal(lu.perPlayer.a.outcome, 'claim'); assert.ok(lu.perPlayer.a.lullaby);
+  // Haggle: +5 on a safe claim
+  const hg = r2({ a: { claim: 3, ab: 'haggle' }, b: { claim: 0 } }, {}, { heroes: { a: 'merchant' } });
+  const plain = r2({ a: { claim: 3 }, b: { claim: 0 } }, {});
+  assert.equal(hg.perPlayer.a.delta, plain.perPlayer.a.delta + L.HAGGLE);
+  // Mirror Shield: the trapper pays instead
+  const mr = r2({ a: { claim: 3, ab: 'reflect' }, b: { claim: 0, trap: 3 } }, {}, { heroes: { a: 'warden' } });
+  assert.ok(mr.perPlayer.a.delta > 0); assert.ok(mr.perPlayer.b.mirrored > 0); assert.equal(mr.perPlayer.a.ab, 'reflect');
+  // Plunder: takes 2 from each rival who has gold
+  const pl = r2({ a: { claim: 3, ab: 'plunder' }, b: { claim: 0 } }, {}, { heroes: { a: 'pirate' }, scores: { a: 0, b: 10 } });
+  assert.equal(pl.perPlayer.a.plundered, L.PLUNDER);
+  // squire has no power: an ab is ignored
+  const sq = r2({ a: { claim: 3, ab: 'steal' }, b: { claim: 0 } }, {}, { heroes: { a: 'squire' } });
+  assert.equal(sq.perPlayer.a.ab, null);
+});
+
+test('8.21 safe names', () => {
+  assert.equal(L.cleanName('Gaheris'), 'Gaheris');
+  assert.equal(L.cleanName('Dickens'), 'Dickens');
+  assert.equal(L.cleanName('Therapist'), 'Therapist');
+  assert.equal(L.cleanName('Sh1t Lord'), 'Knight');
+  assert.equal(L.nameIsRude('d i c k'), true, 'spaced-out words are caught');
 });
