@@ -2,8 +2,8 @@
    the game open offline (Play vs Computer works without a connection).
    Pages: network first (so updates arrive at once), cache as a fallback.
    Files with ?v= and fonts/Firebase scripts: cache first, refreshed in the background. */
-var CACHE = 'tb-9.0.0';
-var CORE = ['./', './index.html', './style.min.css?v=9.0.0', './game-logic.min.js?v=9.0.0', './net.min.js?v=9.0.0', './app.min.js?v=9.0.0', './arcade.min.js?v=9.0.0',
+var CACHE = 'tb-9.0.1';
+var CORE = ['./', './index.html', './style.min.css?v=9.0.1', './game-logic.min.js?v=9.0.1', './net.min.js?v=9.0.1', './app.min.js?v=9.0.1', './arcade.min.js?v=9.0.1',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -23,6 +23,9 @@ self.addEventListener('fetch', function (e) {
   var sameOrigin = url.origin === self.location.origin;
   var staticCdn = /gstatic\.com|fonts\.googleapis\.com|cdn\.jsdelivr\.net/.test(url.host);
   if (!sameOrigin && !staticCdn) return;
+  // The landing page (/welcome/) and its videos are left to the browser, never cached here.
+  var scopePath = new URL(self.registration.scope).pathname;
+  if (sameOrigin && url.pathname.indexOf(scopePath + 'welcome/') === 0) return;
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(function (res) {
       var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });

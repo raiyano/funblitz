@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#120c08">
+  <title>Trapdoor Blitz: a free castle party game for friends</title>
+  <meta name="description" content="Claim the gold, set the trap, outwit your rivals. A quick, free party game for 2 to 8 friends on any phone, with 15 heroes, a Castle Climb and an Arcade. No download.">
+  <link rel="canonical" href="https://raiyano.github.io/funblitz/welcome/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Trapdoor Blitz">
+  <meta property="og:title" content="⚔️ Trapdoor Blitz: Castle Edition">
+  <meta property="og:description" content="Claim the gold. Set the trap. Outwit your rivals. A free party game for 2 to 8 friends, right in the browser.">
+  <meta property="og:url" content="https://raiyano.github.io/funblitz/welcome/">
+  <meta property="og:image" content="https://raiyano.github.io/funblitz/og-card.jpg">
+  <meta property="og:image:secure_url" content="https://raiyano.github.io/funblitz/og-card.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Trapdoor Blitz: the castle trapdoor board, a hero and the victory screen on three phones">
+  <meta property="og:video" content="https://raiyano.github.io/funblitz/welcome/media/trailer-wide.mp4">
+  <meta property="og:video:type" content="video/mp4">
+  <meta property="og:video:width" content="1280">
+  <meta property="og:video:height" content="720">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="⚔️ Trapdoor Blitz: Castle Edition">
+  <meta name="twitter:description" content="Claim the gold. Set the trap. Outwit your rivals. Free, for 2 to 8 friends, no download.">
+  <meta name="twitter:image" content="https://raiyano.github.io/funblitz/og-card.jpg">
+  <meta name="twitter:image:alt" content="Trapdoor Blitz on three phones">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 4 92 18v30c0 24-18 40-42 48C26 88 8 72 8 48V18z' fill='%237a1d1d' stroke='%23e8c25a' stroke-width='6'/%3E%3Cpath d='M30 62h40l-4-26-10 10-6-16-6 16-10-10z' fill='%23e8c25a'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="../icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@900&family=Cinzel:wght@600;700;900&family=IM+Fell+English:ital@0;1&display=swap">
+  <style>
+    :root {
+      --gold: #f0c04a; --gold-hi: #fff2c2; --gold-lo: #b8801f; --ink: #f3e6c8; --muted: #cdb991;
+      --bg: #120c08; --panel: rgba(40, 24, 12, .82); --line: #c9952f; --red: #b52222;
+      --display: 'Cinzel Decorative', 'Cinzel', Georgia, serif; --ui: 'Cinzel', Georgia, serif; --body: 'IM Fell English', Georgia, serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: #0b0704; }
+    body { margin: 0; color: var(--ink); font-family: var(--body); font-size: 19px; line-height: 1.5;
+      background:
+        radial-gradient(ellipse 50% 40% at 10% 0%, rgba(255, 150, 60, .22), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 90% 0%, rgba(255, 150, 60, .22), transparent 70%),
+        linear-gradient(#24160c, var(--bg) 900px, #0b0704);
+      background-color: #0b0704; min-height: 100vh; }
+    body::before { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .16; z-index: -1;
+      background-image: linear-gradient(#000 2px, transparent 2px), linear-gradient(90deg, #000 2px, transparent 2px);
+      background-size: 96px 48px; }
+    a { color: var(--gold); }
+    img, video { display: block; max-width: 100%; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+
+    /* top bar */
+    .bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; }
+    .brand { font-family: var(--ui); font-weight: 900; color: var(--gold); text-decoration: none; letter-spacing: .5px; font-size: 18px; }
+    .bar .btn { padding: 10px 18px; font-size: 15px; }
+
+    /* buttons */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; cursor: pointer;
+      font-family: var(--ui); font-weight: 900; letter-spacing: .5px; border-radius: 16px; padding: 18px 30px; font-size: 20px; border: 0; }
+    .btn.play { color: #fff; background: linear-gradient(#d23a3a, #8a1717); box-shadow: 0 0 0 3px var(--gold), 0 7px 0 #4a0b0b, 0 16px 30px rgba(0,0,0,.5);
+      transition: transform .12s ease, box-shadow .12s ease; }
+    .btn.play:hover { transform: translateY(-2px); }
+    .btn.play:active { transform: translateY(4px); box-shadow: 0 0 0 3px var(--gold), 0 3px 0 #4a0b0b, 0 8px 16px rgba(0,0,0,.5); }
+    .btn.ghost { color: var(--gold-hi); background: var(--panel); box-shadow: inset 0 0 0 2px var(--line); }
+    .btn.ghost:hover { background: rgba(70, 42, 18, .9); }
+    .btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+    /* hero section */
+    .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; padding: 18px 0 56px; }
+    .logo { font-family: var(--display); font-weight: 900; font-size: clamp(56px, 9vw, 112px); line-height: .92; margin: 0;
+      background: linear-gradient(var(--gold-hi), var(--gold) 55%, var(--gold-lo)); -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 5px 0 #5a3410) drop-shadow(0 12px 24px rgba(0,0,0,.6)); }
+    .tag { font-style: italic; font-size: clamp(24px, 3vw, 34px); line-height: 1.25; margin: 20px 0 14px; }
+    .lead { color: var(--muted); max-width: 34em; margin: 0 0 26px; }
+    .ctas { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; padding: 0; list-style: none; }
+    .pills li { font-family: var(--ui); font-weight: 700; font-size: 15px; border: 2px solid var(--line); border-radius: 999px; background: var(--panel); padding: 6px 14px; }
+
+    .phone { position: relative; border-radius: 34px; overflow: hidden; background: #000; aspect-ratio: 9 / 16;
+      box-shadow: 0 0 0 6px #d9a63a, 0 0 0 12px #3a210c, 0 30px 70px rgba(0,0,0,.7); }
+    .phone video, .phone img { width: 100%; height: 100%; object-fit: cover; }
+    .hero .phone { width: min(100%, 360px); margin: 0 auto; }
+    .sound { position: absolute; right: 12px; bottom: 12px; z-index: 2; font-family: var(--ui); font-weight: 700; font-size: 14px;
+      color: #fff; background: rgba(0,0,0,.6); border: 2px solid var(--gold); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+
+    /* sections */
+    section { padding: 56px 0; }
+    h2 { font-family: var(--display); font-weight: 900; font-size: clamp(32px, 4.5vw, 48px); line-height: 1.05; margin: 0 0 10px; text-align: center;
+      background: linear-gradient(var(--gold-hi), var(--gold) 60%, var(--gold-lo)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .sub { text-align: center; color: var(--muted); font-style: italic; margin: 0 auto 36px; max-width: 36em; }
+
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; }
+    .step { background: var(--panel); border: 2px solid var(--line); border-radius: 22px; padding: 18px; text-align: center; }
+    .step .phone { width: 72%; margin: 6px auto 20px; border-radius: 22px; box-shadow: 0 0 0 4px #d9a63a, 0 16px 34px rgba(0,0,0,.6); }
+    .num { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--red); color: #fff;
+      font-family: var(--ui); font-weight: 900; box-shadow: 0 0 0 3px var(--gold); margin-bottom: 10px; }
+    .step h3, .feat h3 { font-family: var(--ui); font-weight: 900; color: var(--gold-hi); font-size: 22px; margin: 0 0 6px; }
+    .step p, .feat p { margin: 0; color: var(--muted); }
+
+    .feats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; }
+    .feat { display: grid; grid-template-columns: 150px 1fr; gap: 20px; align-items: center; background: var(--panel); border: 2px solid var(--line); border-radius: 22px; padding: 18px; }
+    .feat .phone { border-radius: 16px; box-shadow: 0 0 0 3px #d9a63a, 0 12px 26px rgba(0,0,0,.6); }
+    .feat .ic { font-size: 28px; }
+
+    .wide { max-width: 900px; margin: 0 auto; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 5px #d9a63a, 0 0 0 10px #3a210c, 0 30px 70px rgba(0,0,0,.7); background: #000; }
+    .wide video { width: 100%; aspect-ratio: 16 / 9; }
+    .dl { text-align: center; margin-top: 18px; color: var(--muted); font-size: 16px; }
+
+    .share { text-align: center; background: var(--panel); border: 2px solid var(--line); border-radius: 26px; padding: 36px 22px; }
+    .share .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 18px; }
+    .share .btn { font-size: 16px; padding: 13px 20px; }
+    .copied { min-height: 1.5em; color: var(--gold); font-family: var(--ui); font-size: 15px; margin-top: 10px; }
+
+    .final { text-align: center; padding: 60px 0 40px; }
+    footer { text-align: center; color: #9c8763; font-size: 15px; padding: 24px 0 40px; }
+
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; text-align: center; gap: 34px; padding-top: 6px; }
+      .ctas, .pills { justify-content: center; }
+      .lead { margin-left: auto; margin-right: auto; }
+      .hero .phone { width: min(78vw, 340px); }
+      .steps { grid-template-columns: 1fr; max-width: 420px; margin: 0 auto; }
+      .feats { grid-template-columns: 1fr; }
+      .feat { grid-template-columns: 110px 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn.play { transition: none; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="bar">
+      <a class="brand" href="../">🏰 Trapdoor Blitz</a>
+      <a class="btn play" href="../">Play now</a>
+    </header>
+
+    <main>
+      <div class="hero">
+        <div>
+          <h1 class="logo">Trapdoor<br>Blitz</h1>
+          <p class="tag">Claim the gold. Set the trap.<br>Outwit your rivals.</p>
+          <p class="lead">A quick party game set in a torch-lit castle. Every round, everyone secretly picks one door to claim and one to trap. Then the doors open, and someone falls in.</p>
+          <div class="ctas">
+            <a class="btn play" href="../">⚔️ Play free now</a>
+            <a class="btn ghost" href="#trailer">▶ Watch the trailer</a>
+          </div>
+          <ul class="pills">
+            <li>⚔️ 2 to 8 players</li><li>🤖 Or play the computer</li><li>📱 Any phone, no download</li><li>🪙 Free</li>
+          </ul>
+        </div>
+        <div class="phone" id="hero-phone">
+          <video id="hero-video" src="media/trailer.mp4" poster="media/trailer-poster.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Trapdoor Blitz trailer, recorded from real gameplay"></video>
+          <button class="sound" id="sound" type="button" aria-pressed="false">🔇 Sound off</button>
+        </div>
+      </div>
+
+      <section id="how">
+        <h2>How to play</h2>
+        <p class="sub">Each round lasts nine seconds. Easy to learn in one game, hard to stop playing.</p>
+        <div class="steps">
+          <div class="step">
+            <div class="phone"><img src="media/shot-battle.jpg" alt="The trapdoor board with gold coins flying from a claimed door" loading="lazy" width="540" height="960"></div>
+            <span class="num">1</span>
+            <h3>Claim a door</h3>
+            <p>Tap a door to grab the gold behind it. Bigger piles tempt everyone.</p>
+          </div>
+          <div class="step">
+            <div class="phone"><img src="media/shot-trap.jpg" alt="A trap snaps shut in slow motion and the board flashes red" loading="lazy" width="540" height="960"></div>
+            <span class="num">2</span>
+            <h3>Set a trap</h3>
+            <p>Hold another door to rig it. Guess where your rivals will go.</p>
+          </div>
+          <div class="step">
+            <div class="phone"><img src="media/shot-victory.jpg" alt="The victory screen with the final scores" loading="lazy" width="540" height="960"></div>
+            <span class="num">3</span>
+            <h3>Watch them fall</h3>
+            <p>Doors open at once. Safe claims pay, trapped ones crash, and the first to the target wins.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="trailer">
+        <h2>The trailer</h2>
+        <p class="sub">Recorded straight from the game. Turn the sound on.</p>
+        <div class="wide">
+          <video src="media/trailer-wide.mp4" poster="media/trailer-wide-poster.jpg" controls playsinline preload="none" aria-label="Trapdoor Blitz trailer, widescreen"></video>
+        </div>
+        <p class="dl">Want to share it? Download the <a href="media/trailer.mp4" download>phone version</a> or the <a href="media/trailer-wide.mp4" download>widescreen version</a>.</p>
+      </section>
+
+      <section id="features">
+        <h2>So much to play</h2>
+        <p class="sub">Start with a quick match. Stay for the heroes, the bosses and the mini-games.</p>
+        <div class="feats">
+          <div class="feat">
+            <div class="phone"><img src="media/shot-heroes.jpg" alt="The Mage hero showing the Frost power" loading="lazy" width="540" height="960"></div>
+            <div><div class="ic">🦸</div><h3>15 heroes</h3><p>Mage, Pirate, Warden, Bard and more, each with one power per match that can flip a round.</p></div>
+          </div>
+          <div class="feat">
+            <div class="phone"><img src="media/shot-foes.jpg" alt="The Hall of Foes, a list of castle bosses" loading="lazy" width="540" height="960"></div>
+            <div><div class="ic">🏯</div><h3>Castle Climb</h3><p>A story mode with boss battles on every floor. Beat them all to fill the Hall of Foes.</p></div>
+          </div>
+          <div class="feat">
+            <div class="phone"><img src="media/shot-arcade.jpg" alt="Dragon's Hoard, one of the Arcade mini-games" loading="lazy" width="540" height="960"></div>
+            <div><div class="ic">🎭</div><h3>Arcade</h3><p>Treasure Hunt, Dragon's Hoard and Memory Duel. Play a bot, or send a friend a code.</p></div>
+          </div>
+          <div class="feat">
+            <div class="phone"><img src="media/shot-home.jpg" alt="The home screen with Create Room and Join buttons" loading="lazy" width="540" height="960"></div>
+            <div><div class="ic">👥</div><h3>Play with friends</h3><p>Create a room and share the 4-letter code. Friends join from any phone, no app needed.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="share">
+        <div class="share">
+          <h2>Bring your friends</h2>
+          <p class="sub" style="margin-bottom:0">It's better with people to trap. Send them the link.</p>
+          <div class="row">
+            <button class="btn play" id="share-btn" type="button">📤 Share the game</button>
+            <button class="btn ghost" id="copy-btn" type="button">🔗 Copy link</button>
+            <a class="btn ghost" id="wa" target="_blank" rel="noopener">WhatsApp</a>
+            <a class="btn ghost" id="tw" target="_blank" rel="noopener">X / Twitter</a>
+          </div>
+          <div class="copied" id="copied" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <div class="final">
+        <a class="btn play" href="../" style="font-size:24px;padding:22px 40px">⚔️ Play Trapdoor Blitz</a>
+      </div>
+    </main>
+
+    <footer>Trapdoor Blitz: Castle Edition · free to play in your browser · <a href="../">raiyano.github.io/funblitz</a></footer>
+  </div>
+
+  <script>
+  (function () {
+    var GAME = 'https://raiyano.github.io/funblitz/welcome/';
+    var TEXT = 'Claim the gold. Set the trap. Outwit your rivals. Play Trapdoor Blitz with me, free in the browser:';
+    var v = document.getElementById('hero-video'), s = document.getElementById('sound');
+    s.addEventListener('click', function () {
+      v.muted = !v.muted;
+      if (!v.muted) { v.currentTime = 0; v.play(); }
+      s.textContent = v.muted ? '🔇 Sound off' : '🔊 Sound on';
+      s.setAttribute('aria-pressed', String(!v.muted));
+    });
+    // Don't run the hero video for people who asked for less motion.
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); v.pause(); v.controls = true; }
+
+    var copied = document.getElementById('copied');
+    function copy() {
+      function done(ok) { copied.textContent = ok ? 'Link copied. Paste it to your friends!' : GAME; }
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(GAME).then(function () { done(true); }, function () { done(false); });
+      else done(false);
+    }
+    document.getElementById('copy-btn').addEventListener('click', copy);
+    var sb = document.getElementById('share-btn');
+    sb.addEventListener('click', function () {
+      if (navigator.share) navigator.share({ title: 'Trapdoor Blitz', text: TEXT, url: GAME }).catch(function () {});
+      else copy();
+    });
+    document.getElementById('wa').href = 'https://wa.me/?text=' + encodeURIComponent(TEXT + ' ' + GAME);
+    document.getElementById('tw').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(TEXT) + '&url=' + encodeURIComponent(GAME);
+  })();
+  </script>
+</body>
+</html>
