@@ -3921,7 +3921,6 @@ body[data-screen="game"] .toast { top: auto; bottom: calc(118px + var(--safe-bot
 .res-link:active { transform: translateY(2px); box-shadow: 0 0 0 2px rgba(110, 70, 25, .55), 0 1px 0 rgba(110, 70, 25, .5); }
 .res-link.on { background: linear-gradient(180deg, #ffe9a6, #f0cd6a); }
 /* the report floats over the button area so the board never jumps */
-#screen-game { position: relative; }
 #screen-game .round-report { position: absolute; left: calc(4px + env(safe-area-inset-left, 0px)); right: calc(4px + env(safe-area-inset-right, 0px)); bottom: calc(6px + var(--safe-bottom)); z-index: 20; margin: 0; padding: 5px 7px; gap: 3px; }
 #screen-game.reporting .controls, #screen-game.reporting .tray { display: grid !important; visibility: hidden; }
 #screen-game.reporting .tray { display: flex !important; }
