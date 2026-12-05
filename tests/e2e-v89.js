@@ -63,11 +63,10 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.evaluate(() => window.__tb.net.set('rooms/' + window.__tb.room.code + '/scores/' + window.__tb.myId, 15));
   await S.waitForSelector('#screen-result.active', { timeout: 30000 });
   // same mode again: straight back into Quick, no vote needed
-  assert.match(await S.textContent('#btn-same'), /Quick/);
-  const before = await S.evaluate(() => window.__tb.room.matchId);
-  await S.click('#btn-same');
-  await S.waitForFunction(b => window.__tb.room.status === 'playing' && window.__tb.room.matchId !== b, before, { timeout: 20000 });
-  assert.equal(await S.evaluate(() => window.__tb.room.mode), 'quick');
+  // 9.1: just Rematch and Leave
+  assert.equal(await S.locator('#btn-same').isVisible(), false);
+  await S.click('#btn-rematch');
+  await S.waitForSelector('#screen-vote.active', { timeout: 20000 });
   console.log('page errors:', errors.length ? errors : 'none');
   assert.equal(errors.length, 0);
   console.log('E2E 8.9 PASS');

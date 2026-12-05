@@ -22,7 +22,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.goto(BASE);
   await S.waitForTimeout(500);
   // link preview tags
-  assert.match(await S.getAttribute('meta[property="og:image"]', 'content'), /^https:\/\/.+og-image\.jpg$/);
+  assert.match(await S.getAttribute('meta[property="og:image"]', 'content'), /^https:\/\/.+og-(image|card)\.jpg$/);
   assert.ok(await S.getAttribute('meta[property="og:title"]', 'content'));
   // settings: six tracks (with the 8.12 piano) plus shuffle, picking one marks it
   await S.click('#btn-settings'); await S.click('#set-tabs [data-st="music"]');

@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v9.0.1)
+ * Trapdoor Blitz: Castle Edition (v9.1.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,7 +27,7 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '9.0.1';
+  var APP_VERSION = '9.1.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
@@ -2351,6 +2351,7 @@ var FIREBASE_CONFIG = {
   $('btn-leave-lobby').addEventListener('click', leaveRoom);
   $('btn-leave-result').addEventListener('click', leaveRoom);
   $('mode-pill').addEventListener('click', function () { if (this.dataset.tip) toast('💡 ' + this.dataset.tip); });
+  $('hud-target').addEventListener('click', function () { var mp = $('mode-pill'); if (mp.dataset.t) toast(mp.dataset.t + (mp.dataset.tip ? ' · 💡 ' + mp.dataset.tip : '')); });
   $('btn-report').addEventListener('click', function () { var m = $('more-stats'); m.hidden = !m.hidden; this.classList.toggle('on', !m.hidden); if (!m.hidden) m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
  
   function onRoom(r) {
@@ -4100,6 +4101,14 @@ var FIREBASE_CONFIG = {
       return;
     }
     if (L.blockedDoors(room.round).indexOf(i) !== -1) { toast((room.round.lava || []).indexOf(i) !== -1 ? '🌋 That door is covered in lava.' : '❄ That door is frozen solid this round.'); return; }
+    var nope = mateBlock(i, action);
+    if (nope) {
+      toast(nope);
+      tile.classList.remove('nope'); void tile.offsetWidth; tile.classList.add('nope');
+      setTimeout(function () { tile.classList.remove('nope'); }, 500);
+      buzz([20, 40, 20]);
+      return;
+    }
     if (sel.claim2 === i) { sel.claim2 = null; sel.ab = null; }
     if (action === 'trap') { placeTrap(i); Sound.tap('trap'); }
     else { placeClaim(i); Sound.tap('claim'); }
@@ -4463,6 +4472,49 @@ var FIREBASE_CONFIG = {
   function clearReveal() {
     revealTimers.forEach(clearTimeout);
     revealTimers = [];
+    hideReport();
+  }
+  // ------------------------------------------------------------ 9.1: the round report, in plain words
+  function hideReport() {
+    var g = $('screen-game'); if (g) g.classList.remove('reporting');
+    var rr = $('round-report'); if (rr) rr.hidden = true;
+  }
+  function whyLine(r, res, id, ids) {
+    var p = res[id] || {}, rd = r.round, nm = function (x) { return x === myId ? 'you' : esc(playerName(r, x)); };
+    var bits = [], v;
+    if (p.outcome === 'claim') {
+      v = p.roll != null ? 'a mystery door (' + (p.roll > 0 ? '+' : '') + p.roll + ')' : 'a ' + (rd.values ? rd.values[p.claim] : '?') + '-gold door';
+      bits.push('<i class="rr-ic ok">💰</i>' + (p.delta < 0 && !p.caught ? 'opened ' + v : 'claimed ' + v + (p.crown ? ' 👑×2' : '') + (p.chest ? ' 💰 treasure' : '') + (p.shielded ? ' 🛡 shield saved it' : '')));
+    } else if (p.outcome === 'trapped') {
+      var by = (p.trappedBy || []).map(nm);
+      bits.push('<i class="rr-ic bad">💀</i>stepped on ' + (by.length ? by.join(' &amp; ') + '’s trap' : 'a trap'));
+    } else if (p.outcome === 'clash') {
+      var with_ = ids.filter(function (o) { return o !== id && res[o] && res[o].claim === p.claim && res[o].outcome === 'clash'; }).map(nm);
+      bits.push('<i class="rr-ic mid">⚔️</i>clashed' + (with_.length ? ' with ' + with_.join(' &amp; ') : '') + ': same door, nobody gets it');
+    } else if (p.outcome === 'dragon') bits.push('<i class="rr-ic bad">🐉</i>woke the dragon');
+    else if (p.outcome === 'cursed') bits.push('<i class="rr-ic bad">☠️</i>opened a cursed door');
+    else bits.push('<i class="rr-ic mid">⏳</i>' + (rd.duel ? 'sat out the duel' : 'picked no door'));
+    var caught = ids.filter(function (o) { return o !== id && res[o] && (res[o].trappedBy || []).indexOf(id) !== -1; }).map(nm);
+    if (caught.length) bits.push('<i class="rr-ic ok">🎯</i>trapped ' + caught.join(' &amp; '));
+    if (p.stole) bits.push('🗡 stole ' + p.stole);
+    if (p.robbed) bits.push('robbed of ' + p.robbed);
+    return bits.join(' · ');
+  }
+  function showReport(r, res, ids) {
+    var rr = $('round-report'); if (!rr) return;
+    var lk = looks(r);
+    var order = ids.filter(function (id) { return res[id]; });
+    order.sort(function (a, b) { return (b === myId) - (a === myId) || (res[b].delta || 0) - (res[a].delta || 0); });
+    if (!order.length) return;
+    rr.innerHTML = '<p class="rr-head">Round ' + r.round.n + ' results</p>' + order.map(function (id, k) {
+      var p = res[id], d = p.delta || 0, l = lk[id] || {};
+      return '<div class="rr-row' + (id === myId ? ' me' : '') + (d > 0 ? ' up' : d < 0 ? ' down' : '') + '" style="--d:' + (k * 0.09) + 's">' +
+        '<span class="rr-sh">' + (l.hex ? shieldSVG(l.hex, l.crest, '', l) : '') + '</span>' +
+        '<span class="rr-txt"><b style="--c:' + (l.hex || '#fff') + '">' + esc(id === myId ? 'You' : playerName(r, id)) + '</b> ' + whyLine(r, res, id, ids) + '</span>' +
+        '<span class="rr-d">' + (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + '<small>🪙</small></span></div>';
+    }).join('');
+    rr.hidden = false;
+    $('screen-game').classList.add('reporting');
   }
  
   function renderGame(r) {
@@ -4602,31 +4654,54 @@ var FIREBASE_CONFIG = {
     }
     paintMate();
   }
+  /** 9.1: teammates never share a door. Returns why a tap is refused, or ''. */
+  function mateDoors() {
+    var r = room, mate = mateOf(r);
+    if (!mate || !mateMove || !mateSub.key || !r.round || r.round.phase !== 'choose') return null;
+    return { mate: mate, claim: typeof mateMove.claim === 'number' ? mateMove.claim : null,
+             traps: [mateMove.trap, mateMove.trap2].filter(function (x) { return typeof x === 'number'; }) };
+  }
+  function mateBlock(i, action) {
+    var md = mateDoors();
+    if (!md) return '';
+    var nm = playerName(room, md.mate);
+    if (md.claim === i) return action === 'trap' ? '🤝 ' + nm + ' is claiming that door. Trap a different one!' : '🤝 That’s ' + nm + '’s door. Pick a different one!';
+    if (md.traps.indexOf(i) !== -1) return action === 'trap' ? '🤝 ' + nm + ' already trapped that door.' : '🤝 ' + nm + ' trapped that door. Pick another!';
+    return '';
+  }
+  /** Both picked the same door at the same moment: one of them (the same one on both phones) moves off it. */
+  function mateResolve() {
+    var md = mateDoors();
+    if (!md || myId < md.mate) return;
+    var lost = false, nm = playerName(room, md.mate);
+    if (sel.claim !== null && (sel.claim === md.claim || md.traps.indexOf(sel.claim) !== -1)) { sel.claim = null; lost = true; }
+    ['trap', 'trap2'].forEach(function (k) { if (sel[k] !== null && sel[k] !== undefined && (sel[k] === md.claim || md.traps.indexOf(sel[k]) !== -1)) { sel[k] = null; lost = true; } });
+    if (lost) { toast('🤝 ' + nm + ' took that door first. Pick another!'); mode = sel.claim === null ? 'claim' : mode; paintSelection(); sendMove(); }
+  }
   function paintMate() {
     var r = room, strip = $('ally-strip');
     var mate = mateOf(r);
     var on = !!(mate && r.round && r.round.phase === 'choose' && mateSub.key);
     var mv = on ? mateMove : null;
-    var tiles = els.board.children, nm = mate ? shortName(r, mate) : '';
+    if (on && mv) mateResolve();
+    var tiles = els.board.children, nm = mate ? playerName(r, mate).replace(/^(Sir|Lady|Dame|Lord) /, '').slice(0, 8) : '';
     for (var i = 0; i < tiles.length; i++) {
       var c = !!mv && mv.claim === i, t = !!mv && (mv.trap === i || mv.trap2 === i);
       if (tiles[i].classList.contains('mate-claim') !== c) tiles[i].classList.toggle('mate-claim', c);
       if (tiles[i].classList.contains('mate-trap') !== t) tiles[i].classList.toggle('mate-trap', t);
       var rb = tiles[i].querySelector('.rib-mate');
-      if (rb) { var tx = c || t ? '🤝 ' + nm + (c && t ? ' PICK+TRAP' : c ? ' PICK' : ' TRAP') : ''; if (rb.textContent !== tx) rb.textContent = tx; }
+      if (rb) { var tx = c || t ? (c ? '✔ ' : '☠ ') + nm.toUpperCase() : ''; if (rb.textContent !== tx) rb.textContent = tx; }
     }
     strip.hidden = !on;
     if (!on) return;
     var full = playerName(r, mate);
     var lk = looks(r)[mate];
     var cv = mv && typeof mv.claim === 'number' ? L.shownValue(r.round, mv.claim) : null;
-    var pick = mv && typeof mv.claim === 'number' ? '<span class="as-pick">⚔ PICK ' + (cv === null ? '?' : cv + ' 🪙') + '</span>' : '<span class="as-none">⚔ no pick yet</span>';
-    var trap = mv && typeof mv.trap === 'number' ? '<span class="as-trap">💀 TRAP set' + (typeof mv.trap2 === 'number' ? ' ×2' : '') + '</span>' : '<span class="as-none">💀 no trap yet</span>';
-    var warn = '';
-    if (mv && typeof mv.claim === 'number' && mv.claim === sel.claim) warn = '<em class="as-warn">⚠ Same door as your ally: you would CLASH. Pick another!</em>';
-    else if (mv && typeof mv.claim === 'number' && (sel.trap === mv.claim || sel.trap2 === mv.claim)) warn = '<em class="as-info">Your trap is on your ally’s door. It won’t hurt them, but it wastes your trap.</em>';
-    strip.innerHTML = '<span class="as-who"><i>' + (lk ? shieldSVG(lk.hex, lk.crest, '', lk) : '') + '</i>🤝 ' + esc(full) + '</span>' + pick + trap + warn;
-    strip.classList.toggle('warn', !!warn && warn.indexOf('as-warn') !== -1);
+    var pick = mv && typeof mv.claim === 'number' ? '<span class="as-pick">✔ claims ' + (cv === null ? '?' : cv + ' 🪙') + '</span>' : '<span class="as-none">choosing…</span>';
+    var trap = mv && typeof mv.trap === 'number' ? '<span class="as-trap">☠ trap set' + (typeof mv.trap2 === 'number' ? ' ×2' : '') + '</span>' : '';
+    strip.innerHTML = '<span class="as-who"><i>' + (lk ? shieldSVG(lk.hex, lk.crest, '', lk) : '') + '</i>Ally ' + esc(full) + '</span>' + pick + trap +
+      (mv && (typeof mv.claim === 'number' || typeof mv.trap === 'number') ? '<em class="as-info">Their doors are off-limits for you</em>' : '');
+    strip.classList.remove('warn');
   }
 
   function setModeQuiet(m) { mode = m; }
@@ -4852,6 +4927,7 @@ var FIREBASE_CONFIG = {
       setScores(room, null);
       setTags(room);
       els.status.textContent = summary(r, res, ids);
+      showReport(r, res, ids);
       trackGap(r);
       var dd = L.roundDeeds(me);
       if (dd.length) revealTimers.push(setTimeout(function () { earnDeeds(dd); }, 900));
@@ -5239,7 +5315,12 @@ var FIREBASE_CONFIG = {
     if (rd.phase === 'choose') {
       if (t < rd.startAt) {
         var c = Math.ceil((rd.startAt - t) / 1000);
-        if (c <= 3 && (els.countdown.hidden || els.countdown.dataset.c !== String(c))) {
+        var vsOn = !$('match-ov').hidden && $('match-ov').classList.contains('vs');
+        var vc = vsOn && $('match-ov').querySelector('.vs-count');
+        if (vc) {
+          els.countdown.dataset.vs = '1';
+          if (vc.textContent !== String(c)) { vc.textContent = c; vc.classList.remove('pop'); void vc.offsetWidth; vc.classList.add('pop'); if (c <= 3) Sound.tick(false); }
+        } else if (c <= 3 && (els.countdown.hidden || els.countdown.dataset.c !== String(c))) {
           els.countdown.hidden = false;
           els.countdown.dataset.c = c;
           els.countdown.innerHTML = '<span class="pop">' + c + '</span>';
@@ -5248,8 +5329,9 @@ var FIREBASE_CONFIG = {
         els.board.classList.add('locked');
         label = ((rd.ms || L.ROUND_MS) / 1000).toFixed(1);
       } else {
-        if (!els.countdown.hidden) {
+        if (!els.countdown.hidden || els.countdown.dataset.vs) {
           els.countdown.hidden = true;
+          delete els.countdown.dataset.vs;
           Sound.go();
         }
         var left = rd.deadline - t;
@@ -5413,7 +5495,7 @@ var FIREBASE_CONFIG = {
     var canGo = others.length || roomIds(r).some(function (id) { return r.players[id].bot; });
     rb.hidden = isWatcher(r);
     var sb = $('btn-same');
-    sb.hidden = isWatcher(r) || interlude || typeof r.campaign === 'number' || !L.MODES[r.mode] || !canGo;
+    sb.hidden = true;   // 9.1: just Rematch and Leave
     sb.disabled = !!r.rematch;
     if (L.MODES[r.mode]) { sb.innerHTML = ic('⚡') + ' ' + (r.rematch ? 'To battle…' : 'Play ' + esc(L.MODES[r.mode].name) + ' again'); sb.title = 'Same mode again: ' + L.MODES[r.mode].name; }
     clearInterval(nextGameTimer);
@@ -6199,7 +6281,7 @@ var FIREBASE_CONFIG = {
   // December: offer the festive look once.
   if (new Date().getMonth() === 11 && !store('tb-theme') && !store('tb-holiday-offer')) {
     store('tb-holiday-offer', '1');
-    setTimeout(function () { if (profile.tutDone && !document.body.classList.contains('tutoring')) toast('🎄 Try the Holiday theme in ⚙️ Settings!'); else store('tb-holiday-offer', ''); }, 6000);
+    setTimeout(function () { if (document.body.getAttribute('data-screen') !== 'home') return; if (profile.tutDone && !document.body.classList.contains('tutoring')) toast('🎄 Try the Holiday theme in ⚙️ Settings!'); else store('tb-holiday-offer', ''); }, 6000);
   }
   renderKeepTiles();
   renderKingdom();
@@ -6985,7 +7067,7 @@ var FIREBASE_CONFIG = {
     }
     if (anyModal) return;
     if ($('screen-result').classList.contains('active')) {
-      if ((k === 'r' || k === 'R') && !$('btn-same').hidden) $('btn-same').click();
+      if ((k === 'r' || k === 'R') && !$('btn-rematch').hidden && !$('btn-rematch').disabled) $('btn-rematch').click();
       return;
     }
     if ($('screen-home').classList.contains('active')) {
@@ -7169,31 +7251,32 @@ var FIREBASE_CONFIG = {
   }
   /** 9.0: a clear "who am I fighting" card: big names, sides, and the tournament round. */
   function vsCard(r, ids, md, lk) {
-    function knight(id, side) {
+    function knight(id) {
       var p = r.players[id] || {}, hh = L.HEROES[p.hero];
-      return '<div class="vs-k ' + side + (id === myId ? ' me' : '') + '"><span class="vs-sh">' + shieldSVG(lk[id].hex, lk[id].crest, '', lk[id]) + '</span>' +
-        '<b>' + esc(id === myId ? 'You' : playerName(r, id)) + '</b><small>' + (p.bot ? '🤖 ' : '') + (hh ? esc(hh.name) : 'Knight') + (id === myId && !p.bot ? '' : '') + '</small></div>';
+      var sub = (p.bot ? '🤖 Computer' + (L.BOT_LEVELS && r.botLevel && L.BOT_LEVELS[r.botLevel] ? ' · ' + L.BOT_LEVELS[r.botLevel].name : '') : '🧑 Player') + (hh ? ' · ' + hh.name : '');
+      return '<div class="vs-k' + (id === myId ? ' me' : '') + '" style="--c:' + lk[id].hex + '"><span class="vs-sh">' + shieldSVG(lk[id].hex, lk[id].crest, '', lk[id]) + '</span>' +
+        '<span class="vs-nm"><b>' + esc(playerName(r, id)) + (id === myId ? ' <em>YOU</em>' : '') + '</b><small>' + esc(sub) + '</small></span></div>';
     }
-    var head = md.name + (md.reverse ? ' · lowest gold wins' : md.target ? ' · first to ' + md.target : '');
+    var head = md.name;
     if (r.tourney && md.tourney) {
       var slots = tSlots(r), rounds = L.bracket(slots, tWins(r));
-      head = '🏟️ ' + tRoundName(rounds.length, tRoundOf(slots, r.tourney.cur)) + ' · first to ' + md.target;
-    }
-    var me = ids.indexOf(myId) !== -1 ? myId : null, body;
-    if (r.teams && !r.raid) {
-      var side = function (t) { return '<div class="vs-team t' + t + '"><small>Team ' + TEAM_NAME[t] + '</small>' + ids.filter(function (id) { return r.teams[id] === t; }).map(function (id) { return knight(id, ''); }).join('') + '</div>'; };
-      var mine = me ? r.teams[me] : 'A';
-      body = '<div class="vs-row">' + side(mine) + '<span class="vs-x">VS</span>' + side(mine === 'A' ? 'B' : 'A') + '</div>';
-    } else if (ids.length === 2 || !me) {
-      var a = me || ids[0], b = ids.filter(function (id) { return id !== a; });
-      body = '<div class="vs-row">' + knight(a, 'left') + '<span class="vs-x">VS</span>' + (b.length === 1 ? knight(b[0], 'right') : '<div class="vs-many">' + b.map(function (id) { return knight(id, 'small'); }).join('') + '</div>') + '</div>';
-    } else {
-      var foes = ids.filter(function (id) { return id !== me; });
-      body = '<div class="vs-row">' + knight(me, 'left') + '<span class="vs-x">VS</span><div class="vs-many">' + foes.map(function (id) { return knight(id, 'small'); }).join('') + '</div></div>';
+      head = tRoundName(rounds.length, tRoundOf(slots, r.tourney.cur)) + ' · ' + md.name;
     }
     var how = MODE_HOW[md.id];
-    return '<div class="vs-card"><p class="vs-head">' + (MODE_ICON[md.id] ? MODE_ICON[md.id] + ' ' : '') + esc(head) + '</p>' + body +
-      (how ? '<div class="vs-how"><b>🎯 ' + esc(how.goal) + '</b><small>💡 ' + esc(how.tip) + '</small></div>' : '') + '<p class="vs-rew">' + esc(rewardLine(md)) + '</p></div>';
+    var goal = how ? how.goal : md.reverse ? 'Lowest gold wins' : 'First to ' + md.target + ' gold wins';
+    var me = ids.indexOf(myId) !== -1 ? myId : null, body;
+    if (r.teams && !r.raid) {
+      var mine = me ? r.teams[me] : 'A';
+      var side = function (t, label) { return '<div class="vs-side t' + t + '"><p class="vs-lab">' + label + ' · Team ' + TEAM_NAME[t] + '</p>' + ids.filter(function (id) { return r.teams[id] === t; }).sort(function (a, b) { return (b === myId) - (a === myId); }).map(knight).join('') + '</div>'; };
+      body = side(mine, me ? 'Your team' : 'Side 1') + '<div class="vs-x"><span>VS</span></div>' + side(mine === 'A' ? 'B' : 'A', me ? 'Rivals' : 'Side 2');
+    } else {
+      var a = me || ids[0], foes = ids.filter(function (id) { return id !== a; });
+      body = '<div class="vs-side mine">' + knight(a) + '</div><div class="vs-x"><span>VS</span></div><div class="vs-side foes">' + foes.map(knight).join('') + '</div>';
+    }
+    return '<div class="vs-card"><div class="vs-top"><p class="vs-mode">' + (MODE_ICON[md.id] ? MODE_ICON[md.id] + ' ' : '') + esc(head) + '</p><p class="vs-goal">🎯 ' + esc(goal) + '</p></div>' +
+      '<div class="vs-body">' + body + '</div>' +
+      (how ? '<p class="vs-tip">💡 ' + esc(how.tip) + '</p>' : '') +
+      '<div class="vs-go"><span class="vs-count">' + Math.max(1, Math.ceil((r.round.startAt - now()) / 1000)) + '</span><small>Get ready…</small></div></div>';
   }
   function battleFx(r, rd, md) {
     if (replay.on || r.status !== 'playing') { Sound.setHeat(0); return; }
@@ -7206,7 +7289,7 @@ var FIREBASE_CONFIG = {
     if (r.matchId !== ovMatch && rd.n === 1 && rd.phase === 'choose' && now() < rd.startAt) {
       ovMatch = r.matchId;
       var lk = looks(r);
-      matchOverlay(vsCard(r, ids, md, lk), 'vs big', Math.max(2400, rd.startAt - now() - 3100));
+      matchOverlay(vsCard(r, ids, md, lk), 'vs big', Math.max(2400, rd.startAt - now() - 150));
     } else if (heat === 2 && !rd.duel && mpMatch !== r.matchId && rd.phase === 'choose' && ids.length) {
       mpMatch = r.matchId;
       matchOverlay('<p class="mo-big">⚡ Match point!</p><p class="mo-mode">One good door could end it.</p>', 'mp', 1500);
