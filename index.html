@@ -830,10 +830,15 @@
     </div>
   </div>
   <div class="arcade" id="arcade" hidden>
-    <div class="ar-top"><button class="icon-btn" id="ar-close" aria-label="Leave the arcade game">&times;</button><h3 id="ar-title"></h3></div>
+    <div class="ar-top"><button class="icon-btn" id="ar-close" aria-label="Leave the arcade game">&times;</button><h3 id="ar-title"></h3><button class="icon-btn ar-help" id="ar-help" aria-label="How to play">?</button></div>
     <div class="ar-score" id="ar-score"></div>
+    <div class="ar-turn" id="ar-turn" hidden></div>
     <p class="ar-rules" id="ar-rules"></p>
-    <div class="ar-board" id="ar-board"></div>
+    <div class="ar-stage" id="ar-stage">
+      <div class="ar-board" id="ar-board"></div>
+      <div class="ar-result" id="ar-result" hidden></div>
+    </div>
+    <div class="ar-extra" id="ar-extra"></div>
     <p class="ar-msg" id="ar-msg" aria-live="polite"></p>
     <div class="ar-btns" id="ar-btns"></div>
   </div>

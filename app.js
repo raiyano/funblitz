@@ -3318,7 +3318,7 @@ var FIREBASE_CONFIG = {
     var lo = sm ? sm.l : 4 + Math.floor(Math.random() * 9);
     wins[x.m.idx] = w;
     t.sc = t.sc || {};
-    t.sc[x.m.idx] = w === x.m.a ? L.MODES.tourney.target + '-' + lo : lo + '-' + L.MODES.tourney.target;
+    t.sc[x.m.idx] = w === x.m.a ? L.MODES.tourney.target + ':' + lo : lo + ':' + L.MODES.tourney.target;
     if (t.sim) delete t.sim[x.m.idx];
   }
   /** Bouts between two computer knights run beside the human bouts of their round and finish
@@ -3570,7 +3570,7 @@ var FIREBASE_CONFIG = {
         var bm = L.bracket(tSlots(cur), w).reduce(function (a, rd) { return a.concat(rd); }, []).filter(function (m) { return m.idx === bi; })[0];
         w[bi] = cur.winner; tSave(cur, w);
         cur.tourney.sc = cur.tourney.sc || {};
-        if (bm) cur.tourney.sc[bi] = ((cur.scores && cur.scores[bm.a]) || 0) + '-' + ((cur.scores && cur.scores[bm.b]) || 0);
+        if (bm) cur.tourney.sc[bi] = ((cur.scores && cur.scores[bm.a]) || 0) + ':' + ((cur.scores && cur.scores[bm.b]) || 0);
         cur.tourney.last = bi;
         cur.boutWinner = cur.winner;
         if (runBracket(cur, tRoundOf(tSlots(cur), bi))) { cur.interlude = true; cur.nextAt = now() + NEXT_GAME_MS + 4500; return cur; }
@@ -5391,7 +5391,7 @@ var FIREBASE_CONFIG = {
   function boutScore(r, m) {
     var sc = r.tourney && r.tourney.sc && r.tourney.sc[m.idx];
     if (sc === 'wo') return ['✓', '—'];
-    if (sc) return String(sc).split('-');
+    if (sc) return String(sc).split(':');
     if (r.tourney && r.tourney.cur === m.idx && !m.w && r.scores && r.scores[m.a] !== undefined) return [r.scores[m.a] || 0, r.scores[m.b] || 0];
     return simScore(r, m.idx, m);
   }
@@ -7791,7 +7791,7 @@ var FIREBASE_CONFIG = {
   // Shared hooks for the Arcade mini-games (arcade.js).
   window.TB_API = { profile: function () { return profile; }, save: function () { saveProfile(); }, ic: ic, sound: function (n) { if (Sound[n]) Sound[n](); },
     addGold: function (n) { profile.purse += n; saveProfile(); applyCosmetics(); },
-    net: function () { return mainNet; }, ready: function () { return mainReady; }, myId: function () { return myId; }, name: function () { return getName() || 'Knight'; }, toast: toast, won: function () { lifeStats().arcade++; saveProfile(); }, burst: function (el) { FX.burstAt(el, 'gold', 40); } };
+    net: function () { return mainNet; }, ready: function () { return mainReady; }, myId: function () { return myId; }, name: function () { return getName() || 'Knight'; }, toast: toast, won: function () { lifeStats().arcade++; saveProfile(); }, burst: function (el, n) { FX.burstAt(el, 'gold', n || 40); }, heroIcon: function () { var h = L.HEROES[profile.hero]; return h ? h.icon : '🛡️'; }, buzz: function (p) { buzz(p); } };
   // Exposed for automated tests only.
   window.__tb = { get net() { return net; }, get room() { return room; }, get liveRoom() { return liveRoom; }, get myId() { return myId; }, get sel() { return sel; }, profile: profile,
     fx: { heroFall: heroFall, slowMo: slowMo, get heat() { return Sound.heat; } },

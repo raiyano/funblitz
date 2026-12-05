@@ -104,6 +104,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
     await A.waitForTimeout(300);
   }
   console.log('human bouts', bouts, 'wins', r.tourney.wins, 'sc', JSON.stringify(r.tourney.sc));
+  assert.ok(Object.values(r.tourney.sc).every(x => x === 'wo' || /^-?\d+:-?\d+$/.test(x)), 'bout scores');
   assert.equal(r.tourney.wins.split(',').filter(Boolean).length, 7);
   await A.waitForSelector('#screen-result.active');
   await A.waitForTimeout(1500);
@@ -188,6 +189,45 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.locator('#more-stats').scrollIntoViewIfNeeded();
   await shot(S, 'v90-13-result-report');
   await sctx.close();
+
+  // ---------------------------------------------------- arcade polish: turn banner, hints, risk meter, combos, result card
+  const actx = await ctxFor('iPhone 13');
+  const R = await actx.newPage(); watch('R', R);
+  await R.goto(BASE); await R.fill('#input-name', 'Gaheris'); await quiet(R);
+  await R.waitForTimeout(400);
+  await R.evaluate(() => window.__arcade.open('hunt'));
+  await R.waitForSelector('#ar-turn.me');
+  const ch = await R.evaluate(() => window.__arcade.game.chest);
+  const far = [0, 4, 20, 24].sort((a, b) => Math.abs(Math.floor(b / 5) - Math.floor(ch / 5)) + Math.abs(b % 5 - ch % 5) - (Math.abs(Math.floor(a / 5) - Math.floor(ch / 5)) + Math.abs(a % 5 - ch % 5)))[0];
+  await R.click(`#ar-board .ar-t[data-i="${far}"]`);
+  await R.waitForSelector('#ar-board .ar-t.out');
+  assert.match(await R.textContent('#ar-extra'), /could be behind/);
+  await R.waitForFunction(() => window.__arcade.game.over || window.__arcade.game.turn === 'me', null, { timeout: 5000 });
+  await R.waitForTimeout(300);
+  await shot(R, 'v90-14-arcade-hunt');
+  if (!(await R.evaluate(() => window.__arcade.game.over))) {
+    await R.click(`#ar-board .ar-t[data-i="${ch}"]`);
+    await R.waitForSelector('#ar-result:not([hidden])');
+    await R.waitForTimeout(700);
+    await shot(R, 'v90-15-arcade-win');
+  }
+  await R.click('#ar-close');
+  await R.evaluate(() => window.__arcade.open('hoard'));
+  const row = await R.evaluate(() => window.__arcade.game.row);
+  const golds = row.map((v, i) => v ? i : -1).filter(i => i >= 0).slice(0, 3);
+  for (const i of golds) { await R.click(`#ar-board .ar-t[data-i="${i}"]`); await R.waitForTimeout(250); }
+  assert.match(await R.textContent('#ar-extra'), /dragon/);
+  await shot(R, 'v90-16-arcade-hoard');
+  await R.click('#ar-close');
+  await R.evaluate(() => window.__arcade.open('memory'));
+  await R.waitForTimeout(400);
+  const deck = await R.evaluate(() => window.__arcade.game.deck);
+  const p1 = [0, deck.indexOf(deck[0], 1)];
+  const k = deck.findIndex((x, i) => !p1.includes(i)); const p2 = [k, deck.findIndex((x, i) => i !== k && x === deck[k])];
+  for (const i of [...p1, ...p2]) { await R.click(`#ar-board .ar-t[data-i="${i}"]`); await R.waitForTimeout(200); }
+  await R.waitForSelector('#ar-extra .combo');
+  await shot(R, 'v90-17-arcade-memory');
+  await actx.close();
 
   console.log('page errors:', errors.length ? errors : 'none');
   assert.equal(errors.length, 0);

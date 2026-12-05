@@ -1,4 +1,4 @@
-// Trapdoor Blitz Arcade (8.10): three sister games played against a computer knight.
+// Trapdoor Blitz Arcade (8.10, polished in 9.0): three sister games played against a computer knight.
 //   ⛏️ Treasure Hunt: dig doors to find a hidden chest, using hot/warm/cold clues.
 //   🐉 Dragon's Hoard: push your luck. Open doors to grow a pile, bank it before you wake a dragon.
 //   🎭 Memory Duel: flip two doors a turn to find matching pairs.
@@ -175,16 +175,58 @@
     clearTimers();
     game = { id: id, me: 0, bot: 0, turn: 'me', over: false };
     $('ar-title').innerHTML = api.ic(G[id].icon) + ' ' + esc(G[id].name);
-    $('ar-rules').textContent = G[id].desc;
-    $('arcade').hidden = false;
-    document.body.classList.add('in-arcade');
+    prep(id);
     ({ hunt: startHunt, hoard: startHoard, memory: startMemory })[id]();
     api.sound('hall');
   }
+  /** 9.0: shared setup for a fresh table: rules folded away once you know the game, no leftovers. */
+  function prep(id) {
+    var st = stats()[id];
+    $('ar-rules').textContent = G[id].desc;
+    $('ar-rules').hidden = !!(st && st.p >= 1);
+    $('ar-result').hidden = true; $('ar-result').className = 'ar-result';
+    $('ar-extra').innerHTML = ''; $('ar-extra').className = 'ar-extra';
+    $('ar-turn').hidden = true;
+    $('arcade').className = 'arcade g-' + id;
+    $('arcade').hidden = false;
+    document.body.classList.add('in-arcade');
+  }
+  /** Who's up: a big coloured banner, with a "thinking" dot animation for the other side. */
+  function turnBanner(who, name) {
+    var t = $('ar-turn');
+    if (!who) { t.hidden = true; return; }
+    t.hidden = false;
+    t.className = 'ar-turn ' + who;
+    t.innerHTML = who === 'me' ? '⚔️ <b>Your turn</b>' : (game && game.online ? '⏳ ' : '🤖 ') + '<b>' + esc(name) + '</b> is thinking<i class="dots"><i>.</i><i>.</i><i>.</i></i>';
+  }
+  function scoreCard(cls, av, name, val, on, bar) {
+    return '<div class="ar-pl ' + cls + (on ? ' on' : '') + '"><span class="ar-av">' + api.ic(av) + '</span><span class="ar-pn"><small>' + esc(name) + '</small><b>' + val + '</b></span>' +
+      (bar !== undefined ? '<span class="ar-bar"><i style="width:' + Math.min(100, Math.round(bar * 100)) + '%"></i></span>' : '') + '</div>';
+  }
+  /** A small "+N" that floats up from a door. */
+  function floatAt(el, text, cls) {
+    if (!el) return;
+    var f = document.createElement('span');
+    f.className = 'ar-float ' + (cls || '');
+    f.textContent = text;
+    el.appendChild(f);
+    setTimeout(function () { f.remove(); }, 1100);
+  }
+  /** Result card over the board. */
+  function resultCard(kind, line, gold, extra) {
+    var r = $('ar-result');
+    r.className = 'ar-result ' + kind;
+    r.innerHTML = '<span class="arr-ic">' + (kind === 'win' ? '🏆' : kind === 'draw' ? '🤝' : '😅') + '</span><b>' + (kind === 'win' ? 'YOU WIN!' : kind === 'draw' ? 'A DRAW' : 'SO CLOSE!') + '</b>' +
+      '<small>' + esc(line) + '</small><span class="arr-gold">+' + gold + ' 🪙</span>' + (extra ? '<span class="arr-x">' + extra + '</span>' : '');
+    r.hidden = false;
+  }
   function close() { clearTimers(); olLeave(); game = null; $('arcade').hidden = true; document.body.classList.remove('in-arcade'); }
   function scores(extra) {
-    $('ar-score').innerHTML = '<span class="ar-me' + (game.turn === 'me' && !game.over ? ' on' : '') + '">You <b>' + game.me + '</b></span>' +
-      '<span class="ar-vs">' + (extra || 'vs') + '</span><span class="ar-bot' + (game.turn === 'bot' && !game.over ? ' on' : '') + '">' + BN() + ' <b>' + game.bot + '</b></span>';
+    var hoard = game.id === 'hoard', T = Logic.HOARD_TARGET;
+    $('ar-score').innerHTML = scoreCard('ar-me', api.heroIcon ? api.heroIcon() : '🛡️', 'You', game.me, game.turn === 'me' && !game.over, hoard ? game.me / T : undefined) +
+      '<span class="ar-vs">' + (extra || 'vs') + '</span>' +
+      scoreCard('ar-bot', diff().icon, BN(), game.bot, game.turn === 'bot' && !game.over, hoard ? game.bot / T : undefined);
+    turnBanner(game.over ? null : game.turn, BN());
   }
   function say(t) { $('ar-msg').textContent = t; }
   function buttons(html) { $('ar-btns').innerHTML = html || ''; }
@@ -192,11 +234,17 @@
     game.over = true;
     var gold = won ? Math.round(G[game.id].win * diff().pay) : draw ? 5 : 2;
     var st = stats(); st[game.id] = st[game.id] || { w: 0, p: 0 }; st[game.id].p++; if (won) st[game.id].w++;
+    var gs = st[game.id];
+    gs.run = won ? (gs.run || 0) + 1 : 0;
+    gs.best = Math.max(gs.best || 0, gs.run);
+    if (api.save) api.save();
     api.addGold(gold);
     if (won && api.won) api.won(game.id);
     say((won ? '🏆 You win! ' : draw ? '🤝 A draw! ' : '😅 ' + BN() + ' wins this time. ') + '+' + gold + ' 🪙');
     api.sound(won ? 'win' : 'lose');
     if (won) api.burst($('ar-board'));
+    resultCard(won ? 'win' : draw ? 'draw' : 'lose', 'You ' + game.me + ' · ' + BN() + ' ' + game.bot, gold,
+      won && gs.run > 1 ? '🔥 ' + gs.run + ' wins in a row!' : won ? '🏅 Record: ' + gs.w + ' of ' + gs.p : 'Wins so far: ' + gs.w + ' of ' + gs.p);
     buttons('<button class="btn primary" data-ar="again">Play again</button><button class="btn ghost" data-ar="menu">Arcade</button>');
     scores();
   }
@@ -211,16 +259,34 @@
     $('ar-board').innerHTML = Array.apply(null, Array(N * N)).map(function (_, i) { return '<button class="ar-t" data-i="' + i + '"></button>'; }).join('');
     say('Your dig! Tap a door.');
     buttons(''); scores('🔍');
+    huntHints();
+  }
+  /** 9.0: doors the clues have ruled out fade away (not on Hard), and a counter says how many are left. */
+  function huntHints(dugK, hard) {
+    var dug = {};
+    if (dugK) Object.keys(dugK).forEach(function (k) { dug[+String(k).replace('k', '')] = dugK[k]; });
+    else Object.keys(game.dug || {}).forEach(function (k) { dug[k] = game.dug[k]; });
+    var cands = Logic.huntCandidates(dug), show = hard === undefined ? diff().id !== 'hard' : !hard;
+    var tiles = $('ar-board').children;
+    for (var i = 0; i < tiles.length; i++) {
+      var out = show && !dug[i] && cands.indexOf(i) === -1 && Object.keys(dug).length > 0;
+      tiles[i].classList.toggle('out', out);
+    }
+    $('ar-extra').className = 'ar-extra hunt';
+    $('ar-extra').innerHTML = '<span class="lg hot">🔥 1 step</span><span class="lg warm">♨️ 2 steps</span><span class="lg cold">❄️ 3+</span>' +
+      (show && Object.keys(dug).length ? '<span class="lg left">🧭 Chest could be behind <b>' + cands.length + '</b> door' + (cands.length === 1 ? '' : 's') + '</span>' : '');
   }
   var CLUE = { hot: ['🔥', 'Hot! The chest is 1 step away'], warm: ['♨️', 'Warm: 2 steps away'], cold: ['❄️', 'Cold: 3 or more steps away'], chest: ['💰', 'The chest!'] };
   function dig(i, who) {
     var c = Logic.clue(i, game.chest);
     game.dug[i] = c;
     var t = $('ar-board').children[i];
-    t.className = 'ar-t dug ' + c + ' by-' + who;
+    var prev = $('ar-board').querySelector('.last'); if (prev) prev.classList.remove('last');
+    t.className = 'ar-t dug last ' + c + ' by-' + who;
     t.innerHTML = '<span>' + CLUE[c][0] + '</span>';
     t.disabled = true;
     api.sound(c === 'chest' ? 'chest' : 'creak');
+    if (c !== 'chest') huntHints();
     if (c === 'chest') { if (who === 'me') game.me = 1; else game.bot = 1; finish(who === 'me'); return true; }
     return false;
   }
@@ -252,8 +318,19 @@
     $('ar-board').className = 'ar-board hoard';
     $('ar-board').innerHTML = game.row.map(function (_, i) { return '<button class="ar-t" data-i="' + i + '"></button>'; }).join('');
     scores('🎯 ' + Logic.HOARD_TARGET);
+    hoardMeter(0, 0, game.turn === 'me' ? game.me : game.bot);
     if (game.turn === 'me') { say('Your turn: open a door. Pile: 0'); buttons('<button class="btn primary" data-ar="bank" disabled>Bank 0 🪙</button>'); }
     else { say(BN() + ' is opening doors…'); buttons(''); later(botHoardStep, 900); }
+  }
+  /** 9.0: the pile, the chance the next door hides a dragon, and how far a bank would take you. */
+  function hoardMeter(pile, opened, banked) {
+    var left = Logic.HOARD_DOORS - opened, risk = left > 0 ? Logic.HOARD_DRAGONS / left : 1, pct = Math.round(risk * 100);
+    var lvl = pct < 25 ? 'low' : pct < 40 ? 'mid' : 'high';
+    var after = banked + pile, need = Logic.HOARD_TARGET - after;
+    $('ar-extra').className = 'ar-extra hoard';
+    $('ar-extra').innerHTML = '<div class="hm-pile"><span class="hm-coins">' + (pile ? Array(Math.min(8, Math.ceil(pile / 3)) + 1).join('<i></i>') : '') + '</span><b>💰 ' + pile + '</b><small>in the pile</small></div>' +
+      '<div class="hm-risk ' + lvl + '"><small>🐉 Next door</small><span class="hm-bar"><i style="width:' + pct + '%"></i></span><b>' + pct + '% dragon</b></div>' +
+      '<div class="hm-goal"><small>Bank now</small><b>' + (need <= 0 ? '🏆 WIN!' : after + '/' + Logic.HOARD_TARGET) + '</b></div>';
   }
   function openHoard(i) {
     var v = game.row[i], t = $('ar-board').children[i];
@@ -262,6 +339,9 @@
     if (!v) {
       t.className = 'ar-t dragon'; t.innerHTML = '<span>' + api.ic('🐉') + '</span>';
       api.sound('lose');
+      if (api.buzz) api.buzz([30, 40, 60]);
+      $('ar-stage').classList.remove('shake'); void $('ar-stage').offsetWidth; $('ar-stage').classList.add('shake');
+      if (game.pile) floatAt(t, '−' + game.pile, 'bad');
       var who = game.turn;
       say((who === 'me' ? 'ROAR! A dragon! You lose your pile of ' : 'ROAR! ' + BN() + ' woke a dragon and lost ') + game.pile + '.');
       game.pile = 0;
@@ -272,6 +352,8 @@
     t.className = 'ar-t gold'; t.innerHTML = '<span>' + v + '</span>';
     game.pile += v;
     api.sound('coins');
+    floatAt(t, '+' + v);
+    hoardMeter(game.pile, game.opened, game.turn === 'me' ? game.me : game.bot);
     return true;
   }
   function bank() {
@@ -281,6 +363,7 @@
     scores('🎯 ' + Logic.HOARD_TARGET);
     if (game[who] >= Logic.HOARD_TARGET) { finish(who === 'me'); return; }
     say((who === 'me' ? 'Banked ' : BN() + ' banked ') + game.pile + '!');
+    floatAt($('ar-score').querySelector(who === 'me' ? '.ar-me' : '.ar-bot'), '+' + game.pile);
     busy = true;
     later(function () { busy = false; if (!game || game.over) return; game.turn = who === 'me' ? 'bot' : 'me'; newHoardTurn(); }, 1000);
   }
@@ -305,10 +388,24 @@
     game.turn = 'me';
     $('ar-board').className = 'ar-board memory';
     $('ar-board').innerHTML = game.deck.map(function (_, i) { return '<button class="ar-t" data-i="' + i + '"><span class="back"></span></button>'; }).join('');
+    game.combo = 0;
     say('Your turn: flip two doors.');
     buttons(''); scores('🎭');
+    memExtra();
+    if (diff().id === 'easy') {
+      // A quick peek at every door to start (Easy only).
+      busy = true;
+      later(function () { for (var i = 0; i < game.deck.length; i++) show(i, true); say('👀 Quick, remember them!'); }, 300);
+      later(function () { for (var i = 0; i < game.deck.length; i++) hide(i); busy = false; if (game && !game.over) say('Your turn: flip two doors.'); }, 2100);
+    }
   }
-  function show(i) { var t = $('ar-board').children[i]; t.classList.add('up'); t.innerHTML = '<span>' + api.ic(game.deck[i]) + '</span>'; api.sound('spin'); }
+  function memExtra() {
+    var left = (game.deck.length - Object.keys(game.gone).length) / 2;
+    $('ar-extra').className = 'ar-extra memory';
+    $('ar-extra').innerHTML = '<span class="lg">🎴 <b>' + left + '</b> pair' + (left === 1 ? '' : 's') + ' left</span>' +
+      (game.combo > 1 ? '<span class="lg combo">🔥 ' + game.combo + ' in a row!</span>' : '');
+  }
+  function show(i, quiet) { var t = $('ar-board').children[i]; t.classList.add('up'); t.innerHTML = '<span>' + api.ic(game.deck[i]) + '</span>'; if (!quiet) api.sound('spin'); }
   function hide(i) { var t = $('ar-board').children[i]; t.classList.remove('up'); t.innerHTML = '<span class="back"></span>'; }
   function pairDone(a, b, who) {
     var same = game.deck[a] === game.deck[b];
@@ -318,15 +415,22 @@
       game.gone[a] = game.gone[b] = 1;
       [a, b].forEach(function (i) { var t = $('ar-board').children[i]; t.className = 'ar-t up got by-' + who; t.disabled = true; });
       game[who]++;
+      game.combo = (game.combo || 0) + 1;
       api.sound('chest');
       scores('🎭');
+      floatAt($('ar-board').children[b], game.combo > 1 ? '×' + game.combo + '!' : '+1');
+      memExtra();
       if (Object.keys(game.gone).length === game.deck.length) { finish(game.me > game.bot, game.me === game.bot); return; }
-      say(who === 'me' ? 'A pair! Go again.' : BN() + ' found a pair and goes again…');
+      say(who === 'me' ? (game.combo > 1 ? '🔥 ' + game.combo + ' pairs in a row! Go again.' : 'A pair! Go again.') : BN() + ' found a pair and goes again…');
       if (who === 'bot') later(botMemory, 1000);
     } else {
       busy = true;
+      game.combo = 0;
+      [a, b].forEach(function (i) { var t = $('ar-board').children[i]; t.classList.add('miss'); });
       later(function () {
         busy = false; hide(a); hide(b);
+        [a, b].forEach(function (i) { $('ar-board').children[i].classList.remove('miss'); });
+        memExtra();
         if (!game || game.over) return;
         game.turn = who === 'me' ? 'bot' : 'me'; scores('🎭');
         if (game.turn === 'bot') { say(BN() + '’s turn…'); later(botMemory, 700); } else say('Your turn: flip two doors.');
@@ -380,7 +484,7 @@
       $('modal-arcade').hidden = true;
       clearTimers(); game = { id: id, online: true, over: false };
       $('ar-title').innerHTML = api.ic(G[id].icon) + ' ' + esc(G[id].name) + ' <small class="ar-online-tag">online</small>';
-      $('ar-rules').textContent = G[id].desc;
+      prep(id);
       olWatch(code, 0);
       api.sound('hall');
     }, function (e) { api.toast('Could not open an online table: ' + ((e && e.message) || e)); });
@@ -407,7 +511,7 @@
       $('modal-arcade').hidden = true;
       clearTimers(); game = { id: a.g, online: true, over: false };
       $('ar-title').innerHTML = api.ic(G[a.g].icon) + ' ' + esc(G[a.g].name) + ' <small class="ar-online-tag">online</small>';
-      $('ar-rules').textContent = G[a.g].desc;
+      prep(a.g);
       olWatch(code, seat);
       api.sound('hall');
     }, function (e) { if (warm) warm(); api.toast('Could not join: ' + ((e && e.message) || e)); });
@@ -438,9 +542,13 @@
     game.id = g; game.over = s.win !== -1;
     var themName = them ? them.n || 'Friend' : 'Waiting…', myTurn = s.turn === me && s.win === -1 && !!a.p1;
     var mine = g === 'hunt' ? (s.win === me ? 1 : 0) : s.sc[me], theirs = g === 'hunt' ? (s.win === 1 - me ? 1 : 0) : s.sc[1 - me];
-    $('ar-score').innerHTML = '<span class="ar-me' + (myTurn ? ' on' : '') + '">You <b>' + mine + '</b></span>' +
-      '<span class="ar-vs">' + ({ hunt: '🔍', hoard: '🎯 ' + Logic.HOARD_TARGET, memory: '🎭' })[g] + '</span>' +
-      '<span class="ar-bot' + (!myTurn && s.win === -1 && a.p1 ? ' on' : '') + '">' + esc(themName) + ' <b>' + theirs + '</b></span>';
+    var T = Logic.HOARD_TARGET, hb = g === 'hoard';
+    $('ar-score').innerHTML = scoreCard('ar-me', api.heroIcon ? api.heroIcon() : '🛡️', 'You', mine, myTurn, hb ? mine / T : undefined) +
+      '<span class="ar-vs">' + ({ hunt: '🔍', hoard: '🎯 ' + T, memory: '🎭' })[g] + '</span>' +
+      scoreCard('ar-bot', '👤', themName, theirs, !myTurn && s.win === -1 && !!a.p1, hb ? theirs / T : undefined);
+    $('arcade').classList.add('g-' + g);
+    turnBanner(s.win !== -1 || !a.p1 ? null : myTurn ? 'me' : 'bot', themName);
+    if (s.win === -1) $('ar-result').hidden = true;
     var fresh = a.v !== ol.seenV; ol.seenV = a.v;
     if (fresh && s.last) api.sound(({ dig: 'creak', chest: 'chest', gold: 'coins', dragon: 'lose', bank: 'chest', flip: 'spin', pair: 'chest', miss: 'spin' })[s.last.a] || 'tap');
     var board = $('ar-board');
@@ -451,12 +559,14 @@
         return c ? '<button class="ar-t dug ' + c + ' by-' + (s.by['k' + i] === me ? 'me' : 'bot') + '" data-i="' + i + '" disabled><span>' + CLUE[c][0] + '</span></button>'
                  : '<button class="ar-t" data-i="' + i + '"></button>';
       }).join('');
+      huntHints(s.dug, false);
     } else if (g === 'hoard') {
       board.className = 'ar-board hoard';
       board.innerHTML = s.row.map(function (v, i) {
         if (!s.open['k' + i]) return '<button class="ar-t" data-i="' + i + '"></button>';
         return v ? '<button class="ar-t gold" disabled><span>' + v + '</span></button>' : '<button class="ar-t dragon" disabled><span>' + api.ic('🐉') + '</span></button>';
       }).join('');
+      hoardMeter(s.pile || 0, Object.keys(s.open).length, s.sc[s.turn] || 0);
       if (s.bust && s.turn === me && s.win === -1 && !olFx['row' + a.v]) { olFx['row' + a.v] = 1; setTimeout(function () { if (ol) olSend({ next: 1 }); }, 1400); }
     } else {
       board.className = 'ar-board memory';
@@ -485,6 +595,7 @@
         ol.gold = gold;
       }
       say((won ? '🏆 You beat ' + themName + '! ' : draw ? '🤝 A draw! ' : '😅 ' + themName + ' wins this time. ') + '+' + (ol.gold || 0) + ' 🪙');
+      resultCard(won ? 'win' : draw ? 'draw' : 'lose', 'You ' + mine + ' · ' + themName + ' ' + theirs, ol.gold || 0, '👥 Online duel');
       buttons(other ? '<button class="btn ghost" data-ar="menu">Arcade</button>' : '<button class="btn primary" data-ar="rematch">Rematch</button><button class="btn ghost" data-ar="menu">Arcade</button>');
       return;
     }
@@ -529,6 +640,7 @@
     else if (a === 'menu') { close(); menu(); }
   });
   $('ar-close').addEventListener('click', close);
+  $('ar-help').addEventListener('click', function () { var r = $('ar-rules'); r.hidden = !r.hidden; api.sound('tap'); });
   function menu() {
     var st = stats();
     var tag = { hunt: 'Find the hidden chest', hoard: 'Push your luck', memory: 'Match the pairs' };
@@ -539,7 +651,8 @@
     }).join('') + '</div><p class="ar-foe">You face <b>' + esc(dd.bot) + '</b></p>' + '<div class="ar-cards">' + Object.keys(G).map(function (k, n) {
       var g = G[k], s = st[k];
       return '<div class="ar-pick ar-card g-' + k + '" style="--n:' + n + '"><span class="arc-ic">' + api.ic(g.icon) + '</span><b>' + esc(g.name) + '</b>' +
-        '<small>' + tag[k] + '</small><span class="arc-rec">' + (s ? '🏆 ' + s.w + '/' + s.p : '✨ New') + '</span>' +
+        '<small>' + tag[k] + '</small><span class="arc-rec">' + (s ? '🏆 ' + s.w + '/' + s.p + (s.best > 1 ? ' · 🔥' + s.best : '') : '✨ New') + '</span>' +
+        (s && s.p ? '<span class="arc-wr" title="Win rate"><i style="width:' + Math.round(100 * s.w / s.p) + '%"></i></span>' : '') +
         '<button class="arc-btn bot" data-game="' + k + '">🤖 vs Bot</button><button class="arc-btn friend" data-host="' + k + '">👥 vs Friend</button>' +
         '<button class="arc-how" data-how="' + k + '" aria-label="How to play ' + esc(g.name) + '">?</button></div>';
     }).join('') + '</div>' +
