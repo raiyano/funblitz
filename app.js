@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v8.21.0)
+ * Trapdoor Blitz: Castle Edition (v9.0.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,18 +27,18 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '8.21.0';
+  var APP_VERSION = '9.0.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
   if (!L || !N) return;
   window.__tbBooted = APP_VERSION;
  
-  var START_COUNTDOWN_MS = 3000;  // "3, 2, 1" before a match / after a pause
+  var START_COUNTDOWN_MS = 5000;  // 9.0: a longer beat before a match (VS card, then 3, 2, 1) / after a pause
   var NEW_HALL_LEAD_MS = 1700;    // extra beat to show "A new hall opens!"
   var RESOLVE_GRACE_MS = 400;     // host waits this long past the deadline for late writes
   var FALL_AT_MS = 2000;          // when used doors collapse during the reveal
-  var VOTE_MS = 12000;            // time to vote for a mode
+  var VOTE_MS = 20000;            // 9.0: more time to vote for a mode
   var NEXT_GAME_MS = 5000;        // pause between games of a Best of 3
   var LONG_PRESS_MS = 380;        // press and hold a door to trap it
   var ROOM_TTL_MS = 6 * 60 * 60 * 1000;
@@ -48,11 +48,33 @@ var FIREBASE_CONFIG = {
   var CARD_ICON = { shield: '🛡️', scout: '🔭', double: '🪤', rush: '✨' };
   var NEAR_WIN = 5;               // "close to victory" glow when this near the target
   // Short lines for the vote cards (the help window has the full rules).
-  var MODE_SHORT = { classic: 'First to 25', turns: 'No timer', reverse: 'Lowest gold wins', quick: 'First to 15', speed: '3-second rounds', sudden: 'Traps cost 6', bo3: 'Win 2 games',
+  var MODE_SHORT = { classic: 'First to 25', turns: 'No timer', reverse: 'Lowest gold wins', quick: 'First to 15', speed: '4-second rounds', sudden: 'Traps cost 6', bo3: 'Win 2 games',
     chaos: 'Mystery doors galore', marathon: 'First to 40', ctf: 'Grab 2 rival flags', royale: 'The board shrinks',
     raid: 'Everyone vs a giant boss', teams: '2 vs 2, shared gold', tourney: '1 vs 1 bracket',
     hardcore: 'One life: one trap and you’re out', arena: '1 vs 1 on a tiny board',
     fog: 'Fog hides half the gold', escort: 'Walk the King to safety', siege: 'Storm an enemy castle together' };
+  // 9.0: one clear line on how to win each mode, a tip, and an accent colour for its arena.
+  var MODE_HOW = {
+    classic:  { goal: 'First to 25 gold wins', tip: 'Claim one door, trap another. Watch what rivals like to grab.', c: '#e8c25a' },
+    quick:    { goal: 'First to 15 gold wins', tip: 'Short and sharp: big doors early can win it fast.', c: '#ffd34d' },
+    turns:    { goal: 'No timer. Lock in when ready. First to 15', tip: 'Take your time, then tap 🔒 Lock in.', c: '#9fd6a0' },
+    speed:    { goal: '4-second rounds! First to 15', tip: 'Trust your gut: tap fast, hold a door to trap it.', c: '#ff9a3a' },
+    reverse:  { goal: 'LOWEST gold after 8 rounds wins', tip: 'Grab small doors. Clashes cost nothing here.', c: '#6ed0ff' },
+    sudden:   { goal: 'Traps cost 6! First to 25', tip: 'Every trap hurts twice as much. Play safe doors.', c: '#ff5a48' },
+    bo3:      { goal: 'Win 2 games (each to 15)', tip: 'Lose one? You still have the series.', c: '#e8c25a' },
+    chaos:    { goal: 'Mystery doors and a chest every round. First to 25', tip: '❓ doors pay −2 to +8. The 🧰 chest pays 10.', c: '#c779db' },
+    fog:      { goal: 'Fog hides half the gold. First to 25', tip: 'Foggy doors could be anything. Rivals can’t see them either.', c: '#b8c6d6' },
+    marathon: { goal: 'First to 40 gold wins', tip: 'A long game: a steady streak beats one big grab.', c: '#9fd6a0' },
+    ctf:      { goal: 'Claim 2 rival flag doors (or reach 30)', tip: '🚩 Trap your OWN flag to guard it.', c: '#ff6a5a' },
+    escort:   { goal: 'Claim the 👑 King’s door 3 times (or reach 25)', tip: 'Every escort pays +4. Rivals will trap him!', c: '#ffd34d' },
+    royale:   { goal: 'The board shrinks. Richest knight at the end wins', tip: 'Edge doors close every 3 rounds. Grab them first.', c: '#ff7a3a' },
+    hardcore: { goal: 'One trap and you’re OUT. Last knight standing wins', tip: 'Never claim the obvious big door.', c: '#ff3b5a' },
+    arena:    { goal: '1 vs 1 on a 3×3 board. First to 15', tip: 'Tiny board, so guess what they’ll trap.', c: '#ff9a3a' },
+    raid:     { goal: 'Team up: drain the boss’s HP before it hoards 25', tip: 'The boss traps the richest doors. Spread out!', c: '#9fd6a0' },
+    siege:    { goal: 'Team up: smash the walls before the archers hoard 30', tip: 'Gold you claim breaks the walls.', c: '#b8c6d6' },
+    teams:    { goal: '2 vs 2, shared gold. First team to 40', tip: 'You can see your ally’s pick. Don’t take the same door!', c: '#6ea3ef' },
+    tourney:  { goal: '1 vs 1 bouts to 15. Win them all to be Champion', tip: 'Between bouts, wait in the Hall and call the winners.', c: '#e8c25a' }
+  };
   var MODE_ICON = { classic: '⚔️', turns: '🐢', reverse: '🌊', quick: '⚡', sudden: '💀', bo3: '🏆', chaos: '🌀', marathon: '🏃', teams: '🤝', tourney: '🏟️', raid: '🐲', speed: '⏱️', royale: '🔥', ctf: '🚩', hardcore: '❤️', arena: '🥊', fog: '🌫️', escort: '👑', siege: '🏰' };
  
   function diag(kind, msg) { if (window.TB_DIAG) window.TB_DIAG.add(kind, msg); }
@@ -219,6 +241,9 @@ var FIREBASE_CONFIG = {
   }
   function roomLv() { return friendRoom(room) ? 99 : myLevel(); }
   if (unlockAll && !allHook) testerGrant();
+  // 9.0: the lobby no longer shows the hero and battlefield pickers (heroes live in the Heroes tab).
+  // The all-open test hook keeps them so older browser tests can still set halls and hazards.
+  if (allHook) document.body.classList.add('test-hook');
   /** Can this player use their hero power in this match? */
   function powerOn(r, id) {
     var p = r && r.players && r.players[id];
@@ -2325,6 +2350,8 @@ var FIREBASE_CONFIG = {
  
   $('btn-leave-lobby').addEventListener('click', leaveRoom);
   $('btn-leave-result').addEventListener('click', leaveRoom);
+  $('mode-pill').addEventListener('click', function () { if (this.dataset.tip) toast('💡 ' + this.dataset.tip); });
+  $('btn-report').addEventListener('click', function () { var m = $('more-stats'); m.hidden = !m.hidden; this.classList.toggle('on', !m.hidden); if (!m.hidden) m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
  
   function onRoom(r) {
     if (!roomCode) return;
@@ -2343,8 +2370,10 @@ var FIREBASE_CONFIG = {
  
     if (r.status === 'lobby') renderLobby(r);
     else if (r.status === 'vote') renderVote(r);
+    else if (hallMode(r)) renderHall(r);
     else if (r.status === 'playing' && r.round) renderGame(r);
     else if (r.status === 'over') renderResult(r);
+    if (r.tourney) renderCheerToast(r);
     renderEmotes(r);
     renderTeamChat(r);
   }
@@ -3090,7 +3119,7 @@ var FIREBASE_CONFIG = {
       seatIds(cur).forEach(function (id) { if (cur.players[id].left || cur.players[id].boss) delete cur.players[id]; });
       cur.bout = null; cur.tourney = null; cur.boutWinner = null; cur.raid = null; cur.duel = null; cur.preBout = null;
       cur.status = 'vote';
-      cur.vote = { n: ((cur.vote && cur.vote.n) || 0) + 1, deadline: now() + VOTE_MS };
+      cur.vote = { n: ((cur.vote && cur.vote.n) || 0) + 1, deadline: now() + VOTE_MS, ballot: makeBallot(cur).join(',') };
       // "Same mode again": the asker's vote is already in, and alone vs the computer the vote is skipped.
       var same = cur.rematchSame;
       if (same && L.MODES[same] && cur.rematch) {
@@ -3103,13 +3132,45 @@ var FIREBASE_CONFIG = {
     }).catch(function (e) { diag('host', 'startVote failed: ' + (e && e.message)); });
   }
  
+  /** 9.0: modes that fit this table (player count and level). */
+  function modesFor(cur) {
+    var n = roomIds(cur).length;
+    if (n > L.MAX_PLAYERS) return ['tourney'];
+    return L.MODE_IDS.filter(function (k) {
+      var m = L.MODES[k];
+      if (!L.modeOpen(k, roomLv())) return false;
+      if (m.tourney) return false;
+      if (m.teams && n !== 4) return false;
+      if (m.arena && n !== 2) return false;
+      return true;
+    });
+  }
+  /** 9.0: the vote shows a short ballot (Classic plus three others, rotating) instead of every mode. */
+  function makeBallot(cur) {
+    var fit = modesFor(cur);
+    if (fit.length <= 4) return fit;
+    var rest = fit.filter(function (k) { return k !== 'classic'; });
+    var last = cur.mode;
+    rest.sort(function () { return Math.random() - 0.5; });
+    rest.sort(function (a, b) { return (a === last) - (b === last); });
+    // The table's special mode goes on the ballot when it fits (Teams for 4, Duel Arena for 2).
+    var special = rest.filter(function (k) { return L.MODES[k].teams || L.MODES[k].arena; });
+    var pick = special.slice(0, 1).concat(rest.filter(function (k) { return special.indexOf(k) === -1; })).slice(0, 3);
+    return (fit.indexOf('classic') !== -1 ? ['classic'] : []).concat(pick);
+  }
+  /** "Surprise me" votes become a random mode that fits the table. */
+  function surprise(cur, picks) {
+    var out = {}, fit = modesFor(cur), roll = fit[Math.floor(Math.random() * fit.length)] || 'classic';
+    Object.keys(picks).forEach(function (id) { out[id] = picks[id] === 'random' ? roll : picks[id]; });
+    return out;
+  }
   function tallyVote() {
     var code = roomCode;
     if (!code) return;
     net.transaction('rooms/' + code, function (cur) {
       if (!cur || cur.status !== 'vote' || !cur.vote || cur.vote.result) return;
       var t = roomIds(cur).length > L.MAX_PLAYERS ? { mode: 'tourney', tied: ['tourney'] }
-        : Object.keys(cur.vote.picks || {}).length ? L.tallyVotes(cur.vote.picks) : { mode: 'classic', tied: ['classic'] };
+        : Object.keys(cur.vote.picks || {}).length ? L.tallyVotes(surprise(cur, cur.vote.picks)) : { mode: 'classic', tied: ['classic'] };
       if (t.mode === 'teams' && roomIds(cur).length !== 4) t = { mode: 'classic', tied: ['classic'] };
       if (t.mode === 'arena' && roomIds(cur).length !== 2) t = { mode: 'classic', tied: ['classic'] };
       cur.vote.result = t.mode;
@@ -3248,6 +3309,7 @@ var FIREBASE_CONFIG = {
           var nb = runBracket(cur);
           if (!nb) return;
           cur.bout = nb.a + ',' + nb.b;
+          cur.tourney.cur = nb.idx;
         } else cur.bout = null;
         var ids = activeIds(cur);
         if (ids.length < 2) return;
@@ -3294,25 +3356,67 @@ var FIREBASE_CONFIG = {
       ids.push(bid);
     }
     for (var i = ids.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = ids[i]; ids[i] = ids[j]; ids[j] = x; }
-    cur.tourney = { slots: ids.join(','), wins: '' };
+    cur.tourney = { slots: ids.join(','), wins: '', sc: {}, sim: {}, bets: {}, t0: t };
   }
   function tSlots(cur) { return cur.tourney ? String(cur.tourney.slots).split(',') : []; }
+  /** Winners by match number (9.0: a list with gaps, since bouts of one round run side by side). */
   function tWins(cur) { return cur.tourney && cur.tourney.wins ? String(cur.tourney.wins).split(',') : []; }
-  /** Next bout with a human in it; bouts between two computer knights are settled at once. */
-  function runBracket(cur) {
-    var slots = tSlots(cur), wins = tWins(cur);
+  function tSave(cur, wins) { var a = []; for (var i = 0; i < wins.length; i++) a.push(wins[i] || ''); cur.tourney.wins = a.join(','); }
+  function botOnly(cur, m) {
+    return [m.a, m.b].every(function (id) { var p = cur.players[id]; return !p || p.bot || p.left; });
+  }
+  function readyBouts(slots, wins) {
+    var out = [];
+    L.bracket(slots, wins).forEach(function (rd, r) { rd.forEach(function (m) { if (m.a && m.b && !m.w) out.push({ m: m, r: r }); }); });
+    return out;
+  }
+  /** Settle a computer-only bout: a running one keeps the winner it was given. */
+  function settleBot(cur, wins, x) {
+    var t = cur.tourney, sm = t.sim && t.sim[x.m.idx];
+    var w = sm ? sm.w : (Math.random() < 0.5 ? x.m.a : x.m.b);
+    var lo = sm ? sm.l : 4 + Math.floor(Math.random() * 9);
+    wins[x.m.idx] = w;
+    t.sc = t.sc || {};
+    t.sc[x.m.idx] = w === x.m.a ? L.MODES.tourney.target + ':' + lo : lo + ':' + L.MODES.tourney.target;
+    if (t.sim) delete t.sim[x.m.idx];
+  }
+  /** Bouts between two computer knights run beside the human bouts of their round and finish
+   *  when no human bout of that round is left; then the next bout with a human in it is returned. */
+  function runBracket(cur, doneRound) {
+    var slots = tSlots(cur), wins = tWins(cur), t = cur.tourney;
+    t.sim = t.sim || {}; t.sc = t.sc || {};
     for (;;) {
-      var nb = L.nextBout(slots, wins);
-      if (!nb) { cur.tourney.wins = wins.join(','); return null; }
-      var pa = cur.players[nb.a], pb = cur.players[nb.b];
-      var aGone = !pa || pa.left, bGone = !pb || pb.left;
-      if ((pa && pa.bot || aGone) && (pb && pb.bot || bGone) || aGone || bGone) {
-        wins.push(aGone ? nb.b : bGone ? nb.a : (Math.random() < 0.5 ? nb.a : nb.b));
-        continue;
-      }
-      cur.tourney.wins = wins.join(',');
-      return nb;
+      var ready = readyBouts(slots, wins);
+      if (!ready.length) { tSave(cur, wins); return null; }
+      var changed = false;
+      ready.forEach(function (x) {
+        var pa = cur.players[x.m.a], pb = cur.players[x.m.b];
+        var aGone = !pa || pa.left, bGone = !pb || pb.left;
+        if (aGone || bGone) { wins[x.m.idx] = aGone ? x.m.b : x.m.a; t.sc[x.m.idx] = 'wo'; delete t.sim[x.m.idx]; changed = true; }
+      });
+      if (changed) continue;
+      var human = ready.filter(function (x) { return !botOnly(cur, x.m); });
+      // Computer bouts finish once their round has no human bout left (or right away when only computers remain).
+      ready.forEach(function (x) {
+        if (!botOnly(cur, x.m)) return;
+        var busy = human.some(function (h) { return h.r <= x.r; });
+        if (!busy || (typeof doneRound === 'number' && x.r <= doneRound && !human.some(function (h) { return h.r === x.r; }))) { settleBot(cur, wins, x); changed = true; }
+      });
+      if (changed) continue;
+      if (!human.length) { tSave(cur, wins); return null; }
+      var pick = human[0];
+      ready.forEach(function (x) {
+        if (botOnly(cur, x.m) && !t.sim[x.m.idx]) t.sim[x.m.idx] = { w: Math.random() < 0.5 ? x.m.a : x.m.b, l: 4 + Math.floor(Math.random() * 9), t0: now() };
+      });
+      tSave(cur, wins);
+      return { a: pick.m.a, b: pick.m.b, idx: pick.m.idx, round: pick.r, rounds: L.bracket(slots, wins).length };
     }
+  }
+  /** Which round of the bracket a match number is in. */
+  function tRoundOf(slots, idx) {
+    var rs = L.bracket(slots, []);
+    for (var r = 0; r < rs.length; r++) for (var k = 0; k < rs[r].length; k++) if (rs[r][k].idx === idx) return r;
+    return 0;
   }
 
   function resolve(n) {
@@ -3521,9 +3625,14 @@ var FIREBASE_CONFIG = {
       if (cur.winner && cur.tourney && mode.tourney) {
         cur.status = 'over';
         cur.endedAt = now();
-        var w = tWins(cur); w.push(cur.winner); cur.tourney.wins = w.join(',');
+        var w = tWins(cur), bi = typeof cur.tourney.cur === 'number' ? cur.tourney.cur : w.length;
+        var bm = L.bracket(tSlots(cur), w).reduce(function (a, rd) { return a.concat(rd); }, []).filter(function (m) { return m.idx === bi; })[0];
+        w[bi] = cur.winner; tSave(cur, w);
+        cur.tourney.sc = cur.tourney.sc || {};
+        if (bm) cur.tourney.sc[bi] = ((cur.scores && cur.scores[bm.a]) || 0) + ':' + ((cur.scores && cur.scores[bm.b]) || 0);
+        cur.tourney.last = bi;
         cur.boutWinner = cur.winner;
-        if (runBracket(cur)) { cur.interlude = true; cur.nextAt = now() + NEXT_GAME_MS + 1500; return cur; }
+        if (runBracket(cur, tRoundOf(tSlots(cur), bi))) { cur.interlude = true; cur.nextAt = now() + NEXT_GAME_MS + 4500; return cur; }
         cur.final = true;
         cur.winner = L.champion(tSlots(cur), tWins(cur));
         cur.wins = cur.wins || {};
@@ -3716,13 +3825,19 @@ var FIREBASE_CONFIG = {
       voteBuiltFor = v.n + '-' + roomCode;
       voteSpinIdx = -1;
       els.voteBanner.hidden = true;
+      var ballot = v.ballot ? String(v.ballot).split(',') : L.MODE_IDS.slice(0, 4);
       els.modeGrid.innerHTML = L.MODE_IDS.map(function (k, i) {
         var m = L.MODES[k];
         var open = L.modeOpen(k, roomLv());
-        return '<button class="mode-card' + (open ? '' : ' locked') + '" data-mode="' + k + '" style="--i:' + i + '"><span class="mc-icon">' + (open ? MODE_ICON[k] : '🔒') + '</span>' +
-          '<b>' + m.name + '</b><small>' + (open ? (MODE_SHORT[k] || m.desc) : 'Level ' + L.MODE_LEVEL[k]) + '</small><span class="voters"></span>' +
+        var bi = ballot.indexOf(k);
+        return '<button class="mode-card' + (open ? '' : ' locked') + (bi !== -1 ? ' feat' : '') + '" data-mode="' + k + '" style="--i:' + (bi !== -1 ? bi : i) + ';order:' + (bi !== -1 ? bi : 10 + i) + '"><span class="mc-icon">' + (open ? MODE_ICON[k] : '🔒') + '</span>' +
+          '<b>' + m.name + '</b><small>' + (open ? esc((MODE_HOW[k] && bi !== -1 ? MODE_HOW[k].goal : MODE_SHORT[k]) || m.desc) : 'Level ' + L.MODE_LEVEL[k]) + '</small><span class="voters"></span>' +
           '<span class="mc-how" data-guide="' + k + '" role="button" aria-label="How ' + esc(m.name) + ' plays">?</span></button>';
-      }).join('');
+      }).join('') +
+        '<button class="mode-card feat surprise" data-mode="random" style="--i:4;order:4"><span class="mc-icon">🎲</span><b>Surprise me</b><small>A random mode</small><span class="voters"></span></button>' +
+        '<button class="mode-more" id="mode-more" style="order:5">📜 All ' + L.MODE_IDS.length + ' modes</button>';
+      // Tests (?all=1) start with every mode showing.
+      els.modeGrid.classList.toggle('all', !!allHook || document.body.classList.contains('test-hook'));
       Sound.hall();
     }
     var picks = v.picks || {};
@@ -3730,13 +3845,14 @@ var FIREBASE_CONFIG = {
     var cards = els.modeGrid.children;
     for (var i = 0; i < cards.length; i++) {
       var k = cards[i].dataset.mode;
+      if (!k) continue;
       var who = activeIds(r).filter(function (id) { return picks[id] === k; });
       cards[i].classList.toggle('mine', picks[myId] === k);
       cards[i].querySelector('.voters').innerHTML = who.map(function (id) {
         return '<i style="background:' + lk[id].hex + '">' + esc(shortName(r, id).charAt(0)) + '</i>';
       }).join('');
       var big = roomIds(r).length > L.MAX_PLAYERS;
-      var off = (big && k !== 'tourney') || (k === 'teams' && roomIds(r).length !== 4) || (k === 'arena' && roomIds(r).length !== 2);
+      var off = (big && k !== 'tourney') || (k === 'teams' && roomIds(r).length !== 4) || (k === 'arena' && roomIds(r).length !== 2) || (k === 'tourney' && !big) || (k === 'random' && big);
       cards[i].classList.toggle('off', off);
       cards[i].disabled = !!v.result || off || isWatcher(r);
     }
@@ -3744,10 +3860,11 @@ var FIREBASE_CONFIG = {
     var left = humans.filter(function (id) { return !picks[id]; }).length;
     els.voteSub.textContent = roomIds(r).length > L.MAX_PLAYERS && !v.result ? 'More than 4 knights: to the Tournament!'
       : v.result ? 'The votes are counted!'
-      : left ? (picks[myId] ? 'Waiting for ' + left + ' more vote' + (left > 1 ? 's' : '') + '…' : 'Tap a mode to vote. Majority wins, a tie is settled by fate.')
+      : left ? (picks[myId] ? 'Waiting for ' + left + ' more vote' + (left > 1 ? 's' : '') + '…' : 'Pick one. Most votes wins.')
       : 'All votes are in!';
   }
   els.modeGrid.addEventListener('click', function (e) {
+    if (e.target.closest('#mode-more')) { var all = els.modeGrid.classList.toggle('all'); $('mode-more').textContent = all ? '▲ Fewer modes' : '📜 All ' + L.MODE_IDS.length + ' modes'; Sound.tap('claim'); return; }
     var hw = e.target.closest('[data-guide]');
     if (hw) { e.stopPropagation(); Guide.show(hw.dataset.guide); return; }
     var b = e.target.closest('.mode-card');
@@ -3808,7 +3925,8 @@ var FIREBASE_CONFIG = {
         '<svg class="ic ic-claim" viewBox="0 0 24 24"><use href="#i-sword"/></svg>' +
         '<svg class="ic ic-trap" viewBox="0 0 24 24"><use href="#i-skull"/></svg>' +
         '<svg class="ic ic-eye" viewBox="0 0 24 24"><use href="#i-eye"/></svg>' +
-      '</span><span class="marks"></span></button>';
+        '<span class="hatch"></span><span class="mate-ring"></span>' +
+      '</span><span class="rib rib-me"></span><span class="rib rib-mate"></span><span class="marks"></span></button>';
   }
  
   function buildBoard(rd) {
@@ -3872,6 +3990,7 @@ var FIREBASE_CONFIG = {
     renderAbility();
     setMode(mode);
     coachPick();
+    if (mateSub && mateSub.key) paintMate();
   }
  
   // First-game tips: a small bubble above the board for the first rounds.
@@ -4366,9 +4485,13 @@ var FIREBASE_CONFIG = {
     } else if (r.teams) {
       var ts = L.teamScores(r.phase === 'reveal' ? r.scores : r.scores, r.teams);
       els.target.innerHTML = '<span class="tA">Azure ' + ts.A + '</span> · <span class="tB">' + ts.B + ' Crimson</span> /' + md.target;
+    } else if (r.tourney && md.tourney) {
+      var tsl = tSlots(r);
+      els.target.textContent = '🏟️ ' + tRoundName(L.bracket(tsl, tWins(r)).length, tRoundOf(tsl, r.tourney.cur)) + ' · ' + md.target;
     } else els.target.textContent = md.reverse ? md.name + ' · round ' + Math.min(rd.n, md.rounds) + '/' + md.rounds : md.name + ' · ' + md.target;
     battleFx(r, rd, md);
     paintLockIn(r, rd, md);
+    modePill(r, rd, md);
  
     if (matchTrack.id !== r.matchId) matchTrack = { id: r.matchId, worstGap: 0, nearSeen: {} };
     if (r.matchId !== shownMatch) {
@@ -4452,15 +4575,60 @@ var FIREBASE_CONFIG = {
       setTags(r);
     }
     paintBlocks(rd);
+    syncMate(r);
     renderCards();
     renderAbility();
     var watching = !amPlaying(r) && !replay.on;
     document.body.classList.toggle('spectating', watching);
+    $('btn-game-hall').hidden = !(watching && r.tourney && md.tourney && !r.final);
     if (watching && rd.phase === 'choose') {
       els.status.className = 'status-line locked';
       els.status.textContent = '👁 Watching ' + activeIds(r).map(function (id) { return playerName(r, id); }).join(' vs ');
     }
   }
+  // ------------------------------------------------------------ 9.0 Team Battle: see your teammate's picks live
+  var mateSub = { key: null, off: null }, mateMove = null;
+  function mateOf(r) {
+    if (!r || !r.teams || r.raid || !r.teams[myId]) return null;
+    return activeIds(r).filter(function (id) { return id !== myId && r.teams[id] === r.teams[myId]; })[0] || null;
+  }
+  function syncMate(r) {
+    var rd = r.round, mate = mateOf(r);
+    var key = mate && amPlaying(r) && !replay.on && rd && rd.phase === 'choose' ? roomCode + '/r' + rd.n + '/' + mate : null;
+    if (key !== mateSub.key) {
+      if (mateSub.off) mateSub.off();
+      mateSub = { key: key, off: null }; mateMove = null;
+      if (key) mateSub.off = net.on('moves/' + key, function (mv) { mateMove = mv || null; paintMate(); });
+    }
+    paintMate();
+  }
+  function paintMate() {
+    var r = room, strip = $('ally-strip');
+    var mate = mateOf(r);
+    var on = !!(mate && r.round && r.round.phase === 'choose' && mateSub.key);
+    var mv = on ? mateMove : null;
+    var tiles = els.board.children, nm = mate ? shortName(r, mate) : '';
+    for (var i = 0; i < tiles.length; i++) {
+      var c = !!mv && mv.claim === i, t = !!mv && (mv.trap === i || mv.trap2 === i);
+      if (tiles[i].classList.contains('mate-claim') !== c) tiles[i].classList.toggle('mate-claim', c);
+      if (tiles[i].classList.contains('mate-trap') !== t) tiles[i].classList.toggle('mate-trap', t);
+      var rb = tiles[i].querySelector('.rib-mate');
+      if (rb) { var tx = c || t ? '🤝 ' + nm + (c && t ? ' PICK+TRAP' : c ? ' PICK' : ' TRAP') : ''; if (rb.textContent !== tx) rb.textContent = tx; }
+    }
+    strip.hidden = !on;
+    if (!on) return;
+    var full = playerName(r, mate);
+    var lk = looks(r)[mate];
+    var cv = mv && typeof mv.claim === 'number' ? L.shownValue(r.round, mv.claim) : null;
+    var pick = mv && typeof mv.claim === 'number' ? '<span class="as-pick">⚔ PICK ' + (cv === null ? '?' : cv + ' 🪙') + '</span>' : '<span class="as-none">⚔ no pick yet</span>';
+    var trap = mv && typeof mv.trap === 'number' ? '<span class="as-trap">💀 TRAP set' + (typeof mv.trap2 === 'number' ? ' ×2' : '') + '</span>' : '<span class="as-none">💀 no trap yet</span>';
+    var warn = '';
+    if (mv && typeof mv.claim === 'number' && mv.claim === sel.claim) warn = '<em class="as-warn">⚠ Same door as your ally: you would CLASH. Pick another!</em>';
+    else if (mv && typeof mv.claim === 'number' && (sel.trap === mv.claim || sel.trap2 === mv.claim)) warn = '<em class="as-info">Your trap is on your ally’s door. It won’t hurt them, but it wastes your trap.</em>';
+    strip.innerHTML = '<span class="as-who"><i>' + (lk ? shieldSVG(lk.hex, lk.crest, '', lk) : '') + '</i>🤝 ' + esc(full) + '</span>' + pick + trap + warn;
+    strip.classList.toggle('warn', !!warn && warn.indexOf('as-warn') !== -1);
+  }
+
   function setModeQuiet(m) { mode = m; }
  
   function chip(r, id, kind, lk) {
@@ -5161,7 +5329,7 @@ var FIREBASE_CONFIG = {
     } else if (r.teams) {
       tt = !inBout ? 'BATTLE OVER' : win ? 'VICTORY' : 'DEFEAT';
       var mates = ids.filter(function (id) { return r.teams[id] === r.winTeam; }).map(function (id) { return playerName(r, id); });
-      eb = 'Team ' + TEAM_NAME[r.winTeam] + ' wins! (' + mates.join(' & ') + ')';
+      eb = 'Team ' + TEAM_NAME[r.winTeam] + ' wins!';
     } else if (!inBout) {
       tt = 'BATTLE OVER'; eb = playerName(r, r.winner) + ' claims the crown';
     } else {
@@ -5174,12 +5342,27 @@ var FIREBASE_CONFIG = {
     document.querySelector('.result-card').classList.toggle('lost', !win);
     $('result-eyebrow').textContent = eb;
     $('bracket').innerHTML = tour ? bracketHTML(r) : '';
-    document.querySelector('.result-card .stats').hidden = !inBout;
+    document.querySelector('.result-card .stats').hidden = !inBout || !!(tour && !interlude && !inBout);
+    $('btn-to-hall').hidden = !(tour && interlude && inBout);
+    if (tour && interlude) settleCall(r);
+    // 9.0: Team Battle shows the two sides first, big and simple.
+    var tsEl = $('team-score');
+    if (r.teams && !r.raid) {
+      var tsc = L.teamScores(r.scores, r.teams);
+      var side = function (t) {
+        var mem = ids.filter(function (id) { return r.teams[id] === t; });
+        return '<div class="ts-side t' + t + (r.winTeam === t ? ' won' : '') + (r.teams[myId] === t ? ' mine' : '') + '"><small>' + (r.winTeam === t ? '🏆 ' : '') + 'Team ' + TEAM_NAME[t] + '</small><b>' + (tsc[t] || 0) + '</b>' +
+          '<span>' + mem.map(function (id) { return '<i>' + shieldSVG(lk[id].hex, lk[id].crest, '', lk[id]) + esc(id === myId ? 'You' : shortName(r, id)) + ' · ' + (r.scores[id] || 0) + '</i>'; }).join('') + '</span></div>';
+      };
+      tsEl.innerHTML = side('A') + '<span class="ts-vs">VS</span>' + side('B');
+      tsEl.hidden = false;
+    } else { tsEl.hidden = true; tsEl.innerHTML = ''; }
+    $('rank-list').hidden = !!(r.teams && !r.raid);
     var sl = $('series-line');
     if (r.teams) {
       var ts = L.teamScores(r.scores, r.teams);
       sl.textContent = r.raid ? 'Boss Raid · Knights dealt ' + ts.A + ' of ' + r.raid.hp + ' HP · Boss hoarded ' + ts.B + '/' + r.raid.target
-        : 'Team Battle · Azure ' + ts.A + ' – ' + ts.B + ' Crimson';
+        : 'Team Battle';
     } else if (tour) {
       var nb = interlude ? L.nextBout(tSlots(r), tWins(r)) : null;
       sl.textContent = 'Tournament' + (nb ? ' · Next: ' + playerName(r, nb.a) + ' vs ' + playerName(r, nb.b) : '');
@@ -5198,6 +5381,7 @@ var FIREBASE_CONFIG = {
     }).join('');
     $('res-crowns').textContent = interlude ? '' : crownsLine(r);
     var st = (r.stats && r.stats[myId]) || blankStats();
+    $('stat-gold').textContent = (r.scores && r.scores[myId]) || 0;
     $('stat-traps').textContent = st.sprung || 0;
     $('stat-hit').textContent = st.hit || 0;
     $('stat-clash').textContent = st.clash || 0;
@@ -5207,22 +5391,21 @@ var FIREBASE_CONFIG = {
     // 8.21: the winner strikes a pose, with their banner and best numbers.
     var wId = r.raid && r.winTeam !== 'A' ? 'boss' : r.winner, wp = wId && r.players[wId], wh = wp && L.HEROES[wp.hero];
     var vp = $('vpose');
-    if (wh && !interlude && !tour) {
+    if (false && wh && !interlude && !tour) {   // 9.0: the pose made the screen scroll; the crown is enough
       var wst = (r.stats && r.stats[wId]) || blankStats();
       vp.className = 'vpose pose-' + wp.hero + (win ? ' mine' : '');
       vp.innerHTML = '<span class="vp-rays"></span><span class="vp-shield">' + shieldSVG(lk[wId] ? lk[wId].hex : '#3060c0', lk[wId] ? lk[wId].crest : 'cross', '', lk[wId]) + '</span>' +
         '<span class="vp-hero' + (wp.hl ? ' look-' + wp.hl : '') + '">' + ic(wh.icon) + '</span>' +
         '<span class="vp-spark s1">✨</span><span class="vp-spark s2">✨</span><span class="vp-spark s3">⭐</span>' +
-        '<div class="vp-stats"><b>' + esc(playerName(r, wId)) + '</b><small>' + esc(wh.name) + (wh.ab ? ' · ' + wh.abIcon + ' ' + esc(wh.abName) : '') + '</small>' +
-        '<span class="vp-row"><span>🪙 ' + (r.scores[wId] || 0) + '</span><span>🎯 ' + (wst.sprung || 0) + '</span><span>🔥 ' + (wst.best || 0) + '</span></span></div>';
+        '<div class="vp-stats"><b>' + esc(playerName(r, wId)) + '</b><small>' + esc(wh.name) + (wh.ab ? ' · ' + wh.abIcon + ' ' + esc(wh.abName) : '') + '</small></div>';
       vp.hidden = false;
       $('result-crown').style.display = 'none';
     } else { vp.hidden = true; $('result-crown').style.display = ''; }
     $('highlights').innerHTML = highlights(r, ids, lk);
     paintCoachTip(r, st, interlude);
-    $('chronicle').innerHTML = chronicle(r, ids, lk);
+    $('chronicle').innerHTML = '';   // 9.0: no gold chart on the result screen
     $('replay-row').hidden = !myReplay(r);
-    if (r.matchId !== recordedShown) { $('purse-note').hidden = true; recordedShown = r.matchId; }
+    if (r.matchId !== recordedShown) { $('purse-note').hidden = true; recordedShown = r.matchId; $('more-stats').hidden = true; $('btn-report').classList.remove('on'); }
     renderClimbRow(r);
  
     var rb = $('btn-rematch');
@@ -5232,7 +5415,7 @@ var FIREBASE_CONFIG = {
     var sb = $('btn-same');
     sb.hidden = isWatcher(r) || interlude || typeof r.campaign === 'number' || !L.MODES[r.mode] || !canGo;
     sb.disabled = !!r.rematch;
-    if (L.MODES[r.mode]) sb.innerHTML = ic('⚡') + ' ' + (r.rematch ? 'To battle…' : 'Same again: ' + esc(L.MODES[r.mode].name));
+    if (L.MODES[r.mode]) { sb.innerHTML = ic('⚡') + ' ' + (r.rematch ? 'To battle…' : 'Play ' + esc(L.MODES[r.mode].name) + ' again'); sb.title = 'Same mode again: ' + L.MODES[r.mode].name; }
     clearInterval(nextGameTimer);
     if (interlude) {
       rb.disabled = true;
@@ -5263,20 +5446,238 @@ var FIREBASE_CONFIG = {
     }
   }
  
-  /** Tournament bracket: one column per round, winners in gold. */
-  function bracketHTML(r) {
-    var rounds = L.bracket(tSlots(r), tWins(r));
-    var names = ['Quarter-finals', 'Semi-finals', 'Final'].slice(3 - rounds.length);
-    function who(id, w) {
-      if (!id) return '<span class="bk-p tbd">…</span>';
-      return '<span class="bk-p' + (w === id ? ' won' : w ? ' lost' : '') + (id === myId ? ' me' : '') + '">' +
-        (r.players[id] && r.players[id].bot ? '🤖 ' : '') + esc(shortName(r, id)) + '</span>';
+  // ------------------------------------------------------------ 9.0 tournament: bracket, hall, calls, cheers
+  var ROUND_NAMES = ['Quarter-finals', 'Semi-finals', 'Final'], ROUND_SHORT = ['Quarters', 'Semis', 'Final'];
+  function tRoundName(rounds, r) { return ROUND_NAMES.slice(3 - rounds)[r] || 'Round ' + (r + 1); }
+  function tName(r, id) { return playerName(r, id).replace(/^(Sir|Lady|Dame|Lord) /, '').slice(0, 9); }
+  /** Live score of a computer-only bout that is running beside a human bout. */
+  function simScore(r, idx, m) {
+    var sm = r.tourney && r.tourney.sim && r.tourney.sim[idx];
+    if (!sm) return null;
+    var tg = L.MODES.tourney.target;
+    var pr = Math.min(0.93, Math.max(0.05, (now() - sm.t0) / 110000));
+    var ws = Math.min(tg - 1, Math.round(pr * (tg - 1))), ls = Math.min(sm.l, Math.round(pr * sm.l * 1.15));
+    return sm.w === m.a ? [ws, ls] : [ls, ws];
+  }
+  function boutScore(r, m) {
+    var sc = r.tourney && r.tourney.sc && r.tourney.sc[m.idx];
+    if (sc === 'wo') return ['✓', '—'];
+    if (sc) return String(sc).split(':');
+    if (r.tourney && r.tourney.cur === m.idx && !m.w && r.scores && r.scores[m.a] !== undefined) return [r.scores[m.a] || 0, r.scores[m.b] || 0];
+    return simScore(r, m.idx, m);
+  }
+  /** The next bout with a human in it (the one the host will start next). */
+  function nextHumanBout(r) {
+    var slots = tSlots(r), wins = tWins(r);
+    return readyBouts(slots, wins).filter(function (x) { return !botOnly(r, x.m); })[0] || null;
+  }
+  function boutState(r, m) {
+    if (m.w) return 'done';
+    var t = r.tourney || {};
+    if (r.status === 'playing' && t.cur === m.idx) return 'live';
+    if (t.sim && t.sim[m.idx]) return 'live';
+    if (r.status === 'over' && r.interlude) { var nx = nextHumanBout(r); if (nx && nx.m.idx === m.idx) return 'next'; }
+    return m.a && m.b ? 'ready' : 'wait';
+  }
+  /** Tournament bracket: rounds left to right, lines joining each pair, scores, LIVE and NEXT tags. */
+  function bracketHTML(r, big) {
+    var slots = tSlots(r), wins = tWins(r), rounds = L.bracket(slots, wins), lk = looks(r);
+    var champ = rounds.length ? rounds[rounds.length - 1][0].w : null;
+    function row(id, m, k, sc) {
+      if (!id) return '<div class="bk-p tbd"><span class="bk-sh"></span><span class="bk-n">TBD</span><b class="bk-s"></b></div>';
+      var p = r.players[id] || {};
+      var cls = (m.w === id ? ' won' : m.w ? ' lost' : '') + (id === myId ? ' me' : '');
+      return '<div class="bk-p' + cls + '"><span class="bk-sh">' + (lk[id] ? shieldSVG(lk[id].hex, lk[id].crest, '', lk[id]) : '') + '</span>' +
+        '<span class="bk-n' + (p.bot ? ' bot' : '') + '"' + (p.bot ? ' title="Computer knight"' : '') + '>' + esc(id === myId ? 'You' : tName(r, id)) + '</span>' +
+        '<b class="bk-s">' + (sc ? esc(String(sc[k])) : '') + '</b></div>';
     }
-    return '<p class="eyebrow">The bracket</p><div class="bk" style="--cols:' + rounds.length + '">' + rounds.map(function (rd, k) {
-      return '<div class="bk-col"><small>' + names[k] + '</small>' + rd.map(function (m) {
-        return '<div class="bk-m' + (!m.w && m.a && m.b ? ' live' : '') + '">' + who(m.a, m.w) + who(m.b, m.w) + '</div>';
-      }).join('') + '</div>';
-    }).join('') + '</div>';
+    var tags = { live: '<span class="bk-tag live">● LIVE</span>', next: '<span class="bk-tag next">NEXT</span>', done: '', ready: '<span class="bk-tag">UP SOON</span>', wait: '' };
+    function match(m) {
+      var st = boutState(r, m), sc = boutScore(r, m);
+      var mine = m.a === myId || m.b === myId;
+      return '<div class="bk-m ' + st + (mine ? ' mine' : '') + '" data-idx="' + m.idx + '">' + tags[st] + row(m.a, m, 0, sc) + row(m.b, m, 1, sc) + '</div>';
+    }
+    var cols = rounds.map(function (rd, k) {
+      var pairs = '';
+      if (rd.length === 1) pairs = '<div class="bk-pair solo">' + match(rd[0]) + '</div>';
+      else for (var i = 0; i < rd.length; i += 2) pairs += '<div class="bk-pair">' + match(rd[i]) + (rd[i + 1] ? match(rd[i + 1]) : '') + '</div>';
+      return '<div class="bk-col' + (k ? ' later' : '') + '"><small>' + (ROUND_SHORT.slice(3 - rounds.length)[k] || 'Round ' + (k + 1)) + '</small><div class="bk-stack">' + pairs + '</div></div>';
+    }).join('');
+    var ch = '<div class="bk-champ' + (champ ? ' crowned' : '') + (champ === myId ? ' me' : '') + '"><small>Champ</small><div class="bk-cup">🏆</div>' +
+      (champ ? '<span class="bk-sh">' + shieldSVG(lk[champ].hex, lk[champ].crest, '', lk[champ]) + '</span><b>' + esc(champ === myId ? 'You!' : tName(r, champ)) + '</b>' : '<b class="tbd">?</b>') + '</div>';
+    return (big ? '' : '<p class="eyebrow">The bracket</p>') + '<div class="bk-scroll"><div class="bk" style="--cols:' + rounds.length + '">' + cols + ch + '</div></div>';
+  }
+
+  /** In a Tournament, knights who are not in the live bout wait in the Hall instead of the arena. */
+  var hallWatch = null;     // matchId of a bout I chose to watch
+  function hallMode(r) {
+    if (!r || !r.tourney || !modeOf(r).tourney || r.final || replay.on) return false;
+    if (r.status === 'playing') return !amPlaying(r) && hallWatch !== r.matchId;
+    if (r.status === 'over' && r.interlude) return !(r.scores && r.scores[myId] !== undefined) || hallWatch === 'hall-' + r.matchId;
+    return false;
+  }
+  var hallTimer = null, warm = { streak: 0, trap: -1, busy: false }, seer = { calls: 0, right: 0, paid: {} }, cheerSeen = 0;
+  function myBet(r) { var b = r.tourney && r.tourney.bets && r.tourney.bets[myId]; return b ? { i: +String(b).split(':')[0], p: String(b).split(':')[1] } : null; }
+  /** Pay out a correct call once the bout is settled (+5 gold). */
+  function settleCall(r) {
+    var b = myBet(r);
+    if (!b || !r.tourney) return;
+    var key = r.tourney.t0 + ':' + b.i, w = tWins(r)[b.i];
+    if (!w || seer.paid[key]) return;
+    seer.paid[key] = 1; seer.calls++;
+    if (w === b.p) {
+      seer.right++;
+      profile.purse += 5; saveProfile(); applyCosmetics();
+      toast('🔮 You called it! ' + playerName(r, w) + ' won. +5 🪙');
+      Sound.chest();
+    } else toast('🔮 ' + playerName(r, w) + ' won that one. Better luck on the next call!');
+  }
+  function renderHall(r) {
+    show('thall');
+    document.body.classList.remove('spectating');
+    clearInterval(nextGameTimer);
+    settleCall(r);
+    var slots = tSlots(r), wins = tWins(r), rounds = L.bracket(slots, wins);
+    var t = r.tourney, lk = looks(r);
+    var live = r.status === 'playing' && typeof t.cur === 'number' ? rounds.reduce(function (a, rd) { return a.concat(rd); }, []).filter(function (m) { return m.idx === t.cur; })[0] : null;
+    var liveR = live ? tRoundOf(slots, live.idx) : 0;
+    var nx = nextHumanBout(r);
+    $('th-stage').textContent = 'Tournament · ' + tRoundName(rounds.length, live ? liveR : nx ? nx.r : rounds.length - 1);
+    // Where do I stand?
+    var inTour = slots.indexOf(myId) !== -1;
+    var out = inTour && wins.some(function (w, i) {
+      var m = rounds.reduce(function (a, rd) { return a.concat(rd); }, []).filter(function (x) { return x.idx === i; })[0];
+      return m && w && w !== myId && (m.a === myId || m.b === myId);
+    });
+    var myNext = null;
+    rounds.forEach(function (rd) { rd.forEach(function (m) { if (!myNext && !m.w && (m.a === myId || m.b === myId)) myNext = m; }); });
+    var st;
+    if (!inTour) st = '👁 You are watching this tournament.';
+    else if (out) st = '💔 You were knocked out. Call the winners and cheer on the rest!';
+    else if (myNext && myNext.a && myNext.b) {
+      var foe = myNext.a === myId ? myNext.b : myNext.a;
+      st = '⚔️ Your next bout: <b>You vs ' + esc(playerName(r, foe)) + '</b>. ' + (r.status === 'over' ? 'Get ready!' : 'Waiting for the live bout to finish…');
+    } else if (myNext) st = '✅ You are through! Waiting to see who you face next…';
+    else st = '⏳ Waiting for the other bouts…';
+    $('th-status').innerHTML = st;
+    var upNext = !!(nx && (nx.m.a === myId || nx.m.b === myId) && r.status === 'over');
+    $('th-status').className = 'th-status' + (upNext ? ' up' : out ? ' out' : '');
+    if (upNext) $('th-status').innerHTML = '⚔️ <b>You’re up next!</b> You vs <b>' + esc(playerName(r, nx.m.a === myId ? nx.m.b : nx.m.a)) + '</b>';
+    // The live (or just finished) bout.
+    var html = '';
+    var bet = myBet(r);
+    function side(id, sc, cls) {
+      var p = r.players[id] || {};
+      return '<div class="th-f ' + cls + (id === myId ? ' me' : '') + '"><span class="th-sh">' + shieldSVG(lk[id].hex, lk[id].crest, '', lk[id]) + '</span>' +
+        '<b>' + esc(id === myId ? 'You' : playerName(r, id)) + '</b><small>' + (p.bot ? '🤖 Computer' : p.hero && L.HEROES[p.hero] ? L.HEROES[p.hero].icon + ' ' + L.HEROES[p.hero].name : 'Knight') + '</small>' +
+        '<span class="th-sc">' + sc + '</span></div>';
+    }
+    if (live) {
+      var tg = modeOf(r).target, sa = (r.scores && r.scores[live.a]) || 0, sb = (r.scores && r.scores[live.b]) || 0;
+      var canBet = live.a !== myId && live.b !== myId && !(bet && bet.i === live.idx) && r.round && r.round.n <= 3;
+      var betLine = bet && bet.i === live.idx ? '<p class="th-called">🔮 You called <b>' + esc(playerName(r, bet.p)) + '</b> to win</p>'
+        : canBet ? '<p class="th-call-head">🔮 Who wins? Call it for +5 🪙</p><div class="th-call"><button class="btn sm" data-call="' + esc(live.a) + '">' + esc(tName(r, live.a)) + '</button><button class="btn sm" data-call="' + esc(live.b) + '">' + esc(tName(r, live.b)) + '</button></div>'
+        : '<p class="th-called muted">Calls close after round 3</p>';
+      html = '<div class="th-bout live"><span class="bk-tag live">● LIVE · Round ' + ((r.round && r.round.n) || 1) + '</span>' +
+        '<div class="th-vs">' + side(live.a, sa, sa >= sb ? 'lead' : '') + '<span class="th-x">VS</span>' + side(live.b, sb, sb > sa ? 'lead' : '') + '</div>' +
+        '<div class="th-bars"><i style="width:' + Math.min(100, 100 * sa / tg) + '%"></i><i class="b" style="width:' + Math.min(100, 100 * sb / tg) + '%"></i></div>' +
+        '<p class="th-first">First to ' + tg + ' gold</p>' +
+        '<div class="th-cheer"><button class="btn ghost sm" data-cheer="' + esc(live.a) + '">📣 Cheer ' + esc(tName(r, live.a)) + '</button><button class="btn ghost sm" data-cheer="' + esc(live.b) + '">📣 Cheer ' + esc(tName(r, live.b)) + '</button></div>' +
+        betLine + '<button class="btn primary sm th-watch-in" data-watch>👁 Watch live</button></div>';
+    } else if (r.status === 'over' && r.interlude) {
+      var lm = rounds.reduce(function (a, rd) { return a.concat(rd); }, []).filter(function (m) { return m.idx === t.last; })[0];
+      var sc = lm ? boutScore(r, lm) : null;
+      html = '<div class="th-bout done">' + (lm && lm.w ? '<p class="th-result">🏁 <b>' + esc(lm.w === myId ? 'You' : playerName(r, lm.w)) + '</b> ' + (lm.w === myId ? 'won ' : 'wins ') + (sc ? esc(sc[0] + '–' + sc[1]) : '') + '</p>' : '') +
+        (nx ? '<p class="th-next">Next up: <b>' + esc(playerName(r, nx.m.a)) + '</b> vs <b>' + esc(playerName(r, nx.m.b)) + '</b></p>' : '') +
+        '<p class="th-count" id="th-count"></p></div>';
+    }
+    $('th-live').innerHTML = html;
+    // Other bouts running at the same time.
+    var others = rounds.reduce(function (a, rd) { return a.concat(rd); }, []).filter(function (m) { return t.sim && t.sim[m.idx]; });
+    $('th-others').innerHTML = others.length ? '<p class="eyebrow">Also fighting now</p>' + others.map(function (m) {
+      var sc = simScore(r, m.idx, m) || [0, 0];
+      return '<div class="th-o"><span class="bk-tag live">● LIVE</span><span>' + esc(tName(r, m.a)) + '</span><b>' + sc[0] + ' – ' + sc[1] + '</b><span>' + esc(tName(r, m.b)) + '</span></div>';
+    }).join('') : '';
+    $('th-bracket').innerHTML = bracketHTML(r, true);
+    $('th-seer').innerHTML = seer.calls ? '🔮 Your calls: <b>' + seer.right + ' of ' + seer.calls + '</b> right' + (seer.right ? ' · +' + seer.right * 5 + ' 🪙' : '') : '';
+    $('th-watch').hidden = true;   // 9.0: the Watch button sits inside the live bout card
+    if (!els.thDoors.children.length) warmDeal();
+    // Cheers float up for everyone in the Hall.
+    var ch = t.cheer;
+    if (ch && ch.t !== cheerSeen && now() - ch.t < 4000) { cheerSeen = ch.t; floatCheer(playerName(r, ch.by), playerName(r, ch.to)); }
+    clearInterval(hallTimer);
+    hallTimer = setInterval(function () {
+      if (!room || document.body.getAttribute('data-screen') !== 'thall') { clearInterval(hallTimer); return; }
+      var c = $('th-count');
+      if (c && room.nextAt) c.textContent = 'Next bout in ' + Math.max(0, Math.ceil((room.nextAt - now()) / 1000)) + '…';
+      // Computer bouts tick along.
+      if (room.tourney && room.tourney.sim && Object.keys(room.tourney.sim).length) {
+        $('th-bracket').innerHTML = bracketHTML(room, true);
+        var rows = document.querySelectorAll('#th-others .th-o b');
+        var list = L.bracket(tSlots(room), tWins(room)).reduce(function (a, rd) { return a.concat(rd); }, []).filter(function (m) { return room.tourney.sim[m.idx]; });
+        list.forEach(function (m, k) { var sc = simScore(room, m.idx, m); if (rows[k] && sc) rows[k].textContent = sc[0] + ' – ' + sc[1]; });
+      }
+    }, 500);
+  }
+  function floatCheer(from, to) {
+    var f = document.createElement('span');
+    f.className = 'th-float';
+    f.style.left = (15 + Math.random() * 70) + '%';
+    f.innerHTML = '📣 <b>' + esc(from) + '</b> cheers ' + esc(to) + '!';
+    $('th-floats').appendChild(f);
+    setTimeout(function () { f.remove(); }, 2600);
+  }
+  els.thDoors = $('th-doors');
+  /** A tiny game for the wait: four doors, one trap. */
+  function warmDeal() {
+    warm.trap = Math.floor(Math.random() * 4); warm.busy = false;
+    var v = [2, 3, 4, 5].sort(function () { return Math.random() - 0.5; });
+    els.thDoors.innerHTML = v.map(function (x, i) { return '<button class="th-door" data-wd="' + i + '"><span>' + x + '</span></button>'; }).join('');
+    $('th-warm-score').textContent = warm.streak ? '🔥 ' + warm.streak + ' safe in a row · best ' + (profile.warmBest || warm.streak) : 'Pick a door. One hides a trap.' + (profile.warmBest ? ' Best: ' + profile.warmBest : '');
+  }
+  els.thDoors.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-wd]');
+    if (!b || warm.busy) return;
+    warm.busy = true;
+    var i = +b.dataset.wd, hit = i === warm.trap;
+    var ds = els.thDoors.children;
+    for (var k = 0; k < ds.length; k++) ds[k].classList.add(k === warm.trap ? 'trap' : 'safe');
+    b.classList.add('picked');
+    if (hit) { Sound.tap('trap'); buzz([20, 40, 20]); warm.streak = 0; $('th-warm-score').textContent = '💀 Trapped! Streak lost.'; }
+    else {
+      Sound.tap('claim'); warm.streak++;
+      if (warm.streak > (profile.warmBest || 0)) { profile.warmBest = warm.streak; saveProfile(); }
+      $('th-warm-score').textContent = '✨ Safe! 🔥 ' + warm.streak + ' in a row';
+      FX.burstAt(b, 'gold', 8);
+    }
+    setTimeout(warmDeal, 900);
+  });
+  $('th-live').addEventListener('click', function (e) {
+    var c = e.target.closest('[data-call]'), h = e.target.closest('[data-cheer]');
+    if (!room || !room.tourney) return;
+    if (e.target.closest('[data-watch]')) { hallWatch = room.matchId; onRoom(room); return; }
+    if (c && typeof room.tourney.cur === 'number') {
+      net.set('rooms/' + roomCode + '/tourney/bets/' + myId, room.tourney.cur + ':' + c.dataset.call);
+      Sound.tap('claim'); toast('🔮 Called it: ' + playerName(room, c.dataset.call) + ' to win');
+    }
+    if (h) {
+      if (h.disabled) return;
+      net.set('rooms/' + roomCode + '/tourney/cheer', { by: myId, to: h.dataset.cheer, t: now() });
+      Sound.emote();
+      h.disabled = true; setTimeout(function () { h.disabled = false; }, 2500);
+    }
+  });
+  $('th-watch').addEventListener('click', function () { if (room) { hallWatch = room.matchId; onRoom(room); } });
+  $('btn-game-hall').addEventListener('click', function () { if (room) { hallWatch = null; onRoom(room); } });
+  $('btn-to-hall').addEventListener('click', function () { if (room) { hallWatch = 'hall-' + room.matchId; onRoom(room); } });
+  $('th-leave').addEventListener('click', function () { leaveRoom(); });
+  /** In the arena, a cheer for me shows up as a toast. */
+  var cheerToastSeen = 0;
+  function renderCheerToast(r) {
+    var ch = r.tourney && r.tourney.cheer;
+    if (!ch || ch.t === cheerToastSeen || now() - ch.t > 4000 || document.body.getAttribute('data-screen') !== 'game') return;
+    cheerToastSeen = ch.t;
+    if (ch.to === myId) { toast('📣 ' + playerName(r, ch.by) + ' is cheering for you!'); Sound.emote(); }
   }
 
   /** "Hall of fame" lines: who sprung the most traps, the biggest haul, the longest streak. */
@@ -6754,6 +7155,46 @@ var FIREBASE_CONFIG = {
     clearTimeout(o._t);
     o._t = setTimeout(function () { o.hidden = true; }, ms || 1800);
   }
+  /** 9.0: a pill under the status line says how this mode is won; tap it for a tip. Each mode tints the arena. */
+  var tipShown = null;
+  function modePill(r, rd, md) {
+    var how = MODE_HOW[md.id], el = $('mode-pill');
+    if (!how || replay.on || typeof r.campaign === 'number') { el.hidden = true; document.body.style.removeProperty('--mode-c'); return; }
+    var txt = (MODE_ICON[md.id] || '') + ' ' + how.goal;
+    if (el.dataset.t !== txt) { el.dataset.t = txt; el.textContent = txt; el.dataset.tip = how.tip; }
+    el.hidden = false;
+    document.body.style.setProperty('--mode-c', how.c);
+    document.body.setAttribute('data-mode', md.id);
+    if (rd.n === 2 && rd.phase === 'choose' && tipShown !== r.matchId && amPlaying(r)) { tipShown = r.matchId; toast('💡 ' + how.tip); }
+  }
+  /** 9.0: a clear "who am I fighting" card: big names, sides, and the tournament round. */
+  function vsCard(r, ids, md, lk) {
+    function knight(id, side) {
+      var p = r.players[id] || {}, hh = L.HEROES[p.hero];
+      return '<div class="vs-k ' + side + (id === myId ? ' me' : '') + '"><span class="vs-sh">' + shieldSVG(lk[id].hex, lk[id].crest, '', lk[id]) + '</span>' +
+        '<b>' + esc(id === myId ? 'You' : playerName(r, id)) + '</b><small>' + (p.bot ? '🤖 ' : '') + (hh ? esc(hh.name) : 'Knight') + (id === myId && !p.bot ? '' : '') + '</small></div>';
+    }
+    var head = md.name + (md.reverse ? ' · lowest gold wins' : md.target ? ' · first to ' + md.target : '');
+    if (r.tourney && md.tourney) {
+      var slots = tSlots(r), rounds = L.bracket(slots, tWins(r));
+      head = '🏟️ ' + tRoundName(rounds.length, tRoundOf(slots, r.tourney.cur)) + ' · first to ' + md.target;
+    }
+    var me = ids.indexOf(myId) !== -1 ? myId : null, body;
+    if (r.teams && !r.raid) {
+      var side = function (t) { return '<div class="vs-team t' + t + '"><small>Team ' + TEAM_NAME[t] + '</small>' + ids.filter(function (id) { return r.teams[id] === t; }).map(function (id) { return knight(id, ''); }).join('') + '</div>'; };
+      var mine = me ? r.teams[me] : 'A';
+      body = '<div class="vs-row">' + side(mine) + '<span class="vs-x">VS</span>' + side(mine === 'A' ? 'B' : 'A') + '</div>';
+    } else if (ids.length === 2 || !me) {
+      var a = me || ids[0], b = ids.filter(function (id) { return id !== a; });
+      body = '<div class="vs-row">' + knight(a, 'left') + '<span class="vs-x">VS</span>' + (b.length === 1 ? knight(b[0], 'right') : '<div class="vs-many">' + b.map(function (id) { return knight(id, 'small'); }).join('') + '</div>') + '</div>';
+    } else {
+      var foes = ids.filter(function (id) { return id !== me; });
+      body = '<div class="vs-row">' + knight(me, 'left') + '<span class="vs-x">VS</span><div class="vs-many">' + foes.map(function (id) { return knight(id, 'small'); }).join('') + '</div></div>';
+    }
+    var how = MODE_HOW[md.id];
+    return '<div class="vs-card"><p class="vs-head">' + (MODE_ICON[md.id] ? MODE_ICON[md.id] + ' ' : '') + esc(head) + '</p>' + body +
+      (how ? '<div class="vs-how"><b>🎯 ' + esc(how.goal) + '</b><small>💡 ' + esc(how.tip) + '</small></div>' : '') + '<p class="vs-rew">' + esc(rewardLine(md)) + '</p></div>';
+  }
   function battleFx(r, rd, md) {
     if (replay.on || r.status !== 'playing') { Sound.setHeat(0); return; }
     var ids = activeIds(r), target = md.target || (r.raid ? r.raid.target : 0), top = 0;
@@ -6765,11 +7206,7 @@ var FIREBASE_CONFIG = {
     if (r.matchId !== ovMatch && rd.n === 1 && rd.phase === 'choose' && now() < rd.startAt) {
       ovMatch = r.matchId;
       var lk = looks(r);
-      matchOverlay('<div class="mo-vs">' + ids.slice(0, 4).map(function (id, i) {
-        var hh = L.HEROES[r.players[id].hero];
-        return (i ? '<b class="mo-x">VS</b>' : '') + '<span class="mo-p" style="--d:' + (i * 0.12) + 's"><span class="mo-sh">' + shieldSVG(lk[id].hex, lk[id].crest, '', lk[id]) + '</span>' +
-          '<i class="hero-ic" data-h="' + (hh ? hh.id : '') + '">' + (hh ? ic(hh.icon) : '') + '</i><small>' + esc(playerName(r, id)) + '</small></span>';
-      }).join('') + '</div><p class="mo-mode">' + esc(md.name) + (md.reverse ? ' · lowest gold wins' : md.target ? ' · first to ' + md.target : '') + '</p><p class="mo-rew">' + esc(rewardLine(md)) + '</p>', 'vs', 2400);
+      matchOverlay(vsCard(r, ids, md, lk), 'vs big', Math.max(2400, rd.startAt - now() - 3100));
     } else if (heat === 2 && !rd.duel && mpMatch !== r.matchId && rd.phase === 'choose' && ids.length) {
       mpMatch = r.matchId;
       matchOverlay('<p class="mo-big">⚡ Match point!</p><p class="mo-mode">One good door could end it.</p>', 'mp', 1500);
@@ -7465,7 +7902,7 @@ var FIREBASE_CONFIG = {
   // Shared hooks for the Arcade mini-games (arcade.js).
   window.TB_API = { profile: function () { return profile; }, save: function () { saveProfile(); }, ic: ic, sound: function (n) { if (Sound[n]) Sound[n](); },
     addGold: function (n) { profile.purse += n; saveProfile(); applyCosmetics(); },
-    net: function () { return mainNet; }, ready: function () { return mainReady; }, myId: function () { return myId; }, name: function () { return getName() || 'Knight'; }, toast: toast, won: function () { lifeStats().arcade++; saveProfile(); }, burst: function (el) { FX.burstAt(el, 'gold', 40); } };
+    net: function () { return mainNet; }, ready: function () { return mainReady; }, myId: function () { return myId; }, name: function () { return getName() || 'Knight'; }, toast: toast, won: function () { lifeStats().arcade++; saveProfile(); }, burst: function (el, n) { FX.burstAt(el, 'gold', n || 40); }, heroIcon: function () { var h = L.HEROES[profile.hero]; return h ? h.icon : '🛡️'; }, buzz: function (p) { buzz(p); } };
   // Exposed for automated tests only.
   window.__tb = { get net() { return net; }, get room() { return room; }, get liveRoom() { return liveRoom; }, get myId() { return myId; }, get sel() { return sel; }, profile: profile,
     fx: { heroFall: heroFall, slowMo: slowMo, get heat() { return Sound.heat; } },

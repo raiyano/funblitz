@@ -28,6 +28,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   // lobby: no weather, halls/events/hazards locked behind gold
   await S.click('#btn-solo');
   await S.waitForSelector('#screen-lobby.active');
+  await S.evaluate(() => document.body.classList.add('test-hook'));  // 9.0b hides lobby pickers for players
   assert.equal(await S.locator('[data-wx]').count(), 0, 'weather removed');
   assert.match(await S.textContent('[data-map="dungeon"]'), /🔒 150/);
   assert.ok(await S.locator('[data-hz="all"]').isDisabled());
@@ -53,7 +54,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   assert.ok(!((await room()).vote.picks || {})[await S.evaluate(() => window.__tb.myId)], 'locked mode cannot be voted');
   await shot('v72-03-vote-locked');
   await S.click('.mode-card[data-mode="classic"]');
-  await S.waitForSelector('#screen-game.active', { timeout: 15000 });
+  await S.waitForSelector('#screen-game.active', { timeout: 25000 });
   assert.equal((await room()).mode, 'classic');
   assert.ok(!(await room()).round.wx);
   await S.evaluate(() => window.__tb.net.set('rooms/' + window.__tb.room.code + '/scores/' + window.__tb.myId, 30));

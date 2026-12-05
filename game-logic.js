@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '8.21.0';
+  var VERSION = '9.0.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -108,7 +108,7 @@
     var week = Math.floor((t / 86400000 + 3) / 7);   // weeks start on Monday
     return EVENT_IDS[((week % EVENT_IDS.length) + EVENT_IDS.length) % EVENT_IDS.length];
   }
-  var ROUND_MS = 9000;
+  var ROUND_MS = 12000;   // 9.0: more time to pick (was 9 s)
   var REVEAL_MS = 3800;
   var MIN_VALUE = 1;
   var MAX_VALUE = 5;
@@ -133,7 +133,7 @@
     marathon:{ id: 'marathon', name: 'Marathon', desc: 'First to 40, long and tense', target: 40, penalty: 3 },
     tourney: { id: 'tourney', name: 'Tournament', desc: '1v1 bracket, bouts to 15. Computer knights fill empty seats', target: 15, penalty: 3, tourney: true },
     teams:   { id: 'teams', name: 'Team Battle', desc: '2 vs 2, shared gold, first team to 40. Needs 4 knights', target: 40, penalty: 3, teams: true },
-    speed:   { id: 'speed', name: 'Speed Blitz', desc: '3-second rounds! First to 15 gold', target: 15, penalty: 3, roundMs: 3000 },
+    speed:   { id: 'speed', name: 'Speed Blitz', desc: '4-second rounds! First to 15 gold', target: 15, penalty: 3, roundMs: 4000 },
     royale:  { id: 'royale', name: 'Battle Royale', desc: 'The edge of the board closes every 3 rounds. Richest knight at the end wins', target: 99, penalty: 3, royale: true },
     ctf:     { id: 'ctf', name: 'Capture the Flag', desc: 'Each knight has a flag door. Claim 2 rival flags (or reach 30 gold) to win. Trap your own flag to guard it!', target: 30, penalty: 3, ctf: true },
     hardcore:{ id: 'hardcore', name: 'Hardcore', desc: 'One life! Fall in a single trap and you’re out. Last knight standing (or first to 20) wins', target: 20, penalty: 3, hardcore: true },
