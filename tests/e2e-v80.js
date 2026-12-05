@@ -47,21 +47,21 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.click('#btn-ready');
   await S.waitForSelector('#screen-vote.active');
   await S.click('.mode-card[data-mode="classic"]');
-  await S.waitForSelector('#screen-game.active', { timeout: 15000 });
-  await S.waitForFunction(() => !document.getElementById('board').classList.contains('locked'), null, { timeout: 15000 });
+  await S.waitForSelector('#screen-game.active', { timeout: 30000 });
+  await S.waitForFunction(() => !document.getElementById('board').classList.contains('locked'), null, { timeout: 30000 });
   assert.ok(await S.locator('#btn-ability').isHidden(), 'no hero power in Classic');
   assert.equal((await S.textContent('#cards')).trim(), '', 'no cards line in Classic');
   await shot('v80-03-classic-simple');
   // after 3 rounds nobody holds cards in Classic
   await S.evaluate(() => window.__tb.net.set('rooms/' + window.__tb.room.code + '/round/deadline', Date.now()));
-  await S.waitForFunction(() => window.__tb.room.round.phase === 'reveal', null, { timeout: 15000 });
+  await S.waitForFunction(() => window.__tb.room.round.phase === 'reveal', null, { timeout: 30000 });
   const r = await room();
   assert.ok(!Object.values(r.cards || {}).some(Boolean));
   // win → level-up window lists what level 4 brings
   await S.evaluate(() => { window.__tb.profile.xp = 1049; });   // 8.20 curve: one XP short of level 8
   await S.evaluate(() => window.__tb.net.set('rooms/' + window.__tb.room.code + '/scores/' + window.__tb.myId, 30));
-  await S.waitForSelector('#screen-result.active', { timeout: 30000 });
-  await S.waitForSelector('#modal-levelup:not([hidden])', { timeout: 8000 });
+  await S.waitForSelector('#screen-result.active', { timeout: 50000 });
+  await S.waitForSelector('#modal-levelup:not([hidden])', { timeout: 15000 });
   const lu = await S.textContent('#lu-list');
   assert.match(lu, /Chaos Hall/); assert.match(lu, /Chain Doors/);
   await shot('v80-04-level-up');

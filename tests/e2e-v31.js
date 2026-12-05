@@ -18,8 +18,8 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   const ctxFor = async dev => { const c = await browser.newContext({ ...devices[dev] }); await c.route(/gstatic|googleapis|jsdelivr/, r => r.abort()); return c; };
   const shot = (p, name) => p.screenshot({ path: SHOTS + '/' + name + '.png' });
   const room = p => p.evaluate(() => window.__tb.room);
-  const waitPhase = (p, ph, n, t = 20000) => p.waitForFunction(([ph, n]) => { const r = window.__tb.room; return r && r.round && r.round.phase === ph && r.round.n === n; }, [ph, n], { timeout: t });
-  const waitUnlocked = p => p.waitForFunction(() => !document.getElementById('board').classList.contains('locked'), null, { timeout: 12000 });
+  const waitPhase = (p, ph, n, t = 35000) => p.waitForFunction(([ph, n]) => { const r = window.__tb.room; return r && r.round && r.round.phase === ph && r.round.n === n; }, [ph, n], { timeout: t });
+  const waitUnlocked = p => p.waitForFunction(() => !document.getElementById('board').classList.contains('locked'), null, { timeout: 25000 });
   const tap = (p, i) => p.click(`#board .tile[data-i="${i}"]`);
   const setPath = (p, path, v) => p.evaluate(([path, v]) => window.__tb.net.set('rooms/' + window.__tb.room.code + '/' + path.replace('$me', window.__tb.myId), v), [path, v]);
 
@@ -48,7 +48,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.click('#btn-ready');
   await S.waitForSelector('#screen-vote.active', { timeout: 6000 });
   await S.click('.mode-card[data-mode="quick"]');
-  await S.waitForSelector('#screen-game.active', { timeout: 10000 });
+  await S.waitForSelector('#screen-game.active', { timeout: 20000 });
 
   await setPath(S, 'cards/$me', 'rush,shield');
   await setPath(S, 'scores/$me', 11);
@@ -76,7 +76,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
 
   await waitPhase(S, 'choose', 2);
   await setPath(S, 'scores/$me', 25);
-  await S.waitForSelector('#screen-result.active', { timeout: 40000 });
+  await S.waitForSelector('#screen-result.active', { timeout: 70000 });
   await S.waitForTimeout(1800);
   await shot(S, 'v31-04-result');
   assert.ok(await S.locator('#highlights li').count() >= 1, 'highlights shown');
@@ -112,7 +112,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await P.click('#btn-ready');
   await P.waitForSelector('#screen-vote.active', { timeout: 6000 });
   await P.click('.mode-card[data-mode="classic"]');
-  await P.waitForSelector('#screen-game.active', { timeout: 10000 });
+  await P.waitForSelector('#screen-game.active', { timeout: 20000 });
   await waitUnlocked(P);
   await shot(P, 'v31-07-pixel-game');
   await waitPhase(P, 'reveal', 1);

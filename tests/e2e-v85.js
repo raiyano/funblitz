@@ -47,7 +47,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.click('#story-skip');
   await S.waitForSelector('#screen-lobby.active');
   await S.click('#btn-ready');
-  await S.waitForSelector('#screen-game.active', { timeout: 8000 });
+  await S.waitForSelector('#screen-game.active', { timeout: 15000 });
   await S.waitForFunction(() => window.__tb.room.round);
   let r = await room();
   const bots = Object.keys(r.players).filter(id => r.players[id].bot);
@@ -58,11 +58,11 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   assert.equal(await S.locator('.hp-hearts .ht').count(), 10);
   // phase 2 once Morvane has lost 2 hearts
   await setPath('hits/' + boss, 2);
-  await S.waitForFunction(() => window.__tb.room.phase === 1, null, { timeout: 30000 });
-  await S.waitForFunction(() => window.__tb.room.round && window.__tb.room.round.map === 'moat', null, { timeout: 30000 });
+  await S.waitForFunction(() => window.__tb.room.phase === 1, null, { timeout: 50000 });
+  await S.waitForFunction(() => window.__tb.room.round && window.__tb.room.round.map === 'moat', null, { timeout: 50000 });
   // rage on the last heart
   await setPath('hits/' + boss, 5);
-  await S.waitForFunction(b => window.__tb.room.rage && window.__tb.room.rage[b], boss, { timeout: 30000 });
+  await S.waitForFunction(b => window.__tb.room.rage && window.__tb.room.rage[b], boss, { timeout: 50000 });
   await S.waitForSelector('.hp.rage');
   await shot('v85-03-rage-phase');
   // knocking out the minion alone doesn't win
@@ -71,7 +71,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   r = await room();
   assert.notEqual(r.status, 'over');
   await setPath('hits/' + boss, 6); await setPath('out/' + boss, 1);
-  await S.waitForSelector('#screen-result.active', { timeout: 30000 });
+  await S.waitForSelector('#screen-result.active', { timeout: 50000 });
   r = await room();
   assert.equal(r.winner, await S.evaluate(() => window.__tb.myId));
   // the ending follows your choices (3 kind out of 4)

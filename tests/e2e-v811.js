@@ -65,7 +65,7 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   await P.click('#btn-ready');
   await P.waitForSelector('.mode-card[data-mode="quick"]');
   await P.click('.mode-card[data-mode="quick"]');
-  await P.waitForSelector('#screen-game.active', { timeout: 15000 });
+  await P.waitForSelector('#screen-game.active', { timeout: 30000 });
   await P.waitForFunction(() => window.__tb.room.round && window.__tb.room.round.phase === 'choose' && Date.now() > window.__tb.room.round.startAt + 300);
   // pause: the clock stops
   await P.keyboard.press('p');
@@ -87,9 +87,9 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   await P.keyboard.press('2');
   assert.equal(await P.evaluate(() => window.__tb.sel.trap), 1);
   // the round resolves normally after resuming
-  await P.waitForFunction(() => window.__tb.room.round.n >= 2 || window.__tb.room.round.phase === 'reveal', null, { timeout: 20000 });
+  await P.waitForFunction(() => window.__tb.room.round.n >= 2 || window.__tb.room.round.phase === 'reveal', null, { timeout: 35000 });
   // pause window: leaving needs two taps
-  await P.waitForFunction(() => window.__tb.room.round.phase === 'choose', null, { timeout: 20000 });
+  await P.waitForFunction(() => window.__tb.room.round.phase === 'choose', null, { timeout: 35000 });
   await P.click('#btn-pause');
   await P.click('#pause-leave');
   assert.ok(await P.locator('#modal-pause').isVisible());

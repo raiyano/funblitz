@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
  
-  var VERSION = '9.1.0';
+  var VERSION = '9.2.0';
   var MAX_PLAYERS = 4;       // knights in one match
   var ROOM_MAX = 8;          // seats in a room (more than 4 = tournament)
   var DRAGON_BITE = 5;       // claiming the dragon's door
@@ -108,8 +108,8 @@
     var week = Math.floor((t / 86400000 + 3) / 7);   // weeks start on Monday
     return EVENT_IDS[((week % EVENT_IDS.length) + EVENT_IDS.length) % EVENT_IDS.length];
   }
-  var ROUND_MS = 12000;   // 9.0: more time to pick (was 9 s)
-  var REVEAL_MS = 3800;
+  var ROUND_MS = 15000;   // 9.2: a calmer pace (was 12 s)
+  var REVEAL_MS = 7000;    // 9.2: time to read the round report (was 3.8 s)
   var MIN_VALUE = 1;
   var MAX_VALUE = 5;
   var CROWN_MULT = 2;        // the golden crown door pays double

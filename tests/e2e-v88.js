@@ -26,12 +26,12 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
     await S.click('#btn-ready');
     await S.waitForSelector('.mode-card[data-mode="' + mode + '"]');
     await S.click('.mode-card[data-mode="' + mode + '"]');
-    await S.waitForSelector('#screen-game.active', { timeout: 15000 });
+    await S.waitForSelector('#screen-game.active', { timeout: 30000 });
     await S.waitForFunction(() => window.__tb.room.round && window.__tb.room.round.phase === 'choose');
   }
   async function leave() {
     await S.evaluate(() => { const r = window.__tb.room; return window.__tb.net.set('rooms/' + r.code + '/scores/' + window.__tb.myId, 99); });
-    await S.waitForSelector('#screen-result.active', { timeout: 30000 });
+    await S.waitForSelector('#screen-result.active', { timeout: 50000 });
     await S.click('#btn-leave-result');
     await S.waitForSelector('#screen-home.active');
   }
@@ -54,7 +54,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await S.waitForFunction(() => Date.now() > window.__tb.room.round.startAt + 200);
   const k = (await room()).round.king;
   await S.locator('#board .tile').nth(k).click();
-  await S.waitForSelector('#screen-result.active', { timeout: 30000 }).catch(() => {});
+  await S.waitForSelector('#screen-result.active', { timeout: 50000 }).catch(() => {});
   r = await room();
   if (r.round && r.round.result && r.round.result[me] && r.round.result[me].escort) assert.equal(r.winner, me, 'third escort wins');
   else console.log('escort round outcome:', JSON.stringify(r.round && r.round.result && r.round.result[me]));

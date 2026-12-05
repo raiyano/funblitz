@@ -45,7 +45,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await shot('v70-02-tutorial-end');
   const before = await S.evaluate(() => window.__tb.profile.purse);
   await S.click('#tu-next');                           // "Play a real battle"
-  await S.waitForSelector('#screen-lobby.active', { timeout: 8000 });
+  await S.waitForSelector('#screen-lobby.active', { timeout: 15000 });
   assert.equal(await S.evaluate(() => window.__tb.profile.purse), before + 50);
   assert.ok(await S.evaluate(() => window.__tb.profile.tutDone));
   assert.equal(await S.evaluate(() => window.__tb.profile.xp), 25, 'tutorial gives 25 XP (level 2)');

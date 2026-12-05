@@ -1,5 +1,5 @@
 /* =====================================================================
- * Trapdoor Blitz: Castle Edition (v9.1.0)
+ * Trapdoor Blitz: Castle Edition (v9.2.0)
  * =====================================================================
  *
  * FIREBASE SETUP (full steps in README.md):
@@ -27,19 +27,20 @@ var FIREBASE_CONFIG = {
 (function () {
   'use strict';
  
-  var APP_VERSION = '9.1.0';
+  var APP_VERSION = '9.2.0';
   var L = window.TrapdoorLogic;
   var N = window.TrapdoorNet;
   // index.html's startup check names the missing file; just stop here.
   if (!L || !N) return;
   window.__tbBooted = APP_VERSION;
  
-  var START_COUNTDOWN_MS = 5000;  // 9.0: a longer beat before a match (VS card, then 3, 2, 1) / after a pause
+  var START_COUNTDOWN_MS = 7000;  // 9.0: a longer beat before a match (VS card, then 3, 2, 1) / after a pause
   var NEW_HALL_LEAD_MS = 1700;    // extra beat to show "A new hall opens!"
   var RESOLVE_GRACE_MS = 400;     // host waits this long past the deadline for late writes
   var FALL_AT_MS = 2000;          // when used doors collapse during the reveal
   var VOTE_MS = 20000;            // 9.0: more time to vote for a mode
-  var NEXT_GAME_MS = 5000;        // pause between games of a Best of 3
+  var ROUND_GAP_MS = 2000;       // 9.2: a short "get ready" before every round
+  var NEXT_GAME_MS = 8000;        // pause between games of a Best of 3
   var LONG_PRESS_MS = 380;        // press and hold a door to trap it
   var ROOM_TTL_MS = 6 * 60 * 60 * 1000;
   var EMOTES = [['👑', 'Huzzah!'], ['😂', 'Ha ha!'], ['😱', 'Mercy!'], ['🔥', 'Feel my wrath!'], ['🤝', 'Well fought!']]
@@ -3633,7 +3634,7 @@ var FIREBASE_CONFIG = {
         if (bm) cur.tourney.sc[bi] = ((cur.scores && cur.scores[bm.a]) || 0) + ':' + ((cur.scores && cur.scores[bm.b]) || 0);
         cur.tourney.last = bi;
         cur.boutWinner = cur.winner;
-        if (runBracket(cur, tRoundOf(tSlots(cur), bi))) { cur.interlude = true; cur.nextAt = now() + NEXT_GAME_MS + 4500; return cur; }
+        if (runBracket(cur, tRoundOf(tSlots(cur), bi))) { cur.interlude = true; cur.nextAt = now() + NEXT_GAME_MS + 6000; return cur; }
         cur.final = true;
         cur.winner = L.champion(tSlots(cur), tWins(cur));
         cur.wins = cur.wins || {};
@@ -3664,7 +3665,7 @@ var FIREBASE_CONFIG = {
         return cur;
       }
       if (cur.duel && !cur.round.duel) { cur.preBout = cur.bout || null; cur.bout = cur.duel; }
-      cur.round = newRound(n + 1, cur.round.phase === 'paused' ? START_COUNTDOWN_MS : 0, cur.round, activeIds(cur).length, mode, cur);
+      cur.round = newRound(n + 1, cur.round.phase === 'paused' ? START_COUNTDOWN_MS : ROUND_GAP_MS, cur.round, activeIds(cur).length, mode, cur);
       return cur;
     }).then(function () {
       net.remove('moves/' + code + '/r' + n);
@@ -4379,15 +4380,27 @@ var FIREBASE_CONFIG = {
     if (key === hudKey) return;
     hudKey = key;
     els.players.style.setProperty('--n', ids.length);
-    els.players.innerHTML = ids.map(function (id) {
-      return '<div class="hp' + (id === myId ? ' me' : '') + (r.teams && !r.raid ? ' team-' + r.teams[id] : '') + (r.players[id].boss ? ' boss' : '') + '" data-id="' + esc(id) + '">' +
+    // 9.2: Team Battle shows two team panels (your team on the left); everyone else gets one row per knight.
+    var teamView = !!(r.teams && !r.raid && ids.length === 4);
+    els.players.classList.toggle('teams', teamView);
+    els.players.classList.toggle('rows', !teamView && ids.length > 2 && !r.raid);
+    if (teamView) {
+      var myT = r.teams[myId] || 'A', oT = myT === 'A' ? 'B' : 'A';
+      ids = ids.filter(function (id) { return r.teams[id] === myT; }).sort(function (a, b) { return (b === myId) - (a === myId); })
+        .concat(ids.filter(function (id) { return r.teams[id] === oT; }));
+    }
+    var teamHead = function (t, mine) { return '<div class="hp-team t' + t + (mine ? ' mine' : '') + '" data-team="' + t + '"><b>' + (mine ? 'Your team' : 'Rivals') + '</b><span class="ht-score">0</span><i class="ht-bar"><i></i></i></div>'; };
+    var html = ids.map(function (id) {
+      return '<div class="hp' + (id === myId ? ' me' : '') + (r.teams && !r.raid ? ' team-' + r.teams[id] : '') + (r.players[id].boss ? ' boss' : '') + '" data-id="' + esc(id) + '" style="--pc:' + lk[id].hex + '">' +
         (r.players[id].boss ? '<span class="boss-face">' + (r.players[id].icon || '🐲') + '</span>' : '') +
         '<span class="hp-shield">' + shieldSVG(lk[id].hex, lk[id].crest, '', lk[id]) + '<span class="hp-score">0</span></span>' +
         '<span class="hp-name">' + skinIc(r.players[id].sk) + (L.HEROES[r.players[id].hero] ? '<i class="hero-ic' + (r.players[id].hl ? ' look-' + r.players[id].hl : '') + '" data-h="' + r.players[id].hero + '">' + L.HEROES[r.players[id].hero].icon + '</i>' : '') +
         esc(shortName(r, id) === 'You' ? 'You' : playerName(r, id)) + (id === myId && emberStep() > 0 ? '<i class="ember-pet" title="Ember">' + (emberStep() >= 4 ? '🐉' : '🐲') + '</i>' : '') + '</span>' +
         '<span class="hp-hearts" hidden></span><span class="hp-tags"><span class="streak" hidden></span><span class="hp-cards" hidden></span><span class="hp-off" hidden>offline</span></span>' +
         '<span class="emote-bubble" hidden></span></div>';
-    }).join('');
+    });
+    if (teamView) { html.splice(2, 0, teamHead(r.teams[ids[2]], false)); html.unshift(teamHead(r.teams[ids[0]], true)); }
+    els.players.innerHTML = html.join('');
     displayedScores = {};
   }
   function hpEl(id) { return els.players.querySelector('.hp[data-id="' + id + '"]'); }
@@ -4402,6 +4415,15 @@ var FIREBASE_CONFIG = {
   }
  
   function setScores(r, adjust) {
+    if (r.teams && !r.raid) {
+      var tt = { A: 0, B: 0 }, tg = modeOf(r).target || 40;
+      activeIds(r).forEach(function (id) { var t = r.teams[id]; if (t) tt[t] += ((r.scores && r.scores[id]) || 0) - ((adjust && adjust[id]) || 0); });
+      els.players.querySelectorAll('.hp-team').forEach(function (h) {
+        var v = tt[h.dataset.team], sc = h.querySelector('.ht-score');
+        if (sc.textContent !== v + ' / ' + tg) { sc.textContent = v + ' / ' + tg; h.classList.remove('bump'); void h.offsetWidth; h.classList.add('bump'); }
+        h.querySelector('.ht-bar i').style.width = Math.max(0, Math.min(100, 100 * v / tg)) + '%';
+      });
+    }
     activeIds(r).forEach(function (id) {
       var hp = hpEl(id);
       if (!hp) return;
@@ -4504,11 +4526,21 @@ var FIREBASE_CONFIG = {
     var rr = $('round-report'); if (!rr) return;
     var lk = looks(r);
     var order = ids.filter(function (id) { return res[id]; });
-    order.sort(function (a, b) { return (b === myId) - (a === myId) || (res[b].delta || 0) - (res[a].delta || 0); });
+    var teams = r.teams && !r.raid ? r.teams : null, myT = teams ? teams[myId] || 'A' : null;
+    order.sort(function (a, b) { return (teams ? (teams[b] === myT) - (teams[a] === myT) : 0) || (b === myId) - (a === myId) || (res[b].delta || 0) - (res[a].delta || 0); });
     if (!order.length) return;
-    rr.innerHTML = '<p class="rr-head">Round ' + r.round.n + ' results</p>' + order.map(function (id, k) {
+    var head = '<p class="rr-head">Round ' + r.round.n + ' results</p>';
+    if (teams) {
+      var td = { A: 0, B: 0 };
+      order.forEach(function (id) { if (teams[id]) td[teams[id]] += res[id].delta || 0; });
+      var oT = myT === 'A' ? 'B' : 'A', sg = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v); };
+      head = '<div class="rr-teams"><span class="rr-tm t' + myT + (td[myT] > td[oT] ? ' win' : '') + '"><small>Your team</small><b>' + sg(td[myT]) + '</b></span>' +
+        '<span class="rr-mid">Round ' + r.round.n + '</span>' +
+        '<span class="rr-tm t' + oT + (td[oT] > td[myT] ? ' win' : '') + '"><small>Rivals</small><b>' + sg(td[oT]) + '</b></span></div>';
+    }
+    rr.innerHTML = head + order.map(function (id, k) {
       var p = res[id], d = p.delta || 0, l = lk[id] || {};
-      return '<div class="rr-row' + (id === myId ? ' me' : '') + (d > 0 ? ' up' : d < 0 ? ' down' : '') + '" style="--d:' + (k * 0.09) + 's">' +
+      return '<div class="rr-row' + (id === myId ? ' me' : '') + (teams ? ' t' + teams[id] : '') + (d > 0 ? ' up' : d < 0 ? ' down' : '') + '" style="--d:' + (0.2 + k * 0.18) + 's">' +
         '<span class="rr-sh">' + (l.hex ? shieldSVG(l.hex, l.crest, '', l) : '') + '</span>' +
         '<span class="rr-txt"><b style="--c:' + (l.hex || '#fff') + '">' + esc(id === myId ? 'You' : playerName(r, id)) + '</b> ' + whyLine(r, res, id, ids) + '</span>' +
         '<span class="rr-d">' + (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + '<small>🪙</small></span></div>';
@@ -4536,11 +4568,11 @@ var FIREBASE_CONFIG = {
       els.target.innerHTML = '<span class="duel-tag">⚔ SUDDEN-DEATH DUEL</span>';
     } else if (r.teams) {
       var ts = L.teamScores(r.phase === 'reveal' ? r.scores : r.scores, r.teams);
-      els.target.innerHTML = '<span class="tA">Azure ' + ts.A + '</span> · <span class="tB">' + ts.B + ' Crimson</span> /' + md.target;
+      els.target.textContent = md.name + ' · first team to ' + md.target;
     } else if (r.tourney && md.tourney) {
       var tsl = tSlots(r);
-      els.target.textContent = '🏟️ ' + tRoundName(L.bracket(tsl, tWins(r)).length, tRoundOf(tsl, r.tourney.cur)) + ' · ' + md.target;
-    } else els.target.textContent = md.reverse ? md.name + ' · round ' + Math.min(rd.n, md.rounds) + '/' + md.rounds : md.name + ' · ' + md.target;
+      els.target.textContent = '🏟️ ' + tRoundName(L.bracket(tsl, tWins(r)).length, tRoundOf(tsl, r.tourney.cur)) + ' · first to ' + md.target;
+    } else els.target.textContent = md.reverse ? md.name + ' · round ' + Math.min(rd.n, md.rounds) + '/' + md.rounds : md.name + (md.target ? ' · first to ' + md.target : '');
     battleFx(r, rd, md);
     paintLockIn(r, rd, md);
     modePill(r, rd, md);
@@ -4569,7 +4601,7 @@ var FIREBASE_CONFIG = {
       els.board.classList.add('locked');
       paintSelection();
       els.status.className = 'status-line locked';
-      els.status.textContent = newHall && rd.n > 1 ? 'A new hall opens…' : 'Get ready…';
+      els.status.textContent = rd.n > 1 ? 'Round ' + rd.n + (newHall ? ' · a new hall opens' : '') + ' · get ready…' : 'Get ready…';
       if (rd.duel) {
         els.hall.textContent = '⚔ Tie! Sudden-death duel';
         toast('One door each. The best claim wins the match!');
@@ -5320,7 +5352,7 @@ var FIREBASE_CONFIG = {
         if (vc) {
           els.countdown.dataset.vs = '1';
           if (vc.textContent !== String(c)) { vc.textContent = c; vc.classList.remove('pop'); void vc.offsetWidth; vc.classList.add('pop'); if (c <= 3) Sound.tick(false); }
-        } else if (c <= 3 && (els.countdown.hidden || els.countdown.dataset.c !== String(c))) {
+        } else if (c <= 3 && (rd.n === 1 || rd.cd) && (els.countdown.hidden || els.countdown.dataset.c !== String(c))) {
           els.countdown.hidden = false;
           els.countdown.dataset.c = c;
           els.countdown.innerHTML = '<span class="pop">' + c + '</span>';
@@ -7021,6 +7053,7 @@ var FIREBASE_CONFIG = {
       var t = now();
       cur.round.phase = 'choose';
       cur.round.startAt = t + 3000;              // a short 3-2-1 before the clock runs again
+      cur.round.cd = true;
       cur.round.deadline = cur.round.startAt + cur.round.left;
       delete cur.round.hold; delete cur.round.left;
       return cur;

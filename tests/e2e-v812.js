@@ -38,7 +38,7 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   await S.click('#btn-ready');
   await S.waitForSelector('.mode-card[data-mode="quick"]');
   await S.click('.mode-card[data-mode="quick"]');
-  await S.waitForSelector('#screen-game.active', { timeout: 15000 });
+  await S.waitForSelector('#screen-game.active', { timeout: 30000 });
   await S.waitForFunction(() => document.body.getAttribute('data-sky'));
   assert.equal(await S.evaluate(() => getComputedStyle(document.querySelector('.castle-bg .sky')).opacity !== '0'), true);
   assert.equal(await S.evaluate(() => getComputedStyle(document.querySelector('.tile'), '::after').content), '""');

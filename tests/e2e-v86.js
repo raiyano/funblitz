@@ -45,7 +45,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.click('#btn-ready');
   await S.waitForSelector('.mode-card[data-mode="quick"]');
   await S.click('.mode-card[data-mode="quick"]');
-  await S.waitForSelector('#screen-game.active', { timeout: 15000 });
+  await S.waitForSelector('#screen-game.active', { timeout: 30000 });
   await S.waitForFunction(() => window.__tb.room.round && window.__tb.room.round.phase === 'choose');
   await S.waitForSelector('#btn-ability:not([hidden])');
   assert.match(await S.textContent('#btn-ability'), /Shadow Trap/);

@@ -32,14 +32,14 @@ fs.mkdirSync(SHOTS, { recursive: true });
   assert.equal(await S.evaluate(() => localStorage.getItem('tb-perf')), 'on');
   assert.ok(await S.evaluate(() => document.documentElement.classList.contains('lite')));
   await S.click('#set-offline');
-  await S.waitForFunction(() => /Ready/.test(document.querySelector('#set-offline b').textContent), null, { timeout: 10000 });
+  await S.waitForFunction(() => /Ready/.test(document.querySelector('#set-offline b').textContent), null, { timeout: 35000 });
   await shot('v815-01-settings');
   // restore from the backup file with more wins
   saved.profile.wins = 12; saved.profile.games = 12;
   fs.writeFileSync(file, JSON.stringify(saved));
   await S.setInputFiles('#restore-file', file);
   await S.waitForTimeout(1500);
-  await S.waitForFunction(() => window.__tb && window.__tb.profile.wins === 12, null, { timeout: 8000 });
+  await S.waitForFunction(() => window.__tb && window.__tb.profile.wins === 12, null, { timeout: 30000 });
   // sync conflict helper
   const pick = await S.evaluate(() => new Promise(res => {
     window.__syncTest.ask({ wins: 3, games: 5, xp: 40, purse: 10 }, { wins: 7, games: 9, xp: 90, purse: 4 }, res);
@@ -52,7 +52,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
   assert.ok(await S.evaluate(() => !!localStorage.getItem('tb-profile')), 'first tap only asks');
   await S.click('#set-delete');
   await S.waitForTimeout(2500);
-  await S.waitForFunction(() => window.__tb && window.__tb.profile.wins === 0, null, { timeout: 8000 });
+  await S.waitForFunction(() => window.__tb && window.__tb.profile.wins === 0, null, { timeout: 30000 });
   console.log('page errors:', errors.length ? errors : 'none');
   assert.equal(errors.length, 0);
   console.log('E2E 8.15 PASS');

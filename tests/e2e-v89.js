@@ -59,14 +59,14 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   assert.equal(await S.evaluate(() => (window.__tb.room.vote.picks || {})[window.__tb.myId] || null), null, 'the ? does not vote');
   await S.click('#modal-guide .modal-x');
   await S.click('.mode-card[data-mode="quick"]');
-  await S.waitForSelector('#screen-game.active', { timeout: 25000 });
+  await S.waitForSelector('#screen-game.active', { timeout: 45000 });
   await S.evaluate(() => window.__tb.net.set('rooms/' + window.__tb.room.code + '/scores/' + window.__tb.myId, 15));
-  await S.waitForSelector('#screen-result.active', { timeout: 30000 });
+  await S.waitForSelector('#screen-result.active', { timeout: 50000 }).catch(async e => { console.log('DBG', await S.evaluate(() => JSON.stringify({ st: window.__tb.room.status, n: window.__tb.room.round && window.__tb.room.round.n, ph: window.__tb.room.round && window.__tb.room.round.phase, sc: window.__tb.room.scores, mode: window.__tb.room.mode }))); throw e; });
   // same mode again: straight back into Quick, no vote needed
   // 9.1: just Rematch and Leave
   assert.equal(await S.locator('#btn-same').isVisible(), false);
   await S.click('#btn-rematch');
-  await S.waitForSelector('#screen-vote.active', { timeout: 20000 });
+  await S.waitForSelector('#screen-vote.active', { timeout: 35000 });
   console.log('page errors:', errors.length ? errors : 'none');
   assert.equal(errors.length, 0);
   console.log('E2E 8.9 PASS');

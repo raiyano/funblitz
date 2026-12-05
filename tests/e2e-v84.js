@@ -40,7 +40,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   await S.click('#story-next'); await S.click('#story-next');
   await S.waitForSelector('#screen-lobby.active');
   await S.click('#btn-ready');
-  await S.waitForSelector('#screen-game.active', { timeout: 8000 });
+  await S.waitForSelector('#screen-game.active', { timeout: 15000 });
   await S.waitForFunction(() => window.__tb.room.round);
   assert.equal(await S.locator('.hp-hearts .ht').count(), 6, '3 hearts each');
   let r = await room();
@@ -53,7 +53,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1';
   // knock the boss out: the next round ends the battle in your favour
   await setPath('hits/' + bossId, 3);
   await setPath('out/' + bossId, 1);
-  await S.waitForSelector('#screen-result.active', { timeout: 30000 });
+  await S.waitForSelector('#screen-result.active', { timeout: 50000 });
   r = await room();
   assert.equal(r.winner, await S.evaluate(() => window.__tb.myId), 'knocking out every boss wins');
   await S.waitForSelector('#modal-story:not([hidden])', { timeout: 6000 });
