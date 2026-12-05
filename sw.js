@@ -23,6 +23,9 @@ self.addEventListener('fetch', function (e) {
   var sameOrigin = url.origin === self.location.origin;
   var staticCdn = /gstatic\.com|fonts\.googleapis\.com|cdn\.jsdelivr\.net/.test(url.host);
   if (!sameOrigin && !staticCdn) return;
+  // The landing page (/welcome/) and its videos are left to the browser, never cached here.
+  var scopePath = new URL(self.registration.scope).pathname;
+  if (sameOrigin && url.pathname.indexOf(scopePath + 'welcome/') === 0) return;
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(function (res) {
       var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });
