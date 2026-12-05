@@ -145,6 +145,9 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
   await C.goto(BASE + '&room=' + code);
   await C.fill('#input-name', 'Gawain');
   await C.click('#btn-join');
+  // 9.0: watchers and waiting knights sit in the Tournament Hall, and can watch the live bout from there
+  await C.waitForSelector('#screen-thall.active', { timeout: 8000 });
+  await C.click('#th-watch');
   await C.waitForSelector('#screen-game.active', { timeout: 8000 });
   assert.ok(await C.evaluate(() => document.body.classList.contains('spectating')), 'watcher spectates');
   await C.waitForTimeout(800);
@@ -160,7 +163,7 @@ const BASE = 'http://127.0.0.1:8766/?local=1&all=1';
       const other = b.find(x => x !== pick && (x === ids.A || x === ids.B));
       if (other) assert.ok(!(await (other === ids.A ? A : B).evaluate(() => document.body.classList.contains('spectating'))));
       const out = [ids.A, ids.B].find(x => !b.includes(x));
-      if (out && bouts === 0) assert.ok(await (out === ids.A ? A : B).evaluate(() => document.body.classList.contains('spectating')), 'knight not in bout watches');
+      if (out && bouts === 0) await (out === ids.A ? A : B).waitForSelector('#screen-thall.active', { timeout: 5000 });
       await A.evaluate(([id, mid]) => window.__tb.net.set('rooms/' + window.__tb.room.code + '/scores/' + id, 20), [pick, r.matchId]);
       bouts++;
       await A.waitForFunction(mid => { const r = window.__tb.room; return r.status === 'over' && r.matchId === mid; }, r.matchId, { timeout: 25000 });
